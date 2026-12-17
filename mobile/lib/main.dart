@@ -59,31 +59,44 @@ class _HomePageState extends State<HomePage> {
       widget.configured ? Supabase.instance.client : null;
 
   Future<void> checkConnection() async {
-    if (!widget.configured) return;
+    if (!widget.configured || checking) return;
 
     setState(() {
       checking = true;
       message = 'Supabase tekshirilmoqda...';
     });
 
-    try {
-      await client!.from('service_regions').select('id').limit(1);
-      if (!mounted) return;
+    Object? lastError;
+    for (var attempt = 1; attempt <= 3; attempt++) {
+      try {
+        await client!
+            .from('service_regions')
+            .select('id')
+            .limit(1)
+            .timeout(const Duration(seconds: 12));
 
-      setState(() {
-        connected = true;
-        message = 'Supabase bilan aloqa mavjud';
-        checking = false;
-      });
-    } catch (e) {
-      if (!mounted) return;
-
-      setState(() {
-        connected = false;
-        message = 'Xatolik: $e';
-        checking = false;
-      });
+        if (!mounted) return;
+        setState(() {
+          connected = true;
+          message = 'Supabase bilan aloqa mavjud';
+          checking = false;
+        });
+        return;
+      } catch (error) {
+        lastError = error;
+        if (attempt < 3) {
+          await Future.delayed(Duration(seconds: attempt * 2));
+        }
+      }
     }
+
+    if (!mounted) return;
+    setState(() {
+      connected = false;
+      checking = false;
+      message =
+          'Supabase serveriga ulanib bo‘lmadi. Internet/DNS aloqasini tekshiring va qayta urinib ko‘ring.';
+    });
   }
 
   @override
