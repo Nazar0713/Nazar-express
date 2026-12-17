@@ -94,8 +94,7 @@ class _HomePageState extends State<HomePage> {
     setState(() {
       connected = false;
       checking = false;
-      message =
-          'Supabase serveriga ulanib bo‘lmadi. Internet/DNS aloqasini tekshiring va qayta urinib ko‘ring.';
+      message = 'Ulanish xatosi: ${lastError ?? 'Noma’lum xato'}';
     });
   }
 
