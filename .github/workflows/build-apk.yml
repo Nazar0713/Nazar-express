@@ -30,11 +30,31 @@ jobs:
             flutter create --platforms=android --project-name nazar_express_mobile .
           fi
 
+      - name: Ensure internet permission in release manifest
+        working-directory: mobile
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+
+          manifest = Path("android/app/src/main/AndroidManifest.xml")
+          content = manifest.read_text(encoding="utf-8")
+          permission = '    <uses-permission android:name="android.permission.INTERNET" />'
+
+          if 'android.permission.INTERNET' not in content:
+              content, count = re.subn(r'(<manifest\\b[^>]*>)',
+                                       r'\\1\n' + permission,
+                                       content, count=1)
+              if count != 1:
+                  raise SystemExit("Could not locate the manifest root element")
+              manifest.write_text(content, encoding="utf-8")
+          print("INTERNET permission is present in the main release manifest.")
+          PY
+
       - name: Install dependencies
         working-directory: mobile
         run: flutter pub get
 
-      
       - name: Build APK
         working-directory: mobile
         run: >-
