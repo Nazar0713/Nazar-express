@@ -35,18 +35,16 @@ jobs:
         run: |
           python3 - <<'PY'
           from pathlib import Path
-          import re
-
           manifest = Path("android/app/src/main/AndroidManifest.xml")
           content = manifest.read_text(encoding="utf-8")
           permission = '    <uses-permission android:name="android.permission.INTERNET" />'
 
           if 'android.permission.INTERNET' not in content:
-              content, count = re.subn(r'(<manifest\\b[^>]*>)',
-                                       r'\\1\n' + permission,
-                                       content, count=1)
-              if count != 1:
+              root_start = content.find("<manifest")
+              root_end = content.find(">", root_start)
+              if root_start < 0 or root_end < 0:
                   raise SystemExit("Could not locate the manifest root element")
+              content = content[:root_end + 1] + "\\n" + permission + content[root_end + 1:]
               manifest.write_text(content, encoding="utf-8")
           print("INTERNET permission is present in the main release manifest.")
           PY
