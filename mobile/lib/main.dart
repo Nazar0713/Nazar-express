@@ -80,7 +80,7 @@ class _HomePageState extends State<HomePage> {
 
       setState(() {
         connected = false;
-        message = 'Ulanishda xatolik yuz berdi';
+        message = 'Xatolik: $e';
         checking = false;
       });
     }
