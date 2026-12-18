@@ -773,30 +773,172 @@ class _CreateOrderPageState extends State<CreateOrderPage> {
   );
 }
 
-class ProfilePage extends StatelessWidget {
+class ProfilePage extends StatefulWidget {
   const ProfilePage({super.key});
 
   @override
+  State<ProfilePage> createState() => _ProfilePageState();
+}
+
+class _ProfilePageState extends State<ProfilePage> {
+  final _name = TextEditingController();
+  final _phone = TextEditingController();
+  final _city = TextEditingController();
+  bool _loading = true;
+  bool _busy = false;
+  bool _available = false;
+  String _role = 'customer';
+  String _review = 'pending';
+  String? _error;
+  SupabaseClient get _db => Supabase.instance.client;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadProfile();
+  }
+
+  @override
+  void dispose() {
+    _name.dispose();
+    _phone.dispose();
+    _city.dispose();
+    super.dispose();
+  }
+
+  Future<void> _loadProfile() async {
+    if (!mounted) return;
+    setState(() { _loading = true; _error = null; });
+    try {
+      final uid = _db.auth.currentUser!.id;
+      final p = await _db.from('profiles')
+          .select('role, full_name, phone, city, courier_review, is_available')
+          .eq('id', uid).single();
+      if (!mounted) return;
+      setState(() {
+        _role = (p['role'] ?? 'customer').toString();
+        _review = (p['courier_review'] ?? 'pending').toString();
+        _available = p['is_available'] == true;
+        _name.text = (p['full_name'] ?? '').toString();
+        _phone.text = (p['phone'] ?? '').toString();
+        _city.text = (p['city'] ?? '').toString();
+      });
+    } catch (e) {
+      if (mounted) setState(() => _error = e.toString());
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  Future<void> _registerCourier() async {
+    if (_busy) return;
+    if (_name.text.trim().length < 2 || _phone.text.trim().length < 9 ||
+        _city.text.trim().length < 2) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Ism, telefon va shaharni to‘liq kiriting.')));
+      return;
+    }
+    setState(() => _busy = true);
+    try {
+      final r = await _db.rpc('register_as_courier', params: {
+        'p_full_name': _name.text.trim(),
+        'p_phone': _phone.text.trim(),
+        'p_city': _city.text.trim(),
+      });
+      final data = Map<String, dynamic>.from(r as Map);
+      if (data['success'] != true) throw Exception('Kuryer ro‘yxati yaratilmadi');
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Kuryer profili yaratildi. Endi faol holatni yoqing.')));
+      await _loadProfile();
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Ro‘yxatdan o‘tish xatosi: $e')));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _setAvailability(bool value) async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    try {
+      await _db.rpc('set_courier_availability', params: {'p_available': value});
+      if (mounted) setState(() => _available = value);
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(value
+          ? 'Siz faol kuryersiz. Ochiq buyurtmalar ko‘rinadi.'
+          : 'Kuryer faoliyati vaqtincha to‘xtatildi.')));
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Holatni o‘zgartirish xatosi: $e')));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final user = Supabase.instance.client.auth.currentUser;
+    final user = _db.auth.currentUser;
+    final isCourier = _role == 'courier';
     return ListView(
       padding: const EdgeInsets.all(18),
       children: [
         const Text('Profil',
             style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800)),
         const SizedBox(height: 12),
-        Card(
-          child: ListTile(
-            leading: const Icon(Icons.person_outline),
-            title: Text(user?.email ?? 'Foydalanuvchi'),
-            subtitle: const Text('Supabase hisobingiz'),
-          ),
-        ),
-        const SizedBox(height: 12),
+        Card(child: ListTile(
+          leading: const Icon(Icons.person_outline),
+          title: Text(user?.email ?? 'Foydalanuvchi'),
+          subtitle: Text('Hisob turi: ' + (_role == 'admin' ? 'Administrator' : isCourier ? 'Kuryer' : 'Mijoz')),
+        )),
+        if (_loading) const Center(child: Padding(
+          padding: EdgeInsets.all(20), child: CircularProgressIndicator()))
+        else if (_error != null) Card(child: Padding(
+          padding: const EdgeInsets.all(14), child: Text('Profilni yuklash xatosi: $_error')))
+        else if (_role == 'customer') ...[
+          const SizedBox(height: 14),
+          const Text('Kuryer bo‘lish',
+              style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
+          const SizedBox(height: 6),
+          const Text('Mavjud mijoz akkauntingiz kuryer profiliga o‘tkaziladi. Qayta ro‘yxatdan o‘tish shart emas.'),
+          const SizedBox(height: 12),
+          TextField(controller: _name, textCapitalization: TextCapitalization.words,
+            decoration: const InputDecoration(labelText: 'Ism-familiya', prefixIcon: Icon(Icons.person_outline))),
+          const SizedBox(height: 10),
+          TextField(controller: _phone, keyboardType: TextInputType.phone,
+            decoration: const InputDecoration(labelText: 'Telefon raqami', prefixIcon: Icon(Icons.phone_outlined))),
+          const SizedBox(height: 10),
+          TextField(controller: _city, textCapitalization: TextCapitalization.words,
+            decoration: const InputDecoration(labelText: 'Yashash shahri', prefixIcon: Icon(Icons.location_city_outlined))),
+          const SizedBox(height: 14),
+          FilledButton.icon(
+            onPressed: _busy ? null : _registerCourier,
+            icon: _busy ? const SizedBox(width:18,height:18,child:CircularProgressIndicator(strokeWidth:2,color:Colors.white)) : const Icon(Icons.local_shipping_outlined),
+            label: Text(_busy ? 'Saqlanmoqda...' : 'Kuryer sifatida ro‘yxatdan o‘tish'),
+            style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(50))),
+        ] else if (isCourier) ...[
+          const SizedBox(height: 14),
+          Card(child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              const Text('Kuryer kabineti', style: TextStyle(fontSize:19,fontWeight:FontWeight.w800)),
+              const SizedBox(height: 8),
+              Text('Ko‘rib chiqish holati: ' + (_review == 'approved' ? 'Tasdiqlangan' : _review == 'rejected' ? 'Rad etilgan' : 'Kutilmoqda')),
+              const SizedBox(height: 6),
+              const Text('Ochiq buyurtmalarni ko‘rish va qabul qilish uchun faol holatni yoqing. Administrator tasdig‘i kutilayotgan bo‘lsa ham faol kuryer buyurtmalarni ko‘ra oladi.'),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Kuryer faol'),
+                subtitle: Text(_available ? 'Ochiq buyurtmalarni qabul qilishingiz mumkin' : 'Hozir buyurtmalar ko‘rinmaydi'),
+                value: _available,
+                onChanged: _busy ? null : _setAvailability,
+              ),
+            ]),
+          )),
+        ],
+        const SizedBox(height: 18),
         OutlinedButton.icon(
-          onPressed: () async {
-            await Supabase.instance.client.auth.signOut();
-          },
+          onPressed: () async { await _db.auth.signOut(); },
           icon: const Icon(Icons.logout),
           label: const Text('Hisobdan chiqish'),
         ),
