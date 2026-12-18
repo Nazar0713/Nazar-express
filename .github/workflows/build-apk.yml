@@ -97,7 +97,7 @@ jobs:
                           break
               if plugin_end < 0:
                   raise SystemExit("Could not parse plugins block.")
-              s = s[:plugin_end] + "\\n\\n" + loader + s[plugin_end:]
+              s = s[:plugin_end] + "\n\n" + loader + s[plugin_end:]
           signing = '''
               signingConfigs {
                   create("release") {
@@ -114,7 +114,7 @@ jobs:
               if android_start < 0:
                   raise SystemExit("Could not find android block.")
               brace = s.find("{", android_start)
-              s = s[:brace + 1] + "\\n" + signing + s[brace + 1:]
+              s = s[:brace + 1] + "\n" + signing + s[brace + 1:]
           s = s.replace('signingConfig = signingConfigs.getByName("debug")', 'signingConfig = signingConfigs.getByName("release")', 1)
           s = s.replace('signingConfig = signingConfigs.debug', 'signingConfig = signingConfigs.getByName("release")', 1)
           if 'signingConfig = signingConfigs.getByName("release")' not in s:
