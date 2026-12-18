@@ -225,7 +225,7 @@ class _AuthPageState extends State<AuthPage> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    SvgPicture.asset('assets/nazar_logo.svg', width: 150, height: 94),
+                    SvgPicture.asset('assets/nazar_logo.svg', width: 120, height: 75),
                     const SizedBox(height: 12),
                     const Text(
                       'NAZAR EXPRESS',
@@ -403,7 +403,7 @@ class _HomePageState extends State<HomePage> {
       appBar: AppBar(
         title: Row(
           children: [
-            SvgPicture.asset('assets/nazar_logo.svg', width: 42, height: 34),
+            SvgPicture.asset('assets/nazar_logo.svg', width: 32, height: 26),
             const SizedBox(width: 8),
             const Text('NAZAR EXPRESS',
                 style: TextStyle(fontWeight: FontWeight.w900, letterSpacing: 0.5)),
@@ -490,7 +490,7 @@ class Dashboard extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              SvgPicture.asset('assets/nazar_logo.svg', width: 116, height: 72),
+              SvgPicture.asset('assets/nazar_logo.svg', width: 92, height: 57),
               const SizedBox(height: 12),
               const Text('Har bir jo‘natma — ishonch bilan',
                 style: TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.w800)),
