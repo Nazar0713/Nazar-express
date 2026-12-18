@@ -596,6 +596,27 @@ class _OrdersPageState extends State<OrdersPage> {
     } finally { if (mounted) setState(() => busy = false); }
   }
 
+  Future<void> advanceStatus(String id, String nextStatus) async {
+    if (busy) return;
+    setState(() => busy = true);
+    try {
+      final result = await db.rpc('advance_delivery_status', params: {
+        'p_order_id': id,
+        'p_next_status': nextStatus,
+      });
+      final data = Map<String, dynamic>.from(result as Map);
+      if (data['success'] != true) throw Exception('Holat yangilanmadi');
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Buyurtma holati yangilandi.')));
+      await load();
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Holatni yangilash xatosi: $e')));
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
+  }
+
   Future<void> newOrder() async {
     final done = await Navigator.push<bool>(context, MaterialPageRoute(builder: (_) => const CreateOrderPage()));
     if (done == true) await load();
@@ -636,6 +657,21 @@ class _OrdersPageState extends State<OrdersPage> {
             ],
             if (isCourier && open) SizedBox(width: double.infinity, child: FilledButton(
               onPressed: busy ? null : () => accept(id), child: const Text('Buyurtmani qabul qilish'))),
+            if (isCourier && o['courier_id'] == db.auth.currentUser?.id && s == 'assigned')
+              SizedBox(width: double.infinity, child: FilledButton.icon(
+                onPressed: busy ? null : () => advanceStatus(id, 'picked_up'),
+                icon: const Icon(Icons.inventory_2_outlined),
+                label: const Text('Jo‘natmani oldim'))),
+            if (isCourier && o['courier_id'] == db.auth.currentUser?.id && s == 'picked_up')
+              SizedBox(width: double.infinity, child: FilledButton.icon(
+                onPressed: busy ? null : () => advanceStatus(id, 'in_transit'),
+                icon: const Icon(Icons.local_shipping_outlined),
+                label: const Text('Yo‘lga chiqdi'))),
+            if (isCourier && o['courier_id'] == db.auth.currentUser?.id && s == 'in_transit')
+              SizedBox(width: double.infinity, child: FilledButton.icon(
+                onPressed: busy ? null : () => advanceStatus(id, 'awaiting_confirmation'),
+                icon: const Icon(Icons.flag_outlined),
+                label: const Text('Yetkazib berildi — kod kutilmoqda'))),
           ])));
         },
       )),
