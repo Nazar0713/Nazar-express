@@ -69,7 +69,6 @@ jobs:
           EOF
           python3 - <<'PY'
           from pathlib import Path
-          import re
           p = Path("android/app/build.gradle.kts")
           if not p.exists():
               raise SystemExit("Expected Kotlin Gradle file android/app/build.gradle.kts was not generated.")
@@ -83,10 +82,22 @@ jobs:
 
           '''
           if "val keystoreProperties =" not in s:
-              m = re.search(r"(?s)plugins\\s*\\{.*?\\n\\}", s)
-              if not m:
+              plugin_start = s.find("plugins {")
+              if plugin_start < 0:
                   raise SystemExit("Could not find plugins block in build.gradle.kts")
-              s = s[:m.end()] + "\\n\\n" + loader + s[m.end():]
+              depth = 0
+              plugin_end = -1
+              for i in range(plugin_start, len(s)):
+                  if s[i] == "{":
+                      depth += 1
+                  elif s[i] == "}":
+                      depth -= 1
+                      if depth == 0:
+                          plugin_end = i + 1
+                          break
+              if plugin_end < 0:
+                  raise SystemExit("Could not parse plugins block.")
+              s = s[:plugin_end] + "\\n\\n" + loader + s[plugin_end:]
           signing = '''
               signingConfigs {
                   create("release") {
@@ -99,12 +110,15 @@ jobs:
 
           '''
           if 'create("release")' not in s:
-              s = re.sub(r"(?m)^android\\s*\\{", lambda m: m.group(0) + "\\n" + signing, s, count=1)
-          s, n = re.subn(r'signingConfig\\s*=\\s*signingConfigs\\.getByName\\("debug"\\)', 'signingConfig = signingConfigs.getByName("release")', s, count=1)
-          if n == 0:
-              s, n = re.subn(r'signingConfig\\s*=\\s*signingConfigs\\.debug', 'signingConfig = signingConfigs.getByName("release")', s, count=1)
-          if n == 0:
-              raise SystemExit("Could not replace the default debug signing configuration.")
+              android_start = s.find("android {")
+              if android_start < 0:
+                  raise SystemExit("Could not find android block.")
+              brace = s.find("{", android_start)
+              s = s[:brace + 1] + "\\n" + signing + s[brace + 1:]
+          s = s.replace('signingConfig = signingConfigs.getByName("debug")', 'signingConfig = signingConfigs.getByName("release")', 1)
+          s = s.replace('signingConfig = signingConfigs.debug', 'signingConfig = signingConfigs.getByName("release")', 1)
+          if 'signingConfig = signingConfigs.getByName("release")' not in s:
+              raise SystemExit("Could not configure release signing in build.gradle.kts.")
           p.write_text(s, encoding="utf-8")
           print("Release signing configured with the persistent upload key.")
           PY
