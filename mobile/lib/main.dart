@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 const _supabaseUrl = String.fromEnvironment('SUPABASE_URL');
@@ -26,8 +27,28 @@ class NazarExpressApp extends StatelessWidget {
       debugShowCheckedModeBanner: false,
       title: 'Nazar Express',
       theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF1A73E8)),
-        scaffoldBackgroundColor: const Color(0xFFF5F8FC),
+        colorScheme: ColorScheme.fromSeed(
+          seedColor: const Color(0xFF0B2454),
+          primary: const Color(0xFF0B2454),
+          secondary: const Color(0xFFF36C21),
+          surface: Colors.white,
+        ),
+        scaffoldBackgroundColor: const Color(0xFFF7F8FC),
+        appBarTheme: const AppBarTheme(
+          backgroundColor: Colors.white,
+          foregroundColor: Color(0xFF0B2454),
+          elevation: 0,
+          centerTitle: false,
+        ),
+        cardTheme: CardThemeData(
+          color: Colors.white,
+          elevation: 1.5,
+          shadowColor: Color(0x180B2454),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.all(Radius.circular(20)),
+            side: BorderSide(color: Color(0xFFE9EDF4)),
+          ),
+        ),
         useMaterial3: true,
       ),
       home: configured
@@ -204,8 +225,7 @@ class _AuthPageState extends State<AuthPage> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    const Icon(Icons.local_shipping_rounded,
-                        size: 58, color: Color(0xFF1A73E8)),
+                    SvgPicture.asset('assets/nazar_logo.svg', width: 150, height: 94),
                     const SizedBox(height: 12),
                     const Text(
                       'NAZAR EXPRESS',
@@ -381,8 +401,14 @@ class _HomePageState extends State<HomePage> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('NAZAR EXPRESS',
-            style: TextStyle(fontWeight: FontWeight.w800)),
+        title: Row(
+          children: [
+            SvgPicture.asset('assets/nazar_logo.svg', width: 42, height: 34),
+            const SizedBox(width: 8),
+            const Text('NAZAR EXPRESS',
+                style: TextStyle(fontWeight: FontWeight.w900, letterSpacing: 0.5)),
+          ],
+        ),
         actions: [
           Padding(
             padding: const EdgeInsets.only(right: 12),
@@ -450,10 +476,30 @@ class Dashboard extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.all(18),
       children: [
-        const Text('Masofalarni yaqinlashtiramiz',
-            style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800)),
-        const SizedBox(height: 6),
-        const Text('O‘zbekiston bo‘ylab jo‘natmalar uchun yagona platforma.'),
+        Container(
+          padding: const EdgeInsets.all(20),
+          decoration: BoxDecoration(
+            color: const Color(0xFF0B2454),
+            borderRadius: BorderRadius.circular(24),
+            gradient: const LinearGradient(
+              colors: [Color(0xFF0B2454), Color(0xFF173C78)],
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+            ),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              SvgPicture.asset('assets/nazar_logo.svg', width: 116, height: 72),
+              const SizedBox(height: 12),
+              const Text('Har bir jo‘natma — ishonch bilan',
+                style: TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.w800)),
+              const SizedBox(height: 6),
+              const Text('O‘zbekiston bo‘ylab shaharlararo va shahar ichidagi yetkazib berish.',
+                style: TextStyle(color: Color(0xFFE6ECF7), fontSize: 14)),
+            ],
+          ),
+        ),
         const SizedBox(height: 18),
         Card(
           child: Padding(
@@ -461,8 +507,11 @@ class Dashboard extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text('Supabase backend',
-                    style: TextStyle(fontWeight: FontWeight.w700)),
+                const Row(children: [
+                  Icon(Icons.cloud_done_outlined, color: Color(0xFFF36C21)),
+                  SizedBox(width: 8),
+                  Text('Tizim holati', style: TextStyle(fontWeight: FontWeight.w800)),
+                ]),
                 const SizedBox(height: 8),
                 Text(message),
                 const SizedBox(height: 12),
@@ -480,8 +529,8 @@ class Dashboard extends StatelessWidget {
           child: ListTile(
             leading: Icon(Icons.local_shipping_outlined,
                 color: Color(0xFF1A73E8)),
-            title: Text('Yangi jo‘natma'),
-            subtitle: Text('Buyurtma yaratish navbatdagi bosqichda ulanadi.'),
+            title: Text('Jo‘natmangizni yuboring'),
+            subtitle: Text('Buyurtma yaratish va uning holatini Buyurtmalar bo‘limidan boshqaring.'),
           ),
         ),
       ],
