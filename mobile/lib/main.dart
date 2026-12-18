@@ -757,6 +757,53 @@ class _OrdersPageState extends State<OrdersPage> {
     }
   }
 
+  Future<void> confirmDelivery(String id) async {
+    if (busy) return;
+    final controller = TextEditingController();
+    final code = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Yetkazmani tasdiqlash'),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          textCapitalization: TextCapitalization.characters,
+          maxLength: 8,
+          decoration: const InputDecoration(
+            labelText: 'Qabul qiluvchining 8 belgili kodi',
+            hintText: 'Masalan: A1B2C3D4',
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Bekor qilish')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, controller.text.trim()),
+            child: const Text('Tasdiqlash')),
+        ],
+      ),
+    );
+    controller.dispose();
+    if (code == null || code.trim().isEmpty) return;
+    setState(() => busy = true);
+    try {
+      final result = await db.rpc('confirm_delivery_code', params: {
+        'p_order_id': id,
+        'p_code': code.trim().toUpperCase(),
+      });
+      final data = Map<String, dynamic>.from(result as Map);
+      if (data['success'] != true) {
+        throw Exception((data['message'] ?? 'Kod tasdiqlanmadi').toString());
+      }
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Yetkazma muvaffaqiyatli yakunlandi.')));
+      await load();
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Tasdiqlash xatosi: $e')));
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
+  }
+
   Future<void> newOrder() async {
     final done = await Navigator.push<bool>(context, MaterialPageRoute(builder: (_) => const CreateOrderPage()));
     if (done == true) await load();
@@ -812,6 +859,11 @@ class _OrdersPageState extends State<OrdersPage> {
                 onPressed: busy ? null : () => advanceStatus(id, 'awaiting_confirmation'),
                 icon: const Icon(Icons.flag_outlined),
                 label: const Text('Yetkazib berildi — kod kutilmoqda'))),
+            if (isCourier && o['courier_id'] == db.auth.currentUser?.id && s == 'awaiting_confirmation')
+              SizedBox(width: double.infinity, child: FilledButton.icon(
+                onPressed: busy ? null : () => confirmDelivery(id),
+                icon: const Icon(Icons.verified_outlined),
+                label: const Text('Qabul qiluvchi kodini kiritish'))),
           ])));
         },
       )),
@@ -941,7 +993,22 @@ class _CreateOrderPageState extends State<CreateOrderPage> {
       if (!mounted) return;
       await showDialog<void>(context: context, builder: (ctx) => AlertDialog(
         title: const Text('Buyurtma yaratildi'),
-        content: Text('Kuzatuv raqami: ' + data['tracking_code'].toString()),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text('Kuzatuv raqami:'),
+            SelectableText(data['tracking_code'].toString(),
+              style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 18)),
+            const SizedBox(height: 14),
+            const Text('Qabul qiluvchiga beriladigan tasdiqlash kodi:'),
+            SelectableText(data['delivery_code'].toString(),
+              style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 24, letterSpacing: 2)),
+            const SizedBox(height: 8),
+            const Text('Bu kodni faqat qabul qiluvchiga yuboring. Kuryer yetkazib bergach, qabul qiluvchi kodni aytadi.',
+              style: TextStyle(fontSize: 12)),
+          ],
+        ),
         actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Yopish'))]));
       if (mounted) Navigator.pop(context, true);
     } catch (e) {
@@ -1143,6 +1210,7 @@ class _ProfilePageState extends State<ProfilePage> {
       });
       final data = Map<String, dynamic>.from(r as Map);
       if (data['success'] != true) throw Exception('Kuryer ro‘yxati yaratilmadi');
+      widget.courierMode.value = true;
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Kuryer profili yaratildi. Endi faol holatni yoqing.')));
       await _loadProfile();
