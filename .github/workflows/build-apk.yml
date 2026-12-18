@@ -49,9 +49,18 @@ jobs:
           print("INTERNET permission is present in the main release manifest.")
           PY
 
-      - name: Install dependencies
+      - name: Prepare Nazar Express app icon
         working-directory: mobile
-        run: flutter pub get
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y librsvg2-bin
+          rsvg-convert -w 512 -h 512 assets/nazar_logo.svg > assets/nazar_logo_icon.png
+
+      - name: Install dependencies and generate launcher icon
+        working-directory: mobile
+        run: |
+          flutter pub get
+          dart run flutter_launcher_icons
 
       - name: Build APK
         working-directory: mobile
