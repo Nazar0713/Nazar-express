@@ -489,21 +489,203 @@ class Dashboard extends StatelessWidget {
   }
 }
 
-class OrdersPage extends StatelessWidget {
+class OrdersPage extends StatefulWidget {
   const OrdersPage({super.key});
+  @override
+  State<OrdersPage> createState() => _OrdersPageState();
+}
+
+class _OrdersPageState extends State<OrdersPage> {
+  bool loading = true, busy = false;
+  String? error;
+  String role = 'customer';
+  List<Map<String, dynamic>> orders = [];
+  Map<String, Map<String, dynamic>> contacts = {};
+  SupabaseClient get db => Supabase.instance.client;
+  bool get isCourier => role == 'courier';
 
   @override
-  Widget build(BuildContext context) {
-    return const Center(
-      child: Padding(
-        padding: EdgeInsets.all(24),
-        child: Text(
-          'Buyurtmalar bo‘limi keyingi bosqichda Supabase bilan ulanadi.',
-          textAlign: TextAlign.center,
-        ),
-      ),
-    );
+  void initState() { super.initState(); load(); }
+
+  Future<void> load() async {
+    if (!mounted) return;
+    setState(() { loading = true; error = null; });
+    try {
+      final uid = db.auth.currentUser!.id;
+      final p = await db.from('profiles').select('role').eq('id', uid).maybeSingle();
+      role = (p?['role'] as String?) ?? 'customer';
+      final rows = await db.from('orders')
+        .select('id, tracking_code, courier_id, pickup_address, destination_address, parcel_description, status, created_at')
+        .order('created_at', ascending: false).limit(100);
+      final list = List<Map<String, dynamic>>.from(rows);
+      final ids = list.map((o) => o['id'] as String).toList();
+      final cm = <String, Map<String, dynamic>>{};
+      if (ids.isNotEmpty) {
+        final cr = await db.from('order_contacts')
+          .select('order_id, sender_name, sender_phone, recipient_name, recipient_phone')
+          .inFilter('order_id', ids);
+        for (final c in cr) { cm[c['order_id'] as String] = Map<String, dynamic>.from(c); }
+      }
+      if (!mounted) return;
+      setState(() { orders = list; contacts = cm; });
+    } catch (e) {
+      if (mounted) setState(() => error = e.toString());
+    } finally { if (mounted) setState(() => loading = false); }
   }
+
+  Future<void> accept(String id) async {
+    if (busy) return;
+    setState(() => busy = true);
+    try {
+      final r = await db.rpc('accept_order', params: {'p_order_id': id});
+      final data = Map<String, dynamic>.from(r as Map);
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(data['success'] == true ? 'Buyurtma Sizga biriktirildi.' : (data['message'] ?? 'Buyurtma mavjud emas.').toString())));
+      await load();
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Xatolik: ' + e.toString())));
+    } finally { if (mounted) setState(() => busy = false); }
+  }
+
+  Future<void> newOrder() async {
+    final done = await Navigator.push<bool>(context, MaterialPageRoute(builder: (_) => const CreateOrderPage()));
+    if (done == true) await load();
+  }
+
+  String statusText(String s) => const {
+    'pending':'Yangi buyurtma','assigned':'Kuryer biriktirilgan',
+    'picked_up':'Jo‘natma olindi','in_transit':'Yo‘lda',
+    'awaiting_confirmation':'Tasdiqlash kutilmoqda',
+    'completed':'Yakunlangan','cancelled':'Bekor qilingan','failed':'Yetkazilmadi'
+  }[s] ?? s;
+
+  @override
+  Widget build(BuildContext context) => Column(children: [
+    Padding(padding: const EdgeInsets.all(14), child: Row(children: [
+      const Expanded(child: Text('Buyurtmalar', style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800))),
+      IconButton(onPressed: loading ? null : load, icon: const Icon(Icons.refresh)),
+      if (!isCourier && role != 'admin') FilledButton.icon(onPressed: newOrder, icon: const Icon(Icons.add), label: const Text('Yangi')),
+    ])),
+    Expanded(child: loading ? const Center(child: CircularProgressIndicator())
+      : error != null ? Center(child: Padding(padding: const EdgeInsets.all(20), child: Text('Yuklash xatosi: ' + error!, textAlign: TextAlign.center)))
+      : orders.isEmpty ? Center(child: Text(isCourier ? 'Ochiq buyurtmalar hozircha yo‘q.' : 'Buyurtmalar yo‘q. Yangi tugmasini bosing.', textAlign: TextAlign.center))
+      : RefreshIndicator(onRefresh: load, child: ListView.builder(
+        padding: const EdgeInsets.all(12), itemCount: orders.length,
+        itemBuilder: (context, i) {
+          final o = orders[i]; final id = o['id'] as String;
+          final c = contacts[id]; final s = (o['status'] ?? '').toString();
+          final open = s == 'pending' && o['courier_id'] == null;
+          return Card(child: Padding(padding: const EdgeInsets.all(14), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Row(children: [Expanded(child: Text('Buyurtma ' + (o['tracking_code'] ?? '').toString(), style: const TextStyle(fontWeight: FontWeight.bold))), Chip(label: Text(statusText(s)))]),
+            _OrderText(label: 'Olib ketish', value: (o['pickup_address'] ?? '').toString()),
+            _OrderText(label: 'Yetkazish', value: (o['destination_address'] ?? '').toString()),
+            _OrderText(label: 'Jo‘natma', value: (o['parcel_description'] ?? '').toString()),
+            if (c != null) ...[
+              const Divider(),
+              _OrderText(label: 'Jo‘natuvchi', value: c['sender_name'].toString() + ' • ' + c['sender_phone'].toString()),
+              _OrderText(label: 'Qabul qiluvchi', value: c['recipient_name'].toString() + ' • ' + c['recipient_phone'].toString()),
+            ],
+            if (isCourier && open) SizedBox(width: double.infinity, child: FilledButton(
+              onPressed: busy ? null : () => accept(id), child: const Text('Buyurtmani qabul qilish'))),
+          ])));
+        },
+      )),
+    ),
+  ]);
+}
+
+class _OrderText extends StatelessWidget {
+  const _OrderText({required this.label, required this.value});
+  final String label, value;
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 4),
+    child: Text(label + ': ' + value));
+}
+
+class CreateOrderPage extends StatefulWidget {
+  const CreateOrderPage({super.key});
+  @override
+  State<CreateOrderPage> createState() => _CreateOrderPageState();
+}
+
+class _CreateOrderPageState extends State<CreateOrderPage> {
+  final form = GlobalKey<FormState>();
+  final pickup = TextEditingController(), destination = TextEditingController();
+  final description = TextEditingController(), sender = TextEditingController();
+  final senderPhone = TextEditingController(), recipient = TextEditingController();
+  final recipientPhone = TextEditingController(), weight = TextEditingController();
+  bool saving = false;
+
+  @override
+  void dispose() {
+    for (final c in [pickup,destination,description,sender,senderPhone,recipient,recipientPhone,weight]) { c.dispose(); }
+    super.dispose();
+  }
+
+  Widget field(TextEditingController c, String label, IconData icon, {TextInputType? type, bool optional = false}) => Padding(
+    padding: const EdgeInsets.only(bottom: 12),
+    child: TextFormField(controller: c, keyboardType: type,
+      validator: optional ? null : (v) => (v?.trim().isNotEmpty ?? false) ? null : 'To‘ldiring',
+      decoration: InputDecoration(labelText: label, prefixIcon: Icon(icon))));
+
+  Future<void> save() async {
+    if (!form.currentState!.validate() || saving) return;
+    setState(() => saving = true);
+    try {
+      final grams = weight.text.trim().isEmpty ? null : int.tryParse(weight.text.trim());
+      if (weight.text.trim().isNotEmpty && (grams == null || grams < 1 || grams > 100000)) {
+        throw Exception('Og‘irlik grammda 1–100000 oralig‘ida bo‘lishi kerak.');
+      }
+      final r = await Supabase.instance.client.rpc('create_order', params: {
+        'p_pickup_address':pickup.text.trim(),
+        'p_destination_address':destination.text.trim(),
+        'p_parcel_description':description.text.trim(),
+        'p_sender_name':sender.text.trim(),
+        'p_sender_phone':senderPhone.text.trim(),
+        'p_recipient_name':recipient.text.trim(),
+        'p_recipient_phone':recipientPhone.text.trim(),
+        'p_weight_grams':grams,
+      });
+      final data = Map<String, dynamic>.from(r as Map);
+      if (data['success'] != true) throw Exception('Buyurtma yaratilmadi');
+      if (!mounted) return;
+      await showDialog<void>(context: context, builder: (ctx) => AlertDialog(
+        title: const Text('Buyurtma yaratildi'),
+        content: Text('Kuzatuv raqami: ' + data['tracking_code'].toString()),
+        actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Yopish'))]));
+      if (mounted) Navigator.pop(context, true);
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Xatolik: ' + e.toString())));
+    } finally { if (mounted) setState(() => saving = false); }
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: const Text('Yangi buyurtma')),
+    body: Form(key: form, child: ListView(padding: const EdgeInsets.all(16), children: [
+      const Text('Jo‘natma yo‘nalishi', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+      const SizedBox(height: 12),
+      field(pickup,'Olib ketish manzili',Icons.trip_origin),
+      field(destination,'Yetkazish manzili',Icons.location_on_outlined),
+      field(description,'Jo‘natma tavsifi',Icons.inventory_2_outlined),
+      field(weight,'Og‘irligi (gramm, ixtiyoriy)',Icons.scale_outlined,type:TextInputType.number,optional:true),
+      const SizedBox(height: 6),
+      const Text('Jo‘natuvchi', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+      const SizedBox(height: 12),
+      field(sender,'Ism',Icons.person_outline),
+      field(senderPhone,'Telefon raqami',Icons.phone,type:TextInputType.phone),
+      const SizedBox(height: 6),
+      const Text('Qabul qiluvchi', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+      const SizedBox(height: 12),
+      field(recipient,'Ism',Icons.person),
+      field(recipientPhone,'Telefon raqami',Icons.phone_android,type:TextInputType.phone),
+      FilledButton.icon(onPressed: saving ? null : save,
+        icon: saving ? const SizedBox(width:18,height:18,child:CircularProgressIndicator(strokeWidth:2,color:Colors.white)) : const Icon(Icons.send),
+        label: Text(saving ? 'Yuborilmoqda...' : 'Buyurtmani yaratish'),
+        style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52))),
+    ])),
+  );
 }
 
 class ProfilePage extends StatelessWidget {
