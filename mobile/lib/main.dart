@@ -848,11 +848,75 @@ class _CreateOrderPageState extends State<CreateOrderPage> {
     super.dispose();
   }
 
-  Widget field(TextEditingController c, String label, IconData icon, {TextInputType? type, bool optional = false}) => Padding(
+  Widget field(TextEditingController c, String label, IconData icon,
+      {TextInputType? type, bool optional = false, String? hint}) => Padding(
     padding: const EdgeInsets.only(bottom: 12),
-    child: TextFormField(controller: c, keyboardType: type,
-      validator: optional ? null : (v) => (v?.trim().isNotEmpty ?? false) ? null : 'To‘ldiring',
-      decoration: InputDecoration(labelText: label, prefixIcon: Icon(icon))));
+    child: TextFormField(
+      controller: c,
+      keyboardType: type,
+      textCapitalization: type == TextInputType.phone ||
+              type == TextInputType.number
+          ? TextCapitalization.none
+          : TextCapitalization.sentences,
+      validator: optional
+          ? null
+          : (v) => (v?.trim().isNotEmpty ?? false)
+              ? null
+              : 'Bu maydonni to‘ldiring',
+      decoration: InputDecoration(
+        labelText: label,
+        hintText: hint,
+        prefixIcon: Icon(icon, color: const Color(0xFF1769D2)),
+        filled: true,
+        fillColor: const Color(0xFFF8FAFE),
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(14),
+          borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(14),
+          borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+        ),
+      ),
+    ),
+  );
+
+  Widget _section(String title, String subtitle, IconData icon,
+      List<Widget> children) => Card(
+    margin: const EdgeInsets.only(bottom: 14),
+    child: Padding(
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(children: [
+            Container(
+              width: 40,
+              height: 40,
+              decoration: BoxDecoration(
+                color: const Color(0xFFEAF2FF),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Icon(icon, color: const Color(0xFF1769D2)),
+            ),
+            const SizedBox(width: 12),
+            Expanded(child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(title, style: const TextStyle(
+                  fontSize: 17, fontWeight: FontWeight.w800)),
+                const SizedBox(height: 2),
+                Text(subtitle, style: const TextStyle(
+                  color: Colors.black54, fontSize: 12)),
+              ],
+            )),
+          ]),
+          const SizedBox(height: 16),
+          ...children,
+        ],
+      ),
+    ),
+  );
 
   Future<void> save() async {
     if (!form.currentState!.validate() || saving) return;
@@ -887,29 +951,120 @@ class _CreateOrderPageState extends State<CreateOrderPage> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Yangi buyurtma')),
-    body: Form(key: form, child: ListView(padding: const EdgeInsets.all(16), children: [
-      const Text('Jo‘natma yo‘nalishi', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-      const SizedBox(height: 12),
-      field(pickup,'Olib ketish manzili',Icons.trip_origin),
-      field(destination,'Yetkazish manzili',Icons.location_on_outlined),
-      field(description,'Jo‘natma tavsifi',Icons.inventory_2_outlined),
-      field(weight,'Og‘irligi (gramm, ixtiyoriy)',Icons.scale_outlined,type:TextInputType.number,optional:true),
-      const SizedBox(height: 6),
-      const Text('Jo‘natuvchi', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-      const SizedBox(height: 12),
-      field(sender,'Ism',Icons.person_outline),
-      field(senderPhone,'Telefon raqami',Icons.phone,type:TextInputType.phone),
-      const SizedBox(height: 6),
-      const Text('Qabul qiluvchi', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-      const SizedBox(height: 12),
-      field(recipient,'Ism',Icons.person),
-      field(recipientPhone,'Telefon raqami',Icons.phone_android,type:TextInputType.phone),
-      FilledButton.icon(onPressed: saving ? null : save,
-        icon: saving ? const SizedBox(width:18,height:18,child:CircularProgressIndicator(strokeWidth:2,color:Colors.white)) : const Icon(Icons.send),
-        label: Text(saving ? 'Yuborilmoqda...' : 'Buyurtmani yaratish'),
-        style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52))),
-    ])),
+    appBar: AppBar(
+      title: const Text('Yangi buyurtma',
+        style: TextStyle(fontWeight: FontWeight.w800)),
+    ),
+    body: Form(
+      key: form,
+      child: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+        children: [
+          Container(
+            padding: const EdgeInsets.all(18),
+            margin: const EdgeInsets.only(bottom: 16),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(22),
+              gradient: const LinearGradient(
+                colors: [Color(0xFF0B2454), Color(0xFF1769D2)],
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+              ),
+            ),
+            child: const Row(children: [
+              Icon(Icons.local_shipping_outlined,
+                color: Colors.white, size: 38),
+              SizedBox(width: 14),
+              Expanded(child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('Jo‘natmangizni yuboring',
+                    style: TextStyle(color: Colors.white,
+                      fontSize: 18, fontWeight: FontWeight.w800)),
+                  SizedBox(height: 4),
+                  Text('Ma’lumotlarni kiriting — kuryer topamiz.',
+                    style: TextStyle(color: Color(0xFFE6ECF7))),
+                ],
+              )),
+            ]),
+          ),
+          _section(
+            'Jo‘natma yo‘nalishi',
+            'Qayerdan olib, qayerga yetkazish kerak?',
+            Icons.route_outlined,
+            [
+              field(pickup, 'Olib ketish manzili', Icons.trip_origin,
+                hint: 'Masalan: Toshkent, Chilonzor 12'),
+              field(destination, 'Yetkazish manzili',
+                Icons.location_on_outlined,
+                hint: 'Masalan: Toshkent, Yunusobod 4'),
+              field(description, 'Jo‘natma tavsifi',
+                Icons.inventory_2_outlined,
+                hint: 'Masalan: Hujjatlar, kiyim-kechak'),
+              field(weight, 'Og‘irligi (gramm, ixtiyoriy)',
+                Icons.scale_outlined,
+                type: TextInputType.number, optional: true,
+                hint: 'Masalan: 1500'),
+            ],
+          ),
+          _section(
+            'Jo‘natuvchi',
+            'Jo‘natmani topshiradigan shaxs',
+            Icons.person_outline,
+            [
+              field(sender, 'Ism-familiya', Icons.badge_outlined),
+              field(senderPhone, 'Telefon raqami', Icons.phone,
+                type: TextInputType.phone, hint: '+998 90 123 45 67'),
+            ],
+          ),
+          _section(
+            'Qabul qiluvchi',
+            'Jo‘natmani qabul qiladigan shaxs',
+            Icons.person_pin_circle_outlined,
+            [
+              field(recipient, 'Ism-familiya', Icons.person),
+              field(recipientPhone, 'Telefon raqami',
+                Icons.phone_android, type: TextInputType.phone,
+                hint: '+998 90 123 45 67'),
+            ],
+          ),
+          Container(
+            padding: const EdgeInsets.all(14),
+            margin: const EdgeInsets.only(bottom: 14),
+            decoration: BoxDecoration(
+              color: const Color(0xFFEAF2FF),
+              borderRadius: BorderRadius.circular(16),
+            ),
+            child: const Row(children: [
+              Icon(Icons.verified_user_outlined,
+                color: Color(0xFF1769D2)),
+              SizedBox(width: 10),
+              Expanded(child: Text(
+                'Buyurtma ma’lumotlari xavfsiz saqlanadi. '
+                'Kuzatuv raqami buyurtma yaratilgach beriladi.',
+                style: TextStyle(fontSize: 12, color: Color(0xFF263B5C)),
+              )),
+            ]),
+          ),
+          FilledButton.icon(
+            onPressed: saving ? null : save,
+            icon: saving
+              ? const SizedBox(width: 18, height: 18,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2, color: Colors.white))
+              : const Icon(Icons.send_rounded),
+            label: Text(saving
+              ? 'Yuborilmoqda...'
+              : 'Buyurtmani yaratish'),
+            style: FilledButton.styleFrom(
+              minimumSize: const Size.fromHeight(54),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(16)),
+            ),
+          ),
+        ],
+      ),
+    ),
   );
 }
 
