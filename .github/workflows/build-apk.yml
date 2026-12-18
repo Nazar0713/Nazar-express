@@ -74,7 +74,9 @@ jobs:
               raise SystemExit("Expected Kotlin Gradle file android/app/build.gradle.kts was not generated.")
           s = p.read_text(encoding="utf-8")
           loader = '''
-          val keystoreProperties = java.util.Properties()
+          import java.util.Properties
+
+          val keystoreProperties = Properties()
           val keystorePropertiesFile = rootProject.file("key.properties")
           if (keystorePropertiesFile.exists()) {
               keystoreProperties.load(keystorePropertiesFile.inputStream())
