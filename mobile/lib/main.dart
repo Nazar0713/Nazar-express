@@ -360,8 +360,28 @@ class _HomePageState extends State<HomePage> {
   bool _checking = false;
   bool _connected = false;
   String _connectionMessage = 'Ulanish hali tekshirilmagan';
+  final ValueNotifier<bool> _courierMode = ValueNotifier<bool>(false);
 
   SupabaseClient get _client => Supabase.instance.client;
+
+  Future<void> _loadAccountMode() async {
+    try {
+      final uid = _client.auth.currentUser?.id;
+      if (uid == null) return;
+      final profile = await _client.from('profiles')
+          .select('role').eq('id', uid).maybeSingle();
+      if (!mounted) return;
+      _courierMode.value = profile?['role'] == 'courier';
+    } catch (_) {
+      // Keep the safe customer view if the profile cannot be loaded.
+    }
+  }
+
+  @override
+  void dispose() {
+    _courierMode.dispose();
+    super.dispose();
+  }
 
   Future<void> _checkConnection() async {
     if (_checking) return;
@@ -394,7 +414,10 @@ class _HomePageState extends State<HomePage> {
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) => _checkConnection());
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _checkConnection();
+      _loadAccountMode();
+    });
   }
 
   @override
@@ -431,8 +454,8 @@ class _HomePageState extends State<HomePage> {
             checking: _checking,
             onCheck: _checkConnection,
           ),
-          const OrdersPage(),
-          const ProfilePage(),
+          OrdersPage(courierMode: _courierMode),
+          ProfilePage(courierMode: _courierMode),
         ],
       ),
       bottomNavigationBar: NavigationBar(
@@ -539,7 +562,8 @@ class Dashboard extends StatelessWidget {
 }
 
 class OrdersPage extends StatefulWidget {
-  const OrdersPage({super.key});
+  const OrdersPage({super.key, required this.courierMode});
+  final ValueNotifier<bool> courierMode;
   @override
   State<OrdersPage> createState() => _OrdersPageState();
 }
@@ -551,10 +575,37 @@ class _OrdersPageState extends State<OrdersPage> {
   List<Map<String, dynamic>> orders = [];
   Map<String, Map<String, dynamic>> contacts = {};
   SupabaseClient get db => Supabase.instance.client;
-  bool get isCourier => role == 'courier';
+  bool get isCourier => role == 'courier' && widget.courierMode.value;
 
   @override
-  void initState() { super.initState(); load(); }
+  void initState() {
+    super.initState();
+    widget.courierMode.addListener(_onModeChanged);
+    load();
+  }
+
+  @override
+  void didUpdateWidget(covariant OrdersPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.courierMode != widget.courierMode) {
+      oldWidget.courierMode.removeListener(_onModeChanged);
+      widget.courierMode.addListener(_onModeChanged);
+      load();
+    }
+  }
+
+  @override
+  void dispose() {
+    widget.courierMode.removeListener(_onModeChanged);
+    super.dispose();
+  }
+
+  void _onModeChanged() {
+    if (mounted) {
+      setState(() {});
+      load();
+    }
+  }
 
   Future<void> load() async {
     if (!mounted) return;
@@ -564,9 +615,16 @@ class _OrdersPageState extends State<OrdersPage> {
       final p = await db.from('profiles').select('role').eq('id', uid).maybeSingle();
       role = (p?['role'] as String?) ?? 'customer';
       final rows = await db.from('orders')
-        .select('id, tracking_code, courier_id, pickup_address, destination_address, parcel_description, status, created_at')
+        .select('id, tracking_code, customer_id, courier_id, pickup_address, destination_address, parcel_description, status, created_at')
         .order('created_at', ascending: false).limit(100);
-      final list = List<Map<String, dynamic>>.from(rows);
+      final allOrders = List<Map<String, dynamic>>.from(rows);
+      final list = allOrders.where((o) {
+        if (isCourier) {
+          return o['courier_id'] == uid ||
+              (o['status'] == 'pending' && o['courier_id'] == null);
+        }
+        return o['customer_id'] == uid;
+      }).toList();
       final ids = list.map((o) => o['id'] as String).toList();
       final cm = <String, Map<String, dynamic>>{};
       if (ids.isNotEmpty) {
@@ -774,7 +832,8 @@ class _CreateOrderPageState extends State<CreateOrderPage> {
 }
 
 class ProfilePage extends StatefulWidget {
-  const ProfilePage({super.key});
+  const ProfilePage({super.key, required this.courierMode});
+  final ValueNotifier<bool> courierMode;
 
   @override
   State<ProfilePage> createState() => _ProfilePageState();
@@ -876,10 +935,21 @@ class _ProfilePageState extends State<ProfilePage> {
     }
   }
 
+  void _switchMode(bool courier) {
+    if (_role != 'courier') return;
+    widget.courierMode.value = courier;
+    setState(() {});
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+      content: Text(courier
+          ? 'Kuryer rejimi yoqildi.'
+          : 'Mijoz rejimi yoqildi. Endi buyurtma berishingiz mumkin.'),
+    ));
+  }
+
   @override
   Widget build(BuildContext context) {
     final user = _db.auth.currentUser;
-    final isCourier = _role == 'courier';
+    final isCourier = _role == 'courier' && widget.courierMode.value;
     return ListView(
       padding: const EdgeInsets.all(18),
       children: [
@@ -889,8 +959,49 @@ class _ProfilePageState extends State<ProfilePage> {
         Card(child: ListTile(
           leading: const Icon(Icons.person_outline),
           title: Text(user?.email ?? 'Foydalanuvchi'),
-          subtitle: Text('Hisob turi: ' + (_role == 'admin' ? 'Administrator' : isCourier ? 'Kuryer' : 'Mijoz')),
+          subtitle: Text('Hisob turi: ' + (_role == 'admin'
+              ? 'Administrator'
+              : _role == 'courier' ? 'Kuryer + Mijoz' : 'Mijoz')),
         )),
+        if (!_loading && _error == null && _role == 'courier') ...[
+          const SizedBox(height: 14),
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(14),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text('Ilova rejimi',
+                      style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+                  const SizedBox(height: 6),
+                  const Text('Bitta akkaunt bilan mijoz va kuryer xizmatlaridan foydalaning.'),
+                  const SizedBox(height: 12),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: ChoiceChip(
+                          avatar: const Icon(Icons.shopping_bag_outlined, size: 18),
+                          label: const Text('Mijoz'),
+                          selected: !widget.courierMode.value,
+                          onSelected: _busy ? null : (_) => _switchMode(false),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: ChoiceChip(
+                          avatar: const Icon(Icons.delivery_dining, size: 18),
+                          label: const Text('Kuryer'),
+                          selected: widget.courierMode.value,
+                          onSelected: _busy ? null : (_) => _switchMode(true),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
         if (_loading) const Center(child: Padding(
           padding: EdgeInsets.all(20), child: CircularProgressIndicator()))
         else if (_error != null) Card(child: Padding(
@@ -935,6 +1046,15 @@ class _ProfilePageState extends State<ProfilePage> {
               ),
             ]),
           )),
+        ] else if (_role == 'courier') ...[
+          const SizedBox(height: 14),
+          const Card(
+            child: ListTile(
+              leading: Icon(Icons.shopping_bag_outlined, color: Color(0xFF1A73E8)),
+              title: Text('Mijoz rejimi'),
+              subtitle: Text('Buyurtma berish va jo‘natmalaringizni kuzatish uchun Buyurtmalar bo‘limiga o‘ting.'),
+            ),
+          ),
         ],
         const SizedBox(height: 18),
         OutlinedButton.icon(
