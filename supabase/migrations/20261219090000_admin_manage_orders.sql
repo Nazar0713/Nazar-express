@@ -19,7 +19,7 @@ begin
     raise exception 'Administrator access required';
   end if;
 
-  if p_action not in ('assign', 'cancel', 'fail') then
+  if p_action is null or p_action not in ('assign', 'cancel', 'fail') then
     raise exception 'Invalid administrator order action';
   end if;
 
