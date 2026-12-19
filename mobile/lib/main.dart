@@ -1610,6 +1610,40 @@ class _ProfilePageState extends State<ProfilePage> {
     }
   }
 
+  Future<void> _saveProfile() async {
+    if (_busy) return;
+    if (_name.text.trim().length < 2) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Ism-familiyani to‘g‘ri kiriting.')),
+      );
+      return;
+    }
+    setState(() => _busy = true);
+    try {
+      final result = await _db.rpc('update_my_profile', params: {
+        'p_full_name': _name.text.trim(),
+        'p_phone': _phone.text.trim().isEmpty ? null : _phone.text.trim(),
+        'p_city': _city.text.trim().isEmpty ? null : _city.text.trim(),
+      });
+      final data = Map<String, dynamic>.from(result as Map);
+      if (data['success'] != true) throw Exception('Profil saqlanmadi');
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Profil ma’lumotlari saqlandi.')),
+        );
+      }
+      await _loadProfile();
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Profilni saqlash xatosi: $e')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
   Future<void> _registerCourier() async {
     if (_busy) return;
     if (_name.text.trim().length < 2 || _phone.text.trim().length < 9 ||
@@ -1686,6 +1720,57 @@ class _ProfilePageState extends State<ProfilePage> {
               ? 'Administrator'
               : (_hasCourier || _role == 'courier') ? 'Kuryer + Mijoz' : 'Mijoz')),
         )),
+        if (!_loading && _error == null) ...[
+          const SizedBox(height: 14),
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(14),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text('Shaxsiy ma’lumotlar',
+                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+                  const SizedBox(height: 10),
+                  TextField(
+                    controller: _name,
+                    textCapitalization: TextCapitalization.words,
+                    decoration: const InputDecoration(
+                      labelText: 'Ism-familiya',
+                      prefixIcon: Icon(Icons.person_outline),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  TextField(
+                    controller: _phone,
+                    keyboardType: TextInputType.phone,
+                    decoration: const InputDecoration(
+                      labelText: 'Telefon raqami',
+                      prefixIcon: Icon(Icons.phone_outlined),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  TextField(
+                    controller: _city,
+                    textCapitalization: TextCapitalization.words,
+                    decoration: const InputDecoration(
+                      labelText: 'Shahar',
+                      prefixIcon: Icon(Icons.location_city_outlined),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  FilledButton.icon(
+                    onPressed: _busy ? null : _saveProfile,
+                    icon: const Icon(Icons.save_outlined),
+                    label: const Text('Ma’lumotlarni saqlash'),
+                    style: FilledButton.styleFrom(
+                      minimumSize: const Size.fromHeight(48),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
         if (!_loading && _error == null && _hasCourier) ...[
           const SizedBox(height: 14),
           Card(
@@ -1736,15 +1821,6 @@ class _ProfilePageState extends State<ProfilePage> {
           const SizedBox(height: 6),
           const Text('Mijoz akkauntingiz saqlanadi. Kuryer xizmatlari ham shu akkauntga qo‘shiladi.'),
           const SizedBox(height: 12),
-          TextField(controller: _name, textCapitalization: TextCapitalization.words,
-            decoration: const InputDecoration(labelText: 'Ism-familiya', prefixIcon: Icon(Icons.person_outline))),
-          const SizedBox(height: 10),
-          TextField(controller: _phone, keyboardType: TextInputType.phone,
-            decoration: const InputDecoration(labelText: 'Telefon raqami', prefixIcon: Icon(Icons.phone_outlined))),
-          const SizedBox(height: 10),
-          TextField(controller: _city, textCapitalization: TextCapitalization.words,
-            decoration: const InputDecoration(labelText: 'Yashash shahri', prefixIcon: Icon(Icons.location_city_outlined))),
-          const SizedBox(height: 14),
           FilledButton.icon(
             onPressed: _busy ? null : _registerCourier,
             icon: _busy ? const SizedBox(width:18,height:18,child:CircularProgressIndicator(strokeWidth:2,color:Colors.white)) : const Icon(Icons.local_shipping_outlined),
