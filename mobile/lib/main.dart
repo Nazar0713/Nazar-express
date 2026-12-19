@@ -1715,6 +1715,8 @@ class _AdminPageState extends State<AdminPage> {
   List<Map<String, dynamic>> _orders = [];
   List<Map<String, dynamic>> _regions = [];
   List<Map<String, dynamic>> _tariffs = [];
+  String _orderSearch = '';
+  String _orderStatusFilter = 'all';
 
   @override
   void initState() {
@@ -2126,6 +2128,19 @@ class _AdminPageState extends State<AdminPage> {
     final pending = _couriers.where((c) => c['courier_review'] == 'pending').toList();
     final activeOrders = _orders.where((o) =>
       !['completed', 'cancelled', 'failed'].contains(o['status'])).length;
+    final visibleOrders = _orders.where((order) {
+      final status = (order['status'] ?? '').toString();
+      final query = _orderSearch.trim().toLowerCase();
+      final searchable = [
+        order['tracking_code'],
+        order['pickup_address'],
+        order['destination_address'],
+        order['parcel_description'],
+      ].map((value) => (value ?? '').toString().toLowerCase()).join(' ');
+      final matchesSearch = query.isEmpty || searchable.contains(query);
+      final matchesStatus = _orderStatusFilter == 'all' || status == _orderStatusFilter;
+      return matchesSearch && matchesStatus;
+    }).toList();
     return RefreshIndicator(
       onRefresh: _load,
       child: ListView(
@@ -2188,11 +2203,51 @@ class _AdminPageState extends State<AdminPage> {
               ]),
             )),
           const SizedBox(height: 12),
-          const Text('So‘nggi buyurtmalar',
+          const Text('Buyurtmalarni boshqarish',
             style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+          const SizedBox(height: 8),
+          TextField(
+            decoration: const InputDecoration(
+              hintText: 'Trek-kod, manzil yoki jo‘natma bo‘yicha qidirish',
+              prefixIcon: Icon(Icons.search),
+              border: OutlineInputBorder(),
+              filled: true,
+            ),
+            onChanged: (value) => setState(() => _orderSearch = value),
+          ),
+          const SizedBox(height: 8),
+          DropdownButtonFormField<String>(
+            value: _orderStatusFilter,
+            decoration: const InputDecoration(
+              labelText: 'Buyurtma holati',
+              border: OutlineInputBorder(),
+              filled: true,
+            ),
+            items: const [
+              DropdownMenuItem(value: 'all', child: Text('Barcha holatlar')),
+              DropdownMenuItem(value: 'pending', child: Text('Yangi')),
+              DropdownMenuItem(value: 'assigned', child: Text('Kuryer biriktirilgan')),
+              DropdownMenuItem(value: 'picked_up', child: Text('Olib ketildi')),
+              DropdownMenuItem(value: 'in_transit', child: Text('Yo‘lda')),
+              DropdownMenuItem(value: 'awaiting_confirmation', child: Text('Tasdiq kutilmoqda')),
+              DropdownMenuItem(value: 'completed', child: Text('Yakunlangan')),
+              DropdownMenuItem(value: 'cancelled', child: Text('Bekor qilingan')),
+              DropdownMenuItem(value: 'failed', child: Text('Muvaffaqiyatsiz')),
+            ],
+            onChanged: (value) => setState(() => _orderStatusFilter = value ?? 'all'),
+          ),
+          const SizedBox(height: 6),
+          Text('Topildi: ${visibleOrders.length} ta',
+            style: Theme.of(context).textTheme.bodySmall),
           if (_orders.isEmpty) const Card(child: ListTile(
             title: Text('Hozircha buyurtmalar yo‘q'))),
-          for (final order in _orders.take(12))
+          if (_orders.isNotEmpty && visibleOrders.isEmpty)
+            const Card(child: ListTile(
+              leading: Icon(Icons.search_off),
+              title: Text('Mos buyurtma topilmadi'),
+              subtitle: Text('Qidiruv so‘zini yoki holat filtrini o‘zgartiring.'),
+            )),
+          for (final order in visibleOrders.take(50))
             Card(child: ListTile(
               onTap: () => _manageOrder(order),
               leading: const Icon(Icons.local_shipping_outlined),
@@ -2203,6 +2258,11 @@ class _AdminPageState extends State<AdminPage> {
                 const Icon(Icons.chevron_right),
               ]),
             )),
+          if (visibleOrders.length > 50)
+            const Padding(
+              padding: EdgeInsets.all(8),
+              child: Text('Ro‘yxatda dastlabki 50 ta mos buyurtma ko‘rsatilmoqda.'),
+            ),
           const SizedBox(height: 12),
           Row(children: [
             const Expanded(child: Text('Xizmat hududlari',
