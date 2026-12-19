@@ -457,6 +457,7 @@ class _HomePageState extends State<HomePage> {
             onOpenOrders: () => setState(() => _tab = 1),
           ),
           OrdersPage(courierMode: _courierMode),
+          const NotificationsPage(),
           ProfilePage(courierMode: _courierMode),
         ],
       ),
@@ -472,6 +473,10 @@ class _HomePageState extends State<HomePage> {
               icon: Icon(Icons.inventory_2_outlined),
               selectedIcon: Icon(Icons.inventory_2),
               label: 'Buyurtmalar'),
+          NavigationDestination(
+              icon: Icon(Icons.notifications_none),
+              selectedIcon: Icon(Icons.notifications),
+              label: 'Xabarlar'),
           NavigationDestination(
               icon: Icon(Icons.person_outline),
               selectedIcon: Icon(Icons.person),
@@ -904,6 +909,196 @@ class _OrderText extends StatelessWidget {
   Widget build(BuildContext context) => Padding(
     padding: const EdgeInsets.symmetric(vertical: 4),
     child: Text(label + ': ' + value));
+}
+
+class NotificationsPage extends StatefulWidget {
+  const NotificationsPage({super.key});
+
+  @override
+  State<NotificationsPage> createState() => _NotificationsPageState();
+}
+
+class _NotificationsPageState extends State<NotificationsPage> {
+  bool _loading = true;
+  bool _busy = false;
+  String? _error;
+  List<Map<String, dynamic>> _items = [];
+  SupabaseClient get _db => Supabase.instance.client;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    if (!mounted || _busy) return;
+    setState(() { _loading = true; _error = null; });
+    try {
+      final user = _db.auth.currentUser;
+      if (user == null) throw Exception('Avval tizimga kiring.');
+      final rows = await _db.from('notifications')
+          .select('id, order_id, title, body, is_read, created_at')
+          .eq('recipient_id', user.id)
+          .order('created_at', ascending: false)
+          .limit(100);
+      if (!mounted) return;
+      setState(() {
+        _items = List<Map<String, dynamic>>.from(rows);
+      });
+    } catch (e) {
+      if (mounted) setState(() => _error = e.toString());
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  Future<void> _markRead(String id) async {
+    if (_busy) return;
+    final user = _db.auth.currentUser;
+    if (user == null) return;
+    setState(() => _busy = true);
+    try {
+      await _db.from('notifications')
+          .update({'is_read': true})
+          .eq('id', id)
+          .eq('recipient_id', user.id);
+      if (mounted) {
+        setState(() {
+          final i = _items.indexWhere((item) => item['id'] == id);
+          if (i >= 0) _items[i]['is_read'] = true;
+        });
+      }
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Xabarni yangilash xatosi: $e')));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _markAllRead() async {
+    if (_busy) return;
+    final user = _db.auth.currentUser;
+    if (user == null) return;
+    setState(() => _busy = true);
+    try {
+      await _db.from('notifications')
+          .update({'is_read': true})
+          .eq('recipient_id', user.id)
+          .eq('is_read', false);
+      if (mounted) setState(() {
+        for (final item in _items) { item['is_read'] = true; }
+      });
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Xabarlarni yangilash xatosi: $e')));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  String _dateLabel(dynamic value) {
+    final date = DateTime.tryParse(value?.toString() ?? '');
+    if (date == null) return '';
+    final local = date.toLocal();
+    final two = (int n) => n.toString().padLeft(2, '0');
+    return '${two(local.day)}.${two(local.month)}.${local.year}  ${two(local.hour)}:${two(local.minute)}';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final unread = _items.where((item) => item['is_read'] != true).length;
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 16, 12, 8),
+          child: Row(children: [
+            const Expanded(child: Text('Xabarlar',
+              style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800))),
+            if (unread > 0)
+              TextButton(
+                onPressed: _busy ? null : _markAllRead,
+                child: const Text('Barchasini o‘qish')),
+            IconButton(
+              onPressed: _loading ? null : _load,
+              icon: const Icon(Icons.refresh),
+              tooltip: 'Yangilash',
+            ),
+          ]),
+        ),
+        if (unread > 0)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: Text('O‘qilmagan xabarlar: $unread',
+                style: const TextStyle(color: Color(0xFF1769D2),
+                  fontWeight: FontWeight.w700)),
+            ),
+          ),
+        Expanded(
+          child: _loading
+            ? const Center(child: CircularProgressIndicator())
+            : _error != null
+              ? Center(child: Padding(
+                  padding: const EdgeInsets.all(20),
+                  child: Text('Xabarlarni yuklash xatosi: $_error')))
+              : _items.isEmpty
+                ? const Center(child: Padding(
+                    padding: EdgeInsets.all(24),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(Icons.notifications_none, size: 52,
+                          color: Colors.black38),
+                        SizedBox(height: 12),
+                        Text('Hozircha xabarlar yo‘q',
+                          style: TextStyle(fontWeight: FontWeight.w700)),
+                        SizedBox(height: 4),
+                        Text('Yangi buyurtmalar haqida xabarlar shu yerda ko‘rinadi.',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(color: Colors.black54)),
+                      ],
+                    ),
+                  ))
+                : ListView.builder(
+                    padding: const EdgeInsets.fromLTRB(12, 0, 12, 16),
+                    itemCount: _items.length,
+                    itemBuilder: (context, index) {
+                      final item = _items[index];
+                      final read = item['is_read'] == true;
+                      return Card(
+                        color: read ? null : const Color(0xFFEAF2FF),
+                        child: ListTile(
+                          leading: Icon(
+                            read ? Icons.notifications_none : Icons.notifications_active,
+                            color: read ? Colors.black54 : const Color(0xFF1769D2)),
+                          title: Text((item['title'] ?? 'Xabar').toString(),
+                            style: TextStyle(fontWeight:
+                              read ? FontWeight.w500 : FontWeight.w800)),
+                          subtitle: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const SizedBox(height: 4),
+                              Text((item['body'] ?? '').toString()),
+                              const SizedBox(height: 6),
+                              Text(_dateLabel(item['created_at']),
+                                style: const TextStyle(fontSize: 11,
+                                  color: Colors.black54)),
+                            ],
+                          ),
+                          trailing: read ? null : const Icon(
+                            Icons.circle, size: 10, color: Color(0xFF1769D2)),
+                          onTap: read ? null : () => _markRead(item['id'].toString()),
+                        ),
+                      );
+                    },
+                  ),
+        ),
+      ],
+    );
+  }
 }
 
 class CreateOrderPage extends StatefulWidget {
