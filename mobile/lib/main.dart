@@ -4,6 +4,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 const _supabaseUrl = String.fromEnvironment('SUPABASE_URL');
 const _supabaseKey = String.fromEnvironment('SUPABASE_PUBLISHABLE_KEY');
+const bool _isAdminBuild = bool.fromEnvironment('ADMIN_APP', defaultValue: false);
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -25,7 +26,7 @@ class NazarExpressApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return MaterialApp(
       debugShowCheckedModeBanner: false,
-      title: 'Nazar Express',
+      title: _isAdminBuild ? 'Nazar Express Admin' : 'Nazar Express',
       theme: ThemeData(
         colorScheme: ColorScheme.fromSeed(
           seedColor: const Color(0xFF0B2454),
@@ -69,7 +70,73 @@ class AuthGate extends StatelessWidget {
       builder: (context, snapshot) {
         final session = auth.currentSession;
         if (session == null) return const AuthPage();
-        return const HomePage();
+        return _isAdminBuild ? const AdminRoleGate() : const HomePage();
+      },
+    );
+  }
+}
+
+class AdminRoleGate extends StatefulWidget {
+  const AdminRoleGate({super.key});
+  @override
+  State<AdminRoleGate> createState() => _AdminRoleGateState();
+}
+class _AdminRoleGateState extends State<AdminRoleGate> {
+  late final Future<bool> _authorization = _checkAdministrator();
+  Future<bool> _checkAdministrator() async {
+    final client = Supabase.instance.client;
+    final uid = client.auth.currentUser?.id;
+    if (uid == null) return false;
+    final profile = await client.from('profiles').select('role')
+        .eq('id', uid).maybeSingle();
+    return profile?['role'] == 'admin';
+  }
+  @override
+  Widget build(BuildContext context) {
+    return FutureBuilder<bool>(
+      future: _authorization,
+      builder: (context, snapshot) {
+        if (snapshot.connectionState != ConnectionState.done) {
+          return const Scaffold(body: Center(child: CircularProgressIndicator()));
+        }
+        if (snapshot.data == true) {
+          return Scaffold(
+            appBar: AppBar(
+              title: const Text('NAZAR EXPRESS ADMIN',
+                  style: TextStyle(fontWeight: FontWeight.w900)),
+              actions: [
+                IconButton(
+                  tooltip: 'Hisobdan chiqish',
+                  onPressed: () => Supabase.instance.client.auth.signOut(),
+                  icon: const Icon(Icons.logout),
+                ),
+              ],
+            ),
+            body: const AdminPage(),
+          );
+        }
+        return Scaffold(
+          appBar: AppBar(title: const Text('Admin kirishi')),
+          body: Center(
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
+                const Icon(Icons.admin_panel_settings_outlined, size: 54),
+                const SizedBox(height: 12),
+                const Text(
+                  'Bu ilova faqat administratorlar uchun. Administrator akkaunti bilan kiring.',
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: 16),
+                FilledButton.icon(
+                  onPressed: () => Supabase.instance.client.auth.signOut(),
+                  icon: const Icon(Icons.logout),
+                  label: const Text('Kirish oynasiga qaytish'),
+                ),
+              ]),
+            ),
+          ),
+        );
       },
     );
   }
@@ -305,7 +372,7 @@ class _AuthPageState extends State<AuthPage> {
                             )
                           : Text(_isRegister ? 'Ro‘yxatdan o‘tish' : 'Kirish'),
                     ),
-                    TextButton(
+                    if (!_isAdminBuild) TextButton(
                       onPressed: _busy
                           ? null
                           : () => setState(() {
@@ -520,7 +587,6 @@ class _HomePageState extends State<HomePage> {
                 OrdersPage(courierMode: _courierMode),
                 const NotificationsPage(),
                 ProfilePage(courierMode: _courierMode),
-                if (_isAdmin) const AdminPage(),
               ],
             ),
           ),
@@ -546,11 +612,6 @@ class _HomePageState extends State<HomePage> {
               icon: Icon(Icons.person_outline),
               selectedIcon: Icon(Icons.person),
               label: 'Profil'),
-          if (_isAdmin)
-            const NavigationDestination(
-              icon: Icon(Icons.admin_panel_settings_outlined),
-              selectedIcon: Icon(Icons.admin_panel_settings),
-              label: 'Admin'),
         ],
       ),
     );
