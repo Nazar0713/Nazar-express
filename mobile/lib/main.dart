@@ -369,9 +369,9 @@ class _HomePageState extends State<HomePage> {
       final uid = _client.auth.currentUser?.id;
       if (uid == null) return;
       final profile = await _client.from('profiles')
-          .select('role').eq('id', uid).maybeSingle();
+          .select('role, courier_enabled').eq('id', uid).maybeSingle();
       if (!mounted) return;
-      _courierMode.value = profile?['role'] == 'courier';
+      _courierMode.value = (profile?['role'] == 'courier' || profile?['courier_enabled'] == true);
     } catch (_) {
       // Keep the safe customer view if the profile cannot be loaded.
     }
@@ -659,12 +659,13 @@ class _OrdersPageState extends State<OrdersPage> {
   bool loading = true, busy = false;
   String? error;
   String role = 'customer';
+  bool courierRegistered = false;
   List<Map<String, dynamic>> orders = [];
   Map<String, Map<String, dynamic>> contacts = {};
   RealtimeChannel? _ordersChannel;
   bool _loadingRequest = false;
   SupabaseClient get db => Supabase.instance.client;
-  bool get isCourier => role == 'courier' && widget.courierMode.value;
+  bool get isCourier => courierRegistered && widget.courierMode.value;
 
   @override
   void initState() {
@@ -724,6 +725,7 @@ class _OrdersPageState extends State<OrdersPage> {
       final uid = db.auth.currentUser!.id;
       final p = await db.from('profiles').select('role').eq('id', uid).maybeSingle();
       role = (p?['role'] as String?) ?? 'customer';
+      courierRegistered = role == 'courier' || p?['courier_enabled'] == true;
       final rows = await db.from('orders')
         .select('id, tracking_code, customer_id, courier_id, pickup_address, destination_address, parcel_description, status, created_at')
         .order('created_at', ascending: false).limit(100);
@@ -1371,6 +1373,7 @@ class _ProfilePageState extends State<ProfilePage> {
   bool _loading = true;
   bool _busy = false;
   bool _available = false;
+  bool _hasCourier = false;
   String _role = 'customer';
   String _review = 'pending';
   String? _error;
@@ -1396,11 +1399,12 @@ class _ProfilePageState extends State<ProfilePage> {
     try {
       final uid = _db.auth.currentUser!.id;
       final p = await _db.from('profiles')
-          .select('role, full_name, phone, city, courier_review, is_available')
+          .select('role, courier_enabled, full_name, phone, city, courier_review, is_available')
           .eq('id', uid).single();
       if (!mounted) return;
       setState(() {
         _role = (p['role'] ?? 'customer').toString();
+        _hasCourier = _role == 'courier' || p['courier_enabled'] == true;
         _review = (p['courier_review'] ?? 'pending').toString();
         _available = p['is_available'] == true;
         _name.text = (p['full_name'] ?? '').toString();
@@ -1431,6 +1435,7 @@ class _ProfilePageState extends State<ProfilePage> {
       });
       final data = Map<String, dynamic>.from(r as Map);
       if (data['success'] != true) throw Exception('Kuryer ro‘yxati yaratilmadi');
+      _hasCourier = true;
       widget.courierMode.value = true;
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Kuryer profili yaratildi. Endi faol holatni yoqing.')));
@@ -1462,7 +1467,7 @@ class _ProfilePageState extends State<ProfilePage> {
   }
 
   void _switchMode(bool courier) {
-    if (_role != 'courier') return;
+    if (!_hasCourier) return;
     widget.courierMode.value = courier;
     setState(() {});
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(
@@ -1475,7 +1480,7 @@ class _ProfilePageState extends State<ProfilePage> {
   @override
   Widget build(BuildContext context) {
     final user = _db.auth.currentUser;
-    final isCourier = _role == 'courier' && widget.courierMode.value;
+    final isCourier = _hasCourier && widget.courierMode.value;
     return ListView(
       padding: const EdgeInsets.all(18),
       children: [
@@ -1489,7 +1494,7 @@ class _ProfilePageState extends State<ProfilePage> {
               ? 'Administrator'
               : _role == 'courier' ? 'Kuryer + Mijoz' : 'Mijoz')),
         )),
-        if (!_loading && _error == null && _role == 'courier') ...[
+        if (!_loading && _error == null && _hasCourier) ...[
           const SizedBox(height: 14),
           Card(
             child: Padding(
@@ -1532,12 +1537,12 @@ class _ProfilePageState extends State<ProfilePage> {
           padding: EdgeInsets.all(20), child: CircularProgressIndicator()))
         else if (_error != null) Card(child: Padding(
           padding: const EdgeInsets.all(14), child: Text('Profilni yuklash xatosi: $_error')))
-        else if (_role == 'customer') ...[
+        else if (_role == 'customer' && !_hasCourier) ...[
           const SizedBox(height: 14),
           const Text('Kuryer bo‘lish',
               style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
           const SizedBox(height: 6),
-          const Text('Mavjud mijoz akkauntingiz kuryer profiliga o‘tkaziladi. Qayta ro‘yxatdan o‘tish shart emas.'),
+          const Text('Mijoz akkauntingiz saqlanadi. Kuryer xizmatlari ham shu akkauntga qo‘shiladi.'),
           const SizedBox(height: 12),
           TextField(controller: _name, textCapitalization: TextCapitalization.words,
             decoration: const InputDecoration(labelText: 'Ism-familiya', prefixIcon: Icon(Icons.person_outline))),
@@ -1572,7 +1577,7 @@ class _ProfilePageState extends State<ProfilePage> {
               ),
             ]),
           )),
-        ] else if (_role == 'courier') ...[
+        ] else if (_role == 'courier' && !isCourier) ...[
           const SizedBox(height: 14),
           const Card(
             child: ListTile(
