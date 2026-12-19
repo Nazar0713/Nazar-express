@@ -656,6 +656,8 @@ class _OrdersPageState extends State<OrdersPage> {
   String role = 'customer';
   List<Map<String, dynamic>> orders = [];
   Map<String, Map<String, dynamic>> contacts = {};
+  RealtimeChannel? _ordersChannel;
+  bool _loadingRequest = false;
   SupabaseClient get db => Supabase.instance.client;
   bool get isCourier => role == 'courier' && widget.courierMode.value;
 
@@ -663,7 +665,22 @@ class _OrdersPageState extends State<OrdersPage> {
   void initState() {
     super.initState();
     widget.courierMode.addListener(_onModeChanged);
+    _subscribeToOrderChanges();
     load();
+  }
+
+  void _subscribeToOrderChanges() {
+    _ordersChannel = db
+        .channel('orders-feed-' + (db.auth.currentUser?.id ?? 'guest'))
+        .onPostgresChanges(
+          event: PostgresChangeEvent.all,
+          schema: 'public',
+          table: 'orders',
+          callback: (payload) {
+            if (mounted) load();
+          },
+        )
+        .subscribe();
   }
 
   @override
@@ -679,6 +696,11 @@ class _OrdersPageState extends State<OrdersPage> {
   @override
   void dispose() {
     widget.courierMode.removeListener(_onModeChanged);
+    final channel = _ordersChannel;
+    if (channel != null) {
+      db.removeChannel(channel);
+      _ordersChannel = null;
+    }
     super.dispose();
   }
 
@@ -690,7 +712,8 @@ class _OrdersPageState extends State<OrdersPage> {
   }
 
   Future<void> load() async {
-    if (!mounted) return;
+    if (!mounted || _loadingRequest) return;
+    _loadingRequest = true;
     setState(() { loading = true; error = null; });
     try {
       final uid = db.auth.currentUser!.id;
@@ -719,7 +742,10 @@ class _OrdersPageState extends State<OrdersPage> {
       setState(() { orders = list; contacts = cm; });
     } catch (e) {
       if (mounted) setState(() => error = e.toString());
-    } finally { if (mounted) setState(() => loading = false); }
+    } finally {
+      _loadingRequest = false;
+      if (mounted) setState(() => loading = false);
+    }
   }
 
   Future<void> accept(String id) async {
