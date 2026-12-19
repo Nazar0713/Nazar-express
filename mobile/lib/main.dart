@@ -1953,6 +1953,9 @@ class _AdminPageState extends State<AdminPage> {
   String _orderStatusFilter = 'all';
   bool _loadingMoreOrders = false;
   bool _hasMoreOrders = true;
+  String _staffRole = '';
+  List<Map<String, dynamic>> _staff = [];
+  List<Map<String, dynamic>> _allProfiles = [];
 
   @override
   void initState() {
@@ -1987,7 +1990,14 @@ class _AdminPageState extends State<AdminPage> {
         }
         return;
       }
-      if (mounted) setState(() => _authorized = true);
+      final membership = await _db.rpc('get_my_admin_membership');
+      final membershipRows = membership is List ? membership : [];
+      final myMembership = membershipRows.isEmpty ? <String, dynamic>{} : Map<String, dynamic>.from(membershipRows.first as Map);
+      if (myMembership['is_active'] != true) {
+        if (mounted) setState(() { _authorized = false; _error = 'Faol administrator vakolati topilmadi.'; _couriers = []; _orders = []; _regions = []; _tariffs = []; });
+        return;
+      }
+      if (mounted) setState(() { _authorized = true; _staffRole = (myMembership['staff_role'] ?? '').toString(); });
       final results = await Future.wait([
         _db.from('profiles')
           .select('id, full_name, phone, city, courier_review, is_available, created_at')
@@ -2004,6 +2014,8 @@ class _AdminPageState extends State<AdminPage> {
         _db.from('tariffs')
           .select('id, name, route_type, base_price_uzs, included_weight_grams, extra_kg_price_uzs, is_active')
           .order('name'),
+        _db.from('admin_memberships').select('user_id, staff_role, is_active, created_at').order('created_at', ascending: false),
+        _db.from('profiles').select('id, full_name, phone, city, role').order('full_name'),
       ]);
       if (!mounted) return;
       setState(() {
@@ -2012,6 +2024,8 @@ class _AdminPageState extends State<AdminPage> {
         _hasMoreOrders = (results[1] as List).length == 100;
         _regions = List<Map<String, dynamic>>.from(results[2] as List);
         _tariffs = List<Map<String, dynamic>>.from(results[3] as List);
+        _staff = List<Map<String, dynamic>>.from(results[4] as List);
+        _allProfiles = List<Map<String, dynamic>>.from(results[5] as List);
       });
     } catch (e) {
       if (mounted) setState(() => _error = e.toString());
@@ -2020,6 +2034,49 @@ class _AdminPageState extends State<AdminPage> {
     }
   }
 
+  Future<void> _manageStaff([Map<String, dynamic>? staff]) async {
+    if (_staffRole != 'super_admin') return;
+    final currentId = staff?['user_id']?.toString();
+    String? selectedId = currentId;
+    String selectedRole = (staff?['staff_role'] ?? 'admin').toString();
+    bool active = staff?['is_active'] != false;
+    final candidates = _allProfiles.where((p) => p['id']?.toString() != _db.auth.currentUser?.id && (staff != null || !_staff.any((s) => s['user_id'].toString() == p['id'].toString()))).toList();
+    if (staff == null && candidates.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Tayinlash uchun boshqa foydalanuvchi topilmadi. Avval u ilovada ro‘yxatdan o‘tsin.')));
+      return;
+    }
+    final saved = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          title: Text(staff == null ? 'Xodim tayinlash' : 'Xodim vakolatini tahrirlash'),
+          content: SizedBox(width: 420, child: Column(mainAxisSize: MainAxisSize.min, children: [
+            if (staff == null) DropdownButtonFormField<String>(
+              value: selectedId, isExpanded: true,
+              decoration: const InputDecoration(labelText: 'Foydalanuvchi'),
+              items: candidates.map((p) => DropdownMenuItem<String>(value: p['id'].toString(), child: Text('${p['full_name'] ?? 'Ismsiz'} • ${p['phone'] ?? 'telefon yo‘q'}'))).toList(),
+              onChanged: (v) => setDialogState(() => selectedId = v),
+            ) else ListTile(contentPadding: EdgeInsets.zero, title: Text((staff['full_name'] ?? staff['user_id']).toString()), subtitle: Text((staff['phone'] ?? '').toString())),
+            const SizedBox(height: 8),
+            DropdownButtonFormField<String>(
+              value: selectedRole, decoration: const InputDecoration(labelText: 'Lavozim'),
+              items: const [DropdownMenuItem(value: 'admin', child: Text('Administrator')), DropdownMenuItem(value: 'operator', child: Text('Operator')), DropdownMenuItem(value: 'supervisor', child: Text('Nazoratchi'))],
+              onChanged: (v) => setDialogState(() => selectedRole = v ?? 'admin'),
+            ),
+            SwitchListTile(contentPadding: EdgeInsets.zero, value: active, onChanged: (v) => setDialogState(() => active = v), title: const Text('Akkaunt faol')),
+          ])),
+          actions: [TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Bekor qilish')), FilledButton(onPressed: selectedId == null ? null : () => Navigator.pop(dialogContext, true), child: const Text('Saqlash'))],
+        ),
+      ),
+    );
+    if (saved != true || selectedId == null || !mounted) return;
+    try {
+      await _db.rpc('super_admin_manage_staff', params: {'p_user_id': selectedId, 'p_staff_role': selectedRole, 'p_is_active': active});
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Xodim vakolati saqlandi.')));
+      await _load();
+    } catch (e) { if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Xodimni saqlab bo‘lmadi: $e'))); }
+  }
   Future<void> _loadMoreOrders() async {
     if (!_authorized || _loadingMoreOrders || !_hasMoreOrders || !mounted) return;
     setState(() => _loadingMoreOrders = true);
@@ -2592,6 +2649,17 @@ class _AdminPageState extends State<AdminPage> {
                     : 'Yana 100 ta buyurtmani yuklash'),
               ),
             ),
+          if (_staffRole == 'super_admin') ...[
+            const SizedBox(height: 12),
+            Row(children: [const Expanded(child: Text('Xodimlarni boshqarish', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800))), FilledButton.tonalIcon(onPressed: () => _manageStaff(), icon: const Icon(Icons.person_add_alt_1), label: const Text('Tayinlash'))]),
+            const Text('Faqat oldindan ro‘yxatdan o‘tgan foydalanuvchilar xodim etib tayinlanadi.'),
+            if (_staff.isEmpty) const Card(child: ListTile(title: Text('Hozircha boshqa xodim tayinlanmagan.'))),
+            for (final member in _staff) Builder(builder: (context) {
+              final profile = _allProfiles.where((p) => p['id']?.toString() == member['user_id']?.toString()).firstOrNull;
+              final label = {'admin': 'Administrator', 'operator': 'Operator', 'supervisor': 'Nazoratchi', 'super_admin': 'Super Admin'}[member['staff_role']] ?? member['staff_role'].toString();
+              return Card(child: ListTile(leading: Icon(member['is_active'] == true ? Icons.verified_user_outlined : Icons.block, color: member['is_active'] == true ? Colors.green : Colors.grey), title: Text((profile?['full_name'] ?? 'Foydalanuvchi').toString()), subtitle: Text('$label • ${profile?['phone'] ?? ''} • ${member['is_active'] == true ? 'Faol' : 'Bloklangan'}'), trailing: member['staff_role'] == 'super_admin' ? const Icon(Icons.shield) : IconButton(tooltip: 'Tahrirlash', onPressed: () => _manageStaff({...member, 'full_name': profile?['full_name'], 'phone': profile?['phone']}), icon: const Icon(Icons.edit_outlined))));
+            }),
+          ],
           const SizedBox(height: 12),
           Row(children: [
             const Expanded(child: Text('Xizmat hududlari',
