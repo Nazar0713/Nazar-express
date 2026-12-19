@@ -721,6 +721,7 @@ class _OrdersPageState extends State<OrdersPage> {
   bool courierRegistered = false;
   List<Map<String, dynamic>> orders = [];
   Map<String, Map<String, dynamic>> contacts = {};
+  Map<String, List<Map<String, dynamic>>> events = {};
   RealtimeChannel? _ordersChannel;
   bool _loadingRequest = false;
   SupabaseClient get db => Supabase.instance.client;
@@ -798,14 +799,23 @@ class _OrdersPageState extends State<OrdersPage> {
       }).toList();
       final ids = list.map((o) => o['id'] as String).toList();
       final cm = <String, Map<String, dynamic>>{};
+      final em = <String, List<Map<String, dynamic>>>{};
       if (ids.isNotEmpty) {
         final cr = await db.from('order_contacts')
           .select('order_id, sender_name, sender_phone, recipient_name, recipient_phone')
           .inFilter('order_id', ids);
         for (final c in cr) { cm[c['order_id'] as String] = Map<String, dynamic>.from(c); }
+        final er = await db.from('order_events')
+          .select('order_id, status, note, created_at')
+          .inFilter('order_id', ids)
+          .order('created_at', ascending: true);
+        for (final event in er) {
+          final key = event['order_id'] as String;
+          (em[key] ??= []).add(Map<String, dynamic>.from(event));
+        }
       }
       if (!mounted) return;
-      setState(() { orders = list; contacts = cm; });
+      setState(() { orders = list; contacts = cm; events = em; });
     } catch (e) {
       if (mounted) setState(() => error = e.toString());
     } finally {
@@ -934,6 +944,30 @@ class _OrdersPageState extends State<OrdersPage> {
               _OrderText(label: 'Jo‘natuvchi', value: c['sender_name'].toString() + ' • ' + c['sender_phone'].toString()),
               _OrderText(label: 'Qabul qiluvchi', value: c['recipient_name'].toString() + ' • ' + c['recipient_phone'].toString()),
             ],
+            if ((events[id] ?? []).isNotEmpty)
+              ExpansionTile(
+                tilePadding: EdgeInsets.zero,
+                childrenPadding: const EdgeInsets.only(left: 4),
+                title: Text('Buyurtma tarixi (${events[id]!.length})',
+                  style: const TextStyle(fontWeight: FontWeight.w700)),
+                children: [
+                  for (final event in events[id]!)
+                    ListTile(
+                      dense: true,
+                      contentPadding: EdgeInsets.zero,
+                      leading: const Icon(Icons.check_circle_outline,
+                        color: Color(0xFF1769D2), size: 20),
+                      title: Text(statusText((event['status'] ?? '').toString()),
+                        style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+                      subtitle: Text([
+                        if (DateTime.tryParse((event['created_at'] ?? '').toString()) != null)
+                          DateTime.tryParse((event['created_at'] ?? '').toString())!.toLocal().toString().substring(0, 16),
+                        if ((event['note'] ?? '').toString().trim().isNotEmpty)
+                          (event['note'] ?? '').toString(),
+                      ].join(' • '), style: const TextStyle(fontSize: 11)),
+                    ),
+                ],
+              ),
             if (isCourier && open) SizedBox(width: double.infinity, child: FilledButton(
               onPressed: busy ? null : () => accept(id), child: const Text('Buyurtmani qabul qilish'))),
             if (isCourier && o['courier_id'] == db.auth.currentUser?.id && s == 'assigned')
