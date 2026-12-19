@@ -138,16 +138,56 @@ jobs:
           flutter pub get
           dart run flutter_launcher_icons
 
-      - name: Build APK
+      - name: Build customer and courier APK
         working-directory: mobile
         run: >-
           flutter build apk --release
+          --dart-define=ADMIN_APP=false
           --dart-define=SUPABASE_URL=${{ vars.SUPABASE_URL }}
           --dart-define=SUPABASE_PUBLISHABLE_KEY=${{ vars.SUPABASE_PUBLISHABLE_KEY }}
 
-      - name: Upload APK
+      - name: Upload customer and courier APK
         uses: actions/upload-artifact@v7
         with:
-          name: nazar-express-android-apk
+          name: nazar-express-customer-courier-apk
+          path: mobile/build/app/outputs/flutter-apk/app-release.apk
+          if-no-files-found: error
+
+      - name: Configure separate administrator app identity
+        working-directory: mobile
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+
+          gradle = Path("android/app/build.gradle.kts")
+          text = gradle.read_text(encoding="utf-8")
+          pattern = r'applicationId\\s*=\\s*"[^"]+"'
+          updated, count = re.subn(pattern, 'applicationId = "com.example.nazar_express_admin"', text, count=1)
+          if count != 1:
+              raise SystemExit("Could not safely set the separate administrator applicationId.")
+          gradle.write_text(updated, encoding="utf-8")
+
+          manifest = Path("android/app/src/main/AndroidManifest.xml")
+          text = manifest.read_text(encoding="utf-8")
+          text, count = re.subn(r'android:label="[^"]+"', 'android:label="Nazar Express Admin"', text, count=1)
+          if count != 1:
+              raise SystemExit("Could not safely set the administrator app label.")
+          manifest.write_text(text, encoding="utf-8")
+          print("Administrator app identity configured.")
+          PY
+
+      - name: Build administrator APK
+        working-directory: mobile
+        run: >-
+          flutter build apk --release
+          --dart-define=ADMIN_APP=true
+          --dart-define=SUPABASE_URL=${{ vars.SUPABASE_URL }}
+          --dart-define=SUPABASE_PUBLISHABLE_KEY=${{ vars.SUPABASE_PUBLISHABLE_KEY }}
+
+      - name: Upload administrator APK
+        uses: actions/upload-artifact@v7
+        with:
+          name: nazar-express-admin-apk
           path: mobile/build/app/outputs/flutter-apk/app-release.apk
           if-no-files-found: error
