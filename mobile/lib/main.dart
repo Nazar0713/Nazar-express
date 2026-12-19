@@ -794,17 +794,18 @@ class _OrdersPageState extends State<OrdersPage> {
       final p = await db.from('profiles').select('role, courier_enabled').eq('id', uid).maybeSingle();
       role = (p?['role'] as String?) ?? 'customer';
       courierRegistered = role == 'courier' || p?['courier_enabled'] == true;
-      final rows = await db.from('orders')
-        .select('id, tracking_code, customer_id, courier_id, pickup_address, destination_address, parcel_description, status, created_at')
-        .order('created_at', ascending: false).limit(100);
-      final allOrders = List<Map<String, dynamic>>.from(rows);
-      final list = allOrders.where((o) {
-        if (isCourier) {
-          return o['courier_id'] == uid ||
-              (o['status'] == 'pending' && o['courier_id'] == null);
-        }
-        return o['customer_id'] == uid;
-      }).toList();
+      // Filtrlashni serverda bajaramiz: aks holda so‘nggi 100 ta
+      // global buyurtma ichida foydalanuvchining buyurtmalari qolib ketishi mumkin.
+      final select = db.from('orders').select(
+        'id, tracking_code, customer_id, courier_id, pickup_address, destination_address, parcel_description, status, created_at');
+      final dynamic filteredQuery = isCourier
+          ? select.or('courier_id.eq.$uid,and(status.eq.pending,courier_id.is.null)')
+          : select.eq('customer_id', uid);
+      final rows = await filteredQuery
+          .order('created_at', ascending: false)
+          .order('id', ascending: false)
+          .limit(100);
+      final list = List<Map<String, dynamic>>.from(rows);
       final ids = list.map((o) => o['id'] as String).toList();
       final cm = <String, Map<String, dynamic>>{};
       final em = <String, List<Map<String, dynamic>>>{};
