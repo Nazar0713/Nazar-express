@@ -2304,6 +2304,25 @@ class _AdminPageState extends State<AdminPage> with WidgetsBindingObserver {
     }
   }
 
+  Future<void> _setCourierAvailability(Map<String, dynamic> courier, bool available) async {
+    if (!_canReviewCouriers) return;
+    try {
+      await _db.rpc('admin_set_courier_availability', params: {
+        'p_profile_id': courier['id'].toString(),
+        'p_available': available,
+        'p_note': 'Admin panel orqali o‘zgartirildi',
+      });
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(available ? 'Kuryer faollashtirildi.' : 'Kuryer vaqtincha oflayn qilindi.'),
+      ));
+      await _load();
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Kuryer holatini o‘zgartirib bo‘lmadi: $e')));
+    }
+  }
+
   Future<void> _reviewCourier(String id, String review) async {
     if (!_canReviewCouriers) return;
     try {
@@ -2589,7 +2608,9 @@ class _AdminPageState extends State<AdminPage> with WidgetsBindingObserver {
                   leading: Icon(courier['is_available'] == true ? Icons.wifi : Icons.wifi_off, color: courier['is_available'] == true ? Colors.green : Colors.grey),
                   title: Text((courier['full_name'] ?? 'Ismsiz kuryer').toString()),
                   subtitle: Text('${courier['city'] ?? 'Shahar yo‘q'} • ${courier['phone'] ?? 'Telefon yo‘q'} • ${{'pending': 'Tekshiruvda', 'approved': 'Tasdiqlangan', 'rejected': 'Rad etilgan'}[courier['courier_review']] ?? 'Noma’lum'}'),
-                  trailing: Text(courier['is_available'] == true ? 'Onlayn' : 'Oflayn'),
+                  trailing: _canReviewCouriers
+                      ? Switch(value: courier['is_available'] == true, onChanged: (value) => _setCourierAvailability(courier, value))
+                      : Text(courier['is_available'] == true ? 'Onlayn' : 'Oflayn'),
                 ),
               ],
             ),
