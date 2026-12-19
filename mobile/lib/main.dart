@@ -1776,6 +1776,150 @@ class _AdminPageState extends State<AdminPage> {
     }
   }
 
+  Future<void> _editRegion([Map<String, dynamic>? region]) async {
+    final nameUz = TextEditingController(text: (region?['name_uz'] ?? '').toString());
+    final nameRu = TextEditingController(text: (region?['name_ru'] ?? '').toString());
+    final code = TextEditingController(text: (region?['code'] ?? '').toString());
+    bool active = region?['is_active'] == true;
+    final saved = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          title: Text(region == null ? 'Xizmat hududini qo‘shish' : 'Hududni tahrirlash'),
+          content: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
+            TextField(controller: nameUz, decoration: const InputDecoration(labelText: 'Hudud nomi (o‘zbekcha)')),
+            TextField(controller: nameRu, decoration: const InputDecoration(labelText: 'Hudud nomi (ruscha)')),
+            TextField(controller: code, decoration: const InputDecoration(labelText: 'Kod (ixtiyoriy)')),
+            SwitchListTile(contentPadding: EdgeInsets.zero, value: active,
+              onChanged: (value) => setDialogState(() => active = value),
+              title: const Text('Xizmat faol')),
+          ])),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Bekor qilish')),
+            FilledButton(onPressed: () {
+              if (nameUz.text.trim().isEmpty || nameRu.text.trim().isEmpty) {
+                ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('O‘zbekcha va ruscha nomlarni kiriting.')));
+                return;
+              }
+              Navigator.pop(dialogContext, true);
+            }, child: const Text('Saqlash')),
+          ],
+        ),
+      ),
+    );
+    if (saved != true || !mounted) {
+      nameUz.dispose(); nameRu.dispose(); code.dispose();
+      return;
+    }
+    try {
+      final values = {
+        'name_uz': nameUz.text.trim(),
+        'name_ru': nameRu.text.trim(),
+        'code': code.text.trim().isEmpty ? null : code.text.trim(),
+        'is_active': active,
+      };
+      if (region == null) {
+        await _db.from('service_regions').insert(values);
+      } else {
+        await _db.from('service_regions').update(values).eq('id', region['id']);
+      }
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Xizmat hududi saqlandi.')));
+        await _load();
+      }
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Hududni saqlab bo‘lmadi: $e')));
+    } finally {
+      nameUz.dispose(); nameRu.dispose(); code.dispose();
+    }
+  }
+
+  Future<void> _editTariff([Map<String, dynamic>? tariff]) async {
+    final name = TextEditingController(text: (tariff?['name'] ?? '').toString());
+    final route = TextEditingController(text: (tariff?['route_type'] ?? '').toString());
+    final price = TextEditingController(text: (tariff?['base_price_uzs'] ?? '').toString());
+    final included = TextEditingController(text: (tariff?['included_weight_grams'] ?? 1000).toString());
+    final extra = TextEditingController(text: (tariff?['extra_kg_price_uzs'] ?? 0).toString());
+    bool active = tariff?['is_active'] == true;
+    final saved = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          title: Text(tariff == null ? 'Tarif qo‘shish' : 'Tarifni tahrirlash'),
+          content: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
+            TextField(controller: name, decoration: const InputDecoration(labelText: 'Tarif nomi')),
+            TextField(controller: route, decoration: const InputDecoration(labelText: 'Yo‘nalish turi (masalan, city/intercity)')),
+            TextField(controller: price, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Boshlang‘ich narx (so‘m)')),
+            TextField(controller: included, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Narx ichidagi vazn (gramm)')),
+            TextField(controller: extra, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Qo‘shimcha 1 kg narxi (so‘m)')),
+            SwitchListTile(contentPadding: EdgeInsets.zero, value: active,
+              onChanged: (value) => setDialogState(() => active = value),
+              title: const Text('Tarif faol')),
+          ])),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Bekor qilish')),
+            FilledButton(onPressed: () {
+              final p = int.tryParse(price.text.trim());
+              final w = int.tryParse(included.text.trim());
+              final x = int.tryParse(extra.text.trim());
+              if (name.text.trim().isEmpty || route.text.trim().isEmpty ||
+                  p == null || p < 0 || w == null || w <= 0 || x == null || x < 0) {
+                ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Ma’lumotlarni tekshiring. Narxlar manfiy bo‘lmasin, vazn 0 dan katta bo‘lsin.')));
+                return;
+              }
+              Navigator.pop(dialogContext, true);
+            }, child: const Text('Saqlash')),
+          ],
+        ),
+      ),
+    );
+    if (saved != true || !mounted) {
+      name.dispose(); route.dispose(); price.dispose(); included.dispose(); extra.dispose();
+      return;
+    }
+    try {
+      final values = {
+        'name': name.text.trim(),
+        'route_type': route.text.trim(),
+        'base_price_uzs': int.parse(price.text.trim()),
+        'included_weight_grams': int.parse(included.text.trim()),
+        'extra_kg_price_uzs': int.parse(extra.text.trim()),
+        'is_active': active,
+      };
+      if (tariff == null) {
+        await _db.from('tariffs').insert(values);
+      } else {
+        await _db.from('tariffs').update(values).eq('id', tariff['id']);
+      }
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Tarif saqlandi.')));
+        await _load();
+      }
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Tarifni saqlab bo‘lmadi: $e')));
+    } finally {
+      name.dispose(); route.dispose(); price.dispose(); included.dispose(); extra.dispose();
+    }
+  }
+
+  Future<void> _setRegionActive(Map<String, dynamic> region, bool active) async {
+    try {
+      await _db.from('service_regions').update({'is_active': active}).eq('id', region['id']);
+      await _load();
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Hudud holatini o‘zgartirib bo‘lmadi: $e')));
+    }
+  }
+
+  Future<void> _setTariffActive(Map<String, dynamic> tariff, bool active) async {
+    try {
+      await _db.from('tariffs').update({'is_active': active}).eq('id', tariff['id']);
+      await _load();
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Tarif holatini o‘zgartirib bo‘lmadi: $e')));
+    }
+  }
+
   Widget _metric(String title, String value, IconData icon) {
     return Card(
       child: Padding(
@@ -1888,26 +2032,49 @@ class _AdminPageState extends State<AdminPage> {
               trailing: Text('${order['price_uzs'] ?? 0} so‘m'),
             )),
           const SizedBox(height: 12),
-          const Text('Xizmat hududlari',
-            style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+          Row(children: [
+            const Expanded(child: Text('Xizmat hududlari',
+              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800))),
+            FilledButton.tonalIcon(onPressed: () => _editRegion(),
+              icon: const Icon(Icons.add), label: const Text('Qo‘shish')),
+          ]),
+          if (_regions.isEmpty)
+            const Card(child: ListTile(title: Text('Hozircha xizmat hududlari kiritilmagan.'))),
           for (final region in _regions)
-            SwitchListTile(
+            Card(child: SwitchListTile(
               value: region['is_active'] == true,
-              onChanged: null,
+              onChanged: (value) => _setRegionActive(region, value),
               title: Text((region['name_uz'] ?? '').toString()),
-              subtitle: const Text('Hudud holati — hozircha ko‘rish rejimi'),
-            ),
+              subtitle: Text('${region['name_ru'] ?? ''} • ${region['code'] ?? 'Kod yo‘q'}'),
+              secondary: IconButton(tooltip: 'Tahrirlash',
+                onPressed: () => _editRegion(region),
+                icon: const Icon(Icons.edit_outlined)),
+            )),
           const SizedBox(height: 12),
-          const Text('Tariflar',
-            style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+          Row(children: [
+            const Expanded(child: Text('Tariflar',
+              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800))),
+            FilledButton.tonalIcon(onPressed: () => _editTariff(),
+              icon: const Icon(Icons.add), label: const Text('Qo‘shish')),
+          ]),
+          if (_tariffs.isEmpty)
+            const Card(child: ListTile(title: Text('Hozircha tariflar kiritilmagan.'))),
           for (final tariff in _tariffs)
-            ListTile(
-              contentPadding: EdgeInsets.zero,
+            Card(child: ListTile(
+              contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
               leading: const Icon(Icons.payments_outlined),
               title: Text((tariff['name'] ?? '').toString()),
-              subtitle: Text((tariff['route_type'] ?? '').toString()),
-              trailing: Text('${tariff['base_price_uzs'] ?? 0} so‘m'),
-            ),
+              subtitle: Text('${tariff['route_type'] ?? ''} • ${tariff['included_weight_grams'] ?? 1000} g ichida • qo‘shimcha ${tariff['extra_kg_price_uzs'] ?? 0} so‘m/kg'),
+              trailing: SizedBox(width: 112,
+                child: Row(mainAxisAlignment: MainAxisAlignment.end, children: [
+                  IconButton(tooltip: 'Tahrirlash',
+                    onPressed: () => _editTariff(tariff),
+                    icon: const Icon(Icons.edit_outlined)),
+                  Switch(value: tariff['is_active'] == true,
+                    onChanged: (value) => _setTariffActive(tariff, value)),
+                ]),
+              ),
+            )),
         ],
       ),
     );
