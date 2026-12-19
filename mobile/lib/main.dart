@@ -368,10 +368,8 @@ class _HomePageState extends State<HomePage> {
     try {
       final uid = _client.auth.currentUser?.id;
       if (uid == null) return;
-      final profile = await _client.from('profiles')
-          .select('role, courier_enabled').eq('id', uid).maybeSingle();
       if (!mounted) return;
-      _courierMode.value = (profile?['role'] == 'courier' || profile?['courier_enabled'] == true);
+      _courierMode.value = false; // Har safar mijoz rejimidan boshlanadi.
     } catch (_) {
       // Keep the safe customer view if the profile cannot be loaded.
     }
@@ -723,7 +721,7 @@ class _OrdersPageState extends State<OrdersPage> {
     setState(() { loading = true; error = null; });
     try {
       final uid = db.auth.currentUser!.id;
-      final p = await db.from('profiles').select('role').eq('id', uid).maybeSingle();
+      final p = await db.from('profiles').select('role, courier_enabled').eq('id', uid).maybeSingle();
       role = (p?['role'] as String?) ?? 'customer';
       courierRegistered = role == 'courier' || p?['courier_enabled'] == true;
       final rows = await db.from('orders')
@@ -1492,7 +1490,7 @@ class _ProfilePageState extends State<ProfilePage> {
           title: Text(user?.email ?? 'Foydalanuvchi'),
           subtitle: Text('Hisob turi: ' + (_role == 'admin'
               ? 'Administrator'
-              : _role == 'courier' ? 'Kuryer + Mijoz' : 'Mijoz')),
+              : (_hasCourier || _role == 'courier') ? 'Kuryer + Mijoz' : 'Mijoz')),
         )),
         if (!_loading && _error == null && _hasCourier) ...[
           const SizedBox(height: 14),
