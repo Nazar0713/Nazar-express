@@ -2369,6 +2369,30 @@ class _AdminPageState extends State<AdminPage> {
       final matchesStatus = _orderStatusFilter == 'all' || status == _orderStatusFilter;
       return matchesSearch && matchesStatus;
     }).toList();
+
+    if (!_loading && !_authorized) {
+      return Center(
+        child: Card(
+          child: Padding(
+            padding: const EdgeInsets.all(20),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: const [
+                Icon(Icons.lock_outline, size: 42),
+                SizedBox(height: 10),
+                Text('Bu bo‘lim faqat administrator uchun.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(fontWeight: FontWeight.w700)),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+    if (_loading && !_authorized) {
+      return const Center(child: CircularProgressIndicator());
+    }
+
     return RefreshIndicator(
       onRefresh: _load,
       child: ListView(
