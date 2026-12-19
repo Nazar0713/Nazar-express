@@ -1717,6 +1717,8 @@ class _AdminPageState extends State<AdminPage> {
   List<Map<String, dynamic>> _tariffs = [];
   String _orderSearch = '';
   String _orderStatusFilter = 'all';
+  bool _loadingMoreOrders = false;
+  bool _hasMoreOrders = true;
 
   @override
   void initState() {
@@ -1749,6 +1751,7 @@ class _AdminPageState extends State<AdminPage> {
       setState(() {
         _couriers = List<Map<String, dynamic>>.from(results[0] as List);
         _orders = List<Map<String, dynamic>>.from(results[1] as List);
+        _hasMoreOrders = (results[1] as List).length == 100;
         _regions = List<Map<String, dynamic>>.from(results[2] as List);
         _tariffs = List<Map<String, dynamic>>.from(results[3] as List);
       });
@@ -1756,6 +1759,35 @@ class _AdminPageState extends State<AdminPage> {
       if (mounted) setState(() => _error = e.toString());
     } finally {
       if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  Future<void> _loadMoreOrders() async {
+    if (_loadingMoreOrders || !_hasMoreOrders || !mounted) return;
+    setState(() => _loadingMoreOrders = true);
+    try {
+      final start = _orders.length;
+      final rows = await _db.from('orders')
+          .select('id, status, tracking_code, created_at, price_uzs, customer_id, courier_id, pickup_address, destination_address, parcel_description, weight_grams')
+          .order('created_at', ascending: false)
+          .range(start, start + 99);
+      if (!mounted) return;
+      final existingIds = _orders.map((order) => order['id'].toString()).toSet();
+      final additions = List<Map<String, dynamic>>.from(rows)
+          .where((order) => !existingIds.contains(order['id'].toString()))
+          .toList();
+      setState(() {
+        _orders = [..._orders, ...additions];
+        _hasMoreOrders = rows.length == 100;
+      });
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Keyingi buyurtmalar yuklanmadi: $e')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _loadingMoreOrders = false);
     }
   }
 
@@ -2262,6 +2294,20 @@ class _AdminPageState extends State<AdminPage> {
             const Padding(
               padding: EdgeInsets.all(8),
               child: Text('Ro‘yxatda dastlabki 50 ta mos buyurtma ko‘rsatilmoqda.'),
+            ),
+          if (_hasMoreOrders || _loadingMoreOrders)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 10),
+              child: OutlinedButton.icon(
+                onPressed: _loadingMoreOrders ? null : _loadMoreOrders,
+                icon: _loadingMoreOrders
+                    ? const SizedBox(width: 18, height: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2))
+                    : const Icon(Icons.expand_more),
+                label: Text(_loadingMoreOrders
+                    ? 'Yuklanmoqda...'
+                    : 'Yana 100 ta buyurtmani yuklash'),
+              ),
             ),
           const SizedBox(height: 12),
           Row(children: [
