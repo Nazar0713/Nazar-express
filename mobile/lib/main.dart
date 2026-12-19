@@ -2448,6 +2448,7 @@ class _AdminPageState extends State<AdminPage> with WidgetsBindingObserver {
   }
 
   Future<void> _setRegionActive(Map<String, dynamic> region, bool active) async {
+    if (!_canManageCatalog) return;
     try {
       await _db.from('service_regions').update({'is_active': active}).eq('id', region['id']);
       await _load();
@@ -2457,6 +2458,7 @@ class _AdminPageState extends State<AdminPage> with WidgetsBindingObserver {
   }
 
   Future<void> _setTariffActive(Map<String, dynamic> tariff, bool active) async {
+    if (!_canManageCatalog) return;
     try {
       await _db.from('tariffs').update({'is_active': active}).eq('id', tariff['id']);
       await _load();
