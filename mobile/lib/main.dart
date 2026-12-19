@@ -1985,7 +1985,7 @@ class _AdminPageState extends State<AdminPage> with WidgetsBindingObserver {
   Future<void> _load() async {
     if (!mounted || _loadingRequest) return;
     _loadingRequest = true;
-    setState(() { _loading = true; _authorized = false; _error = null; _couriers = []; _orders = []; _regions = []; _tariffs = []; _staff = []; _allProfiles = []; _auditLogs = []; });
+    setState(() { _loading = true; _authorized = false; _error = null; _couriers = []; _orders = []; _regions = []; _tariffs = []; _staff = []; _allProfiles = []; _auditLogs = []; _summary = {}; });
     try {
       // Himoya ikki qatlamli: tab mijoz/kuryerga ko‘rinmaydi,
       // sahifaning o‘zi ham serverdagi rolni qayta tekshiradi.
