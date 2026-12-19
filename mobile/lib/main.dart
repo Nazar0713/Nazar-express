@@ -361,6 +361,7 @@ class _HomePageState extends State<HomePage> {
   bool _connected = false;
   String _connectionMessage = 'Ulanish hali tekshirilmagan';
   final ValueNotifier<bool> _courierMode = ValueNotifier<bool>(false);
+  bool _hasCourier = false;
 
   SupabaseClient get _client => Supabase.instance.client;
 
@@ -368,11 +369,22 @@ class _HomePageState extends State<HomePage> {
     try {
       final uid = _client.auth.currentUser?.id;
       if (uid == null) return;
+      final profile = await _client.from('profiles')
+          .select('role, courier_enabled').eq('id', uid).single();
       if (!mounted) return;
+      setState(() {
+        _hasCourier = profile['role'] == 'courier' ||
+            profile['courier_enabled'] == true;
+      });
       _courierMode.value = false; // Har safar mijoz rejimidan boshlanadi.
     } catch (_) {
-      // Keep the safe customer view if the profile cannot be loaded.
+      // Profil yuklanmasa, mijoz ko‘rinishi saqlanadi.
     }
+  }
+
+  void _setAppMode(bool courier) {
+    if (!_hasCourier) return;
+    _courierMode.value = courier;
   }
 
   @override
@@ -443,20 +455,69 @@ class _HomePageState extends State<HomePage> {
           ),
         ],
       ),
-      body: IndexedStack(
-        index: _tab,
+      body: Column(
         children: [
-          Dashboard(
-            connected: _connected,
-            message: _connectionMessage,
-            checking: _checking,
-            onCheck: _checkConnection,
-            courierMode: _courierMode,
-            onOpenOrders: () => setState(() => _tab = 1),
+          if (_hasCourier)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 10, 16, 4),
+              child: Card(
+                margin: EdgeInsets.zero,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                  child: Row(
+                    children: [
+                      const Icon(Icons.swap_horiz_rounded,
+                          color: Color(0xFF1769D2)),
+                      const SizedBox(width: 8),
+                      const Text('Rejim:',
+                          style: TextStyle(fontWeight: FontWeight.w800)),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: ValueListenableBuilder<bool>(
+                          valueListenable: _courierMode,
+                          builder: (context, isCourier, _) => SegmentedButton<bool>(
+                            showSelectedIcon: false,
+                            segments: const [
+                              ButtonSegment<bool>(
+                                value: false,
+                                icon: Icon(Icons.shopping_bag_outlined),
+                                label: Text('Mijoz'),
+                              ),
+                              ButtonSegment<bool>(
+                                value: true,
+                                icon: Icon(Icons.delivery_dining),
+                                label: Text('Kuryer'),
+                              ),
+                            ],
+                            selected: {isCourier},
+                            onSelectionChanged: (selection) =>
+                                _setAppMode(selection.first),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          Expanded(
+            child: IndexedStack(
+              index: _tab,
+              children: [
+                Dashboard(
+                  connected: _connected,
+                  message: _connectionMessage,
+                  checking: _checking,
+                  onCheck: _checkConnection,
+                  courierMode: _courierMode,
+                  onOpenOrders: () => setState(() => _tab = 1),
+                ),
+                OrdersPage(courierMode: _courierMode),
+                const NotificationsPage(),
+                ProfilePage(courierMode: _courierMode),
+              ],
+            ),
           ),
-          OrdersPage(courierMode: _courierMode),
-          const NotificationsPage(),
-          ProfilePage(courierMode: _courierMode),
         ],
       ),
       bottomNavigationBar: NavigationBar(
