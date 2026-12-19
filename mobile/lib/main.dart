@@ -1027,16 +1027,46 @@ class _NotificationsPageState extends State<NotificationsPage> {
   bool _busy = false;
   String? _error;
   List<Map<String, dynamic>> _items = [];
+  bool _loadingRequest = false;
+  RealtimeChannel? _notificationsChannel;
   SupabaseClient get _db => Supabase.instance.client;
 
   @override
   void initState() {
     super.initState();
     _load();
+    _subscribeToNotifications();
+  }
+
+  void _subscribeToNotifications() {
+    final uid = _db.auth.currentUser?.id;
+    if (uid == null) return;
+    _notificationsChannel = _db
+        .channel('notifications-feed-$uid')
+        .onPostgresChanges(
+          event: PostgresChangeEvent.insert,
+          schema: 'public',
+          table: 'notifications',
+          callback: (_) {
+            if (mounted) _load();
+          },
+        )
+        .subscribe();
+  }
+
+  @override
+  void dispose() {
+    final channel = _notificationsChannel;
+    if (channel != null) {
+      _db.removeChannel(channel);
+      _notificationsChannel = null;
+    }
+    super.dispose();
   }
 
   Future<void> _load() async {
-    if (!mounted || _busy) return;
+    if (!mounted || _busy || _loadingRequest) return;
+    _loadingRequest = true;
     setState(() { _loading = true; _error = null; });
     try {
       final user = _db.auth.currentUser;
@@ -1053,6 +1083,7 @@ class _NotificationsPageState extends State<NotificationsPage> {
     } catch (e) {
       if (mounted) setState(() => _error = e.toString());
     } finally {
+      _loadingRequest = false;
       if (mounted) setState(() => _loading = false);
     }
   }
