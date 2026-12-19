@@ -1213,7 +1213,7 @@ class _NotificationsPageState extends State<NotificationsPage> {
   Future<void> _load() async {
     if (!mounted || _busy || _loadingRequest) return;
     _loadingRequest = true;
-    setState(() { _loading = true; _authorized = false; _error = null; });
+    setState(() { _loading = true; _error = null; });
     try {
       final user = _db.auth.currentUser;
       if (user == null) throw Exception('Avval tizimga kiring.');
@@ -1674,7 +1674,7 @@ class _ProfilePageState extends State<ProfilePage> {
 
   Future<void> _loadProfile() async {
     if (!mounted) return;
-    setState(() { _loading = true; _authorized = false; _error = null; });
+    setState(() { _loading = true; _error = null; });
     try {
       final uid = _db.auth.currentUser!.id;
       final p = await _db.from('profiles')
@@ -2040,7 +2040,7 @@ class _AdminPageState extends State<AdminPage> with WidgetsBindingObserver {
         return;
       }
       if (mounted) setState(() { _authorized = true; _staffRole = (myMembership['staff_role'] ?? '').toString(); });
-      final results = await Future.wait([
+      final results = await Future.wait<dynamic>([
         _db.from('profiles')
           .select('id, full_name, phone, city, courier_review, is_available, created_at')
           .eq('courier_enabled', true)
@@ -2058,12 +2058,17 @@ class _AdminPageState extends State<AdminPage> with WidgetsBindingObserver {
           .order('name'),
         _db.from('admin_memberships').select('user_id, staff_role, is_active, created_at').order('created_at', ascending: false),
         _db.from('profiles').select('id, full_name, phone, city, role').order('full_name'),
-        _staffRole == 'super_admin'
-            ? _db.from('admin_audit_logs').select('action, target_user_id, details, created_at').order('created_at', ascending: false).limit(100)
-            : Future.value(<Map<String, dynamic>>[]),
         _db.rpc('admin_dashboard_summary'),
         _db.from('service_cities').select('id, region_id, name_uz, name_ru, is_active').order('name_uz'),
       ]);
+      List<Map<String, dynamic>> auditRows = [];
+      if (_staffRole == 'super_admin') {
+        final rows = await _db.from('admin_audit_logs')
+            .select('action, target_user_id, details, created_at')
+            .order('created_at', ascending: false)
+            .limit(100);
+        auditRows = List<Map<String, dynamic>>.from(rows);
+      }
       if (!mounted) return;
       setState(() {
         _couriers = List<Map<String, dynamic>>.from(results[0] as List);
@@ -2073,9 +2078,9 @@ class _AdminPageState extends State<AdminPage> with WidgetsBindingObserver {
         _tariffs = List<Map<String, dynamic>>.from(results[3] as List);
         _staff = List<Map<String, dynamic>>.from(results[4] as List);
         _allProfiles = List<Map<String, dynamic>>.from(results[5] as List);
-        _auditLogs = List<Map<String, dynamic>>.from(results[6] as List);
-        _summary = Map<String, dynamic>.from(results[7] as Map);
-        _cities = List<Map<String, dynamic>>.from(results[8] as List);
+        _summary = Map<String, dynamic>.from(results[6] as Map);
+        _cities = List<Map<String, dynamic>>.from(results[7] as List);
+        _auditLogs = auditRows;
       });
     } catch (e) {
       if (mounted) setState(() => _error = e.toString());
