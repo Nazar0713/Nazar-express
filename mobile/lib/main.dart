@@ -1958,6 +1958,7 @@ class _AdminPageState extends State<AdminPage> with WidgetsBindingObserver {
   List<Map<String, dynamic>> _staff = [];
   List<Map<String, dynamic>> _allProfiles = [];
   List<Map<String, dynamic>> _auditLogs = [];
+  Map<String, dynamic> _summary = {};
 
   bool get _canManageOrders => const ['super_admin', 'admin', 'operator'].contains(_staffRole);
   bool get _canReviewCouriers => const ['super_admin', 'admin'].contains(_staffRole);
@@ -2038,6 +2039,7 @@ class _AdminPageState extends State<AdminPage> with WidgetsBindingObserver {
         _staffRole == 'super_admin'
             ? _db.from('admin_audit_logs').select('action, target_user_id, details, created_at').order('created_at', ascending: false).limit(100)
             : Future.value(<Map<String, dynamic>>[]),
+        _db.rpc('admin_dashboard_summary'),
       ]);
       if (!mounted) return;
       setState(() {
@@ -2049,6 +2051,7 @@ class _AdminPageState extends State<AdminPage> with WidgetsBindingObserver {
         _staff = List<Map<String, dynamic>>.from(results[4] as List);
         _allProfiles = List<Map<String, dynamic>>.from(results[5] as List);
         _auditLogs = List<Map<String, dynamic>>.from(results[6] as List);
+        _summary = Map<String, dynamic>.from(results[7] as Map);
       });
     } catch (e) {
       if (mounted) setState(() => _error = e.toString());
@@ -2503,8 +2506,6 @@ class _AdminPageState extends State<AdminPage> with WidgetsBindingObserver {
   @override
   Widget build(BuildContext context) {
     final pending = _couriers.where((c) => c['courier_review'] == 'pending').toList();
-    final activeOrders = _orders.where((o) =>
-      !['completed', 'cancelled', 'failed'].contains(o['status'])).length;
     final visibleOrders = _orders.where((order) {
       final status = (order['status'] ?? '').toString();
       final query = _orderSearch.trim().toLowerCase();
@@ -2568,13 +2569,29 @@ class _AdminPageState extends State<AdminPage> with WidgetsBindingObserver {
             physics: const NeverScrollableScrollPhysics(),
             childAspectRatio: 2.45,
             children: [
-              _metric('Kuryerlar', '${_couriers.length}', Icons.delivery_dining),
-              _metric('Tasdiq kutmoqda', '${pending.length}', Icons.pending_actions),
-              _metric('So‘nggi 100 buyurtma', '${_orders.length}', Icons.inventory_2_outlined),
-              _metric('Faol buyurtmalar', '$activeOrders', Icons.local_shipping_outlined),
+              _metric('Jami kuryer', '${_summary['total_couriers'] ?? _couriers.length}', Icons.delivery_dining),
+              _metric('Onlayn kuryer', '${_summary['available_couriers'] ?? 0}', Icons.wifi_tethering),
+              _metric('Tasdiq kutmoqda', '${_summary['pending_couriers'] ?? pending.length}', Icons.pending_actions),
+              _metric('Jami buyurtma', '${_summary['total_orders'] ?? _orders.length}', Icons.inventory_2_outlined),
+              _metric('Yangi buyurtma', '${_summary['new_orders'] ?? 0}', Icons.fiber_new_outlined),
+              _metric('Faol buyurtma', '${_summary['active_orders'] ?? 0}', Icons.local_shipping_outlined),
             ],
           ),
           const SizedBox(height: 12),
+          if (['super_admin', 'admin', 'supervisor'].contains(_staffRole)) ...[
+            ExpansionTile(
+              leading: const Icon(Icons.groups_outlined),
+              title: Text('Kuryerlar ro‘yxati (${_couriers.length} ta, oxirgi 50)'),
+              children: [for (final courier in _couriers)
+                ListTile(
+                  leading: Icon(courier['is_available'] == true ? Icons.wifi : Icons.wifi_off, color: courier['is_available'] == true ? Colors.green : Colors.grey),
+                  title: Text((courier['full_name'] ?? 'Ismsiz kuryer').toString()),
+                  subtitle: Text('${courier['city'] ?? 'Shahar yo‘q'} • ${courier['phone'] ?? 'Telefon yo‘q'} • ${{'pending': 'Tekshiruvda', 'approved': 'Tasdiqlangan', 'rejected': 'Rad etilgan'}[courier['courier_review']] ?? 'Noma’lum'}'),
+                  trailing: Text(courier['is_available'] == true ? 'Onlayn' : 'Oflayn'),
+                ),
+              ],
+            ),
+          ],
           if (_canReviewCouriers) ...[
           const Text('Kuryerlarni tekshirish',
             style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
