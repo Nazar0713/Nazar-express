@@ -1940,7 +1940,7 @@ class AdminPage extends StatefulWidget {
   State<AdminPage> createState() => _AdminPageState();
 }
 
-class _AdminPageState extends State<AdminPage> {
+class _AdminPageState extends State<AdminPage> with WidgetsBindingObserver {
   SupabaseClient get _db => Supabase.instance.client;
   bool _loading = true;
   bool _authorized = false;
@@ -1965,7 +1965,19 @@ class _AdminPageState extends State<AdminPage> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _load();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _load();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
   }
 
   Future<void> _load() async {
@@ -2671,6 +2683,7 @@ class _AdminPageState extends State<AdminPage> {
                 leading: const Icon(Icons.history),
                 title: Text((log['action'] ?? 'Amal').toString()),
                 subtitle: Text('${DateTime.tryParse((log['created_at'] ?? '').toString())?.toLocal().toString().substring(0, 16) ?? ''} • ${log['target_user_id'] == null ? 'Tizim yozuvi' : 'Maqsadli foydalanuvchi'}'),
+                onTap: () => showDialog<void>(context: context, builder: (context) => AlertDialog(title: Text((log['action'] ?? 'Audit').toString()), content: SingleChildScrollView(child: SelectableText((log['details'] ?? {}).toString())), actions: [TextButton(onPressed: () => Navigator.pop(context), child: const Text('Yopish'))])),
               )),
             const SizedBox(height: 12),
             Row(children: [const Expanded(child: Text('Xodimlarni boshqarish', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800))), FilledButton.tonalIcon(onPressed: () => _manageStaff(), icon: const Icon(Icons.person_add_alt_1), label: const Text('Tayinlash'))]),
