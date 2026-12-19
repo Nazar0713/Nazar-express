@@ -915,6 +915,54 @@ class _OrdersPageState extends State<OrdersPage> {
     }
   }
 
+  Future<void> cancelCustomerOrder(String id) async {
+    if (busy) return;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Buyurtmani bekor qilasizmi?'),
+        content: const Text(
+          'Buyurtma faqat kuryer jo‘natmani olib ketishidan oldin bekor qilinishi mumkin.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Ortga'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Bekor qilish'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    setState(() => busy = true);
+    try {
+      final result = await db.rpc('customer_cancel_order', params: {
+        'p_order_id': id,
+      });
+      final data = Map<String, dynamic>.from(result as Map);
+      if (data['success'] != true) {
+        throw Exception('Buyurtma bekor qilinmadi');
+      }
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Buyurtma bekor qilindi.')),
+        );
+      }
+      await load();
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Bekor qilish xatosi: $e')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
+  }
+
   Future<void> newOrder() async {
     final done = await Navigator.push<bool>(context, MaterialPageRoute(builder: (_) => const CreateOrderPage()));
     if (done == true) await load();
@@ -976,6 +1024,17 @@ class _OrdersPageState extends State<OrdersPage> {
                       ].join(' • '), style: const TextStyle(fontSize: 11)),
                     ),
                 ],
+              ),
+            if (!isCourier &&
+                o['customer_id'] == db.auth.currentUser?.id &&
+                (s == 'pending' || s == 'assigned'))
+              SizedBox(
+                width: double.infinity,
+                child: OutlinedButton.icon(
+                  onPressed: busy ? null : () => cancelCustomerOrder(id),
+                  icon: const Icon(Icons.cancel_outlined),
+                  label: const Text('Buyurtmani bekor qilish'),
+                ),
               ),
             if (isCourier && open) SizedBox(width: double.infinity, child: FilledButton(
               onPressed: busy ? null : () => accept(id), child: const Text('Buyurtmani qabul qilish'))),
