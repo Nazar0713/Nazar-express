@@ -1192,7 +1192,7 @@ class _NotificationsPageState extends State<NotificationsPage> {
   Future<void> _load() async {
     if (!mounted || _busy || _loadingRequest) return;
     _loadingRequest = true;
-    setState(() { _loading = true; _error = null; });
+    setState(() { _loading = true; _authorized = false; _error = null; });
     try {
       final user = _db.auth.currentUser;
       if (user == null) throw Exception('Avval tizimga kiring.');
@@ -1957,6 +1957,10 @@ class _AdminPageState extends State<AdminPage> {
   List<Map<String, dynamic>> _staff = [];
   List<Map<String, dynamic>> _allProfiles = [];
 
+  bool get _canManageOrders => const ['super_admin', 'admin', 'operator'].contains(_staffRole);
+  bool get _canReviewCouriers => const ['super_admin', 'admin'].contains(_staffRole);
+  bool get _canManageCatalog => const ['super_admin', 'admin'].contains(_staffRole);
+
   @override
   void initState() {
     super.initState();
@@ -2134,7 +2138,7 @@ class _AdminPageState extends State<AdminPage> {
     String? selectedCourier = order['courier_id']?.toString();
     final note = TextEditingController();
     final currentStatus = (order['status'] ?? '').toString();
-    final canManage = currentStatus == 'pending' || currentStatus == 'assigned';
+    final canManage = _canManageOrders && (currentStatus == 'pending' || currentStatus == 'assigned');
     final action = await showDialog<String>(
       context: context,
       builder: (dialogContext) => StatefulBuilder(
@@ -2525,6 +2529,7 @@ class _AdminPageState extends State<AdminPage> {
               icon: const Icon(Icons.refresh), tooltip: 'Yangilash'),
           ]),
           const Text('Nazar Express boshqaruv markazi'),
+          Padding(padding: const EdgeInsets.only(top: 6), child: Text('Vakolat: ${{'super_admin': 'Super Admin', 'admin': 'Administrator', 'operator': 'Operator', 'supervisor': 'Nazoratchi'}[_staffRole] ?? 'Noma’lum'}', style: const TextStyle(fontWeight: FontWeight.w700))),
           if (_error != null) Card(
             color: Theme.of(context).colorScheme.errorContainer,
             child: Padding(padding: const EdgeInsets.all(12),
@@ -2545,6 +2550,7 @@ class _AdminPageState extends State<AdminPage> {
             ],
           ),
           const SizedBox(height: 12),
+          if (_canReviewCouriers) ...[
           const Text('Kuryerlarni tekshirish',
             style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
           if (pending.isEmpty)
@@ -2574,6 +2580,7 @@ class _AdminPageState extends State<AdminPage> {
                 ]),
               ]),
             )),
+          ],
           const SizedBox(height: 12),
           const Text('Buyurtmalarni boshqarish',
             style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
@@ -2665,27 +2672,26 @@ class _AdminPageState extends State<AdminPage> {
           Row(children: [
             const Expanded(child: Text('Xizmat hududlari',
               style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800))),
-            FilledButton.tonalIcon(onPressed: () => _editRegion(),
-              icon: const Icon(Icons.add), label: const Text('Qo‘shish')),
+            if (_canManageCatalog) FilledButton.tonalIcon(onPressed: () => _editRegion(),
+              icon: const Icon(Icons.add), label: const Text('Qo‘shish')), 
           ]),
           if (_regions.isEmpty)
             const Card(child: ListTile(title: Text('Hozircha xizmat hududlari kiritilmagan.'))),
           for (final region in _regions)
-            Card(child: SwitchListTile(
-              value: region['is_active'] == true,
-              onChanged: (value) => _setRegionActive(region, value),
+            Card(child: ListTile(
               title: Text((region['name_uz'] ?? '').toString()),
-              subtitle: Text('${region['name_ru'] ?? ''} • ${region['code'] ?? 'Kod yo‘q'}'),
-              secondary: IconButton(tooltip: 'Tahrirlash',
-                onPressed: () => _editRegion(region),
-                icon: const Icon(Icons.edit_outlined)),
-            )),
+              subtitle: Text('${region['name_ru'] ?? ''} • ${region['code'] ?? 'Kod yo‘q'} • ${region['is_active'] == true ? 'Faol' : 'Nofaol'}'),
+              trailing: _canManageCatalog ? Row(mainAxisSize: MainAxisSize.min, children: [
+                IconButton(tooltip: 'Tahrirlash', onPressed: () => _editRegion(region), icon: const Icon(Icons.edit_outlined)),
+                Switch(value: region['is_active'] == true, onChanged: (value) => _setRegionActive(region, value)),
+              ]) : null,
+            )), 
           const SizedBox(height: 12),
           Row(children: [
             const Expanded(child: Text('Tariflar',
               style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800))),
-            FilledButton.tonalIcon(onPressed: () => _editTariff(),
-              icon: const Icon(Icons.add), label: const Text('Qo‘shish')),
+            if (_canManageCatalog) FilledButton.tonalIcon(onPressed: () => _editTariff(),
+              icon: const Icon(Icons.add), label: const Text('Qo‘shish')), 
           ]),
           if (_tariffs.isEmpty)
             const Card(child: ListTile(title: Text('Hozircha tariflar kiritilmagan.'))),
@@ -2695,15 +2701,12 @@ class _AdminPageState extends State<AdminPage> {
               leading: const Icon(Icons.payments_outlined),
               title: Text((tariff['name'] ?? '').toString()),
               subtitle: Text('${tariff['route_type'] ?? ''} • ${tariff['included_weight_grams'] ?? 1000} g ichida • qo‘shimcha ${tariff['extra_kg_price_uzs'] ?? 0} so‘m/kg'),
-              trailing: SizedBox(width: 112,
+              trailing: _canManageCatalog ? SizedBox(width: 112,
                 child: Row(mainAxisAlignment: MainAxisAlignment.end, children: [
-                  IconButton(tooltip: 'Tahrirlash',
-                    onPressed: () => _editTariff(tariff),
-                    icon: const Icon(Icons.edit_outlined)),
-                  Switch(value: tariff['is_active'] == true,
-                    onChanged: (value) => _setTariffActive(tariff, value)),
+                  IconButton(tooltip: 'Tahrirlash', onPressed: () => _editTariff(tariff), icon: const Icon(Icons.edit_outlined)),
+                  Switch(value: tariff['is_active'] == true, onChanged: (value) => _setTariffActive(tariff, value)),
                 ]),
-              ),
+              ) : null,
             )),
         ],
       ),
