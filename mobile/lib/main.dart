@@ -87,9 +87,11 @@ class _AdminRoleGateState extends State<AdminRoleGate> {
     final client = Supabase.instance.client;
     final uid = client.auth.currentUser?.id;
     if (uid == null) return false;
-    final profile = await client.from('profiles').select('role')
-        .eq('id', uid).maybeSingle();
-    return profile?['role'] == 'admin';
+    final membership = await client.rpc('get_my_admin_membership');
+    if (membership is! List || membership.isEmpty) return false;
+    final row = Map<String, dynamic>.from(membership.first as Map);
+    return row['is_active'] == true &&
+        ['super_admin', 'admin', 'operator', 'supervisor'].contains(row['staff_role']);
   }
   @override
   Widget build(BuildContext context) {
