@@ -1760,6 +1760,7 @@ class _AdminPageState extends State<AdminPage> {
   Future<void> _manageOrder(Map<String, dynamic> order) async {
     final orderId = order['id'].toString();
     Map<String, dynamic>? contacts;
+    List<Map<String, dynamic>> history = [];
     try {
       contacts = await _db.from('order_contacts')
           .select('sender_name, sender_phone, recipient_name, recipient_phone')
@@ -1767,6 +1768,16 @@ class _AdminPageState extends State<AdminPage> {
           .maybeSingle();
     } catch (_) {
       contacts = null;
+    }
+    try {
+      final rows = await _db.from('order_events')
+          .select('status, note, created_at')
+          .eq('order_id', orderId)
+          .order('created_at', ascending: false)
+          .limit(30);
+      history = List<Map<String, dynamic>>.from(rows);
+    } catch (_) {
+      history = [];
     }
     if (!mounted) return;
 
@@ -1800,6 +1811,40 @@ class _AdminPageState extends State<AdminPage> {
                   const Text('Aloqa ma’lumotlari', style: TextStyle(fontWeight: FontWeight.w800)),
                   Text('Jo‘natuvchi: ${contacts?['sender_name'] ?? '—'} • ${contacts?['sender_phone'] ?? '—'}'),
                   Text('Qabul qiluvchi: ${contacts?['recipient_name'] ?? '—'} • ${contacts?['recipient_phone'] ?? '—'}'),
+                  const SizedBox(height: 12),
+                  const Text('Buyurtma tarixi', style: TextStyle(fontWeight: FontWeight.w800)),
+                  if (history.isEmpty)
+                    const Padding(
+                      padding: EdgeInsets.symmetric(vertical: 6),
+                      child: Text('Hozircha tarix yozuvlari yo‘q.'),
+                    ),
+                  for (final event in history)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 5),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Icon(Icons.circle, size: 9, color: Color(0xFF1769D2)),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(_statusLabel((event['status'] ?? '').toString()),
+                                  style: const TextStyle(fontWeight: FontWeight.w700)),
+                                if ((event['note'] ?? '').toString().trim().isNotEmpty)
+                                  Text(event['note'].toString()),
+                                Text(
+                                  DateTime.tryParse((event['created_at'] ?? '').toString())
+                                      ?.toLocal().toString().substring(0, 16) ?? '',
+                                  style: Theme.of(context).textTheme.bodySmall,
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
                   const SizedBox(height: 12),
                   if (canManage) ...[
                     const Text('Kuryer biriktirish', style: TextStyle(fontWeight: FontWeight.w800)),
