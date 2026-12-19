@@ -362,6 +362,7 @@ class _HomePageState extends State<HomePage> {
   String _connectionMessage = 'Ulanish hali tekshirilmagan';
   final ValueNotifier<bool> _courierMode = ValueNotifier<bool>(false);
   bool _hasCourier = false;
+  bool _isAdmin = false;
 
   SupabaseClient get _client => Supabase.instance.client;
 
@@ -373,6 +374,7 @@ class _HomePageState extends State<HomePage> {
           .select('role, courier_enabled').eq('id', uid).single();
       if (!mounted) return;
       setState(() {
+        _isAdmin = profile['role'] == 'admin';
         _hasCourier = profile['role'] == 'courier' ||
             profile['courier_enabled'] == true;
       });
@@ -515,6 +517,7 @@ class _HomePageState extends State<HomePage> {
                 OrdersPage(courierMode: _courierMode),
                 const NotificationsPage(),
                 ProfilePage(courierMode: _courierMode),
+                if (_isAdmin) const AdminPage(),
               ],
             ),
           ),
@@ -523,23 +526,28 @@ class _HomePageState extends State<HomePage> {
       bottomNavigationBar: NavigationBar(
         selectedIndex: _tab,
         onDestinationSelected: (value) => setState(() => _tab = value),
-        destinations: const [
-          NavigationDestination(
+        destinations: [
+          const NavigationDestination(
               icon: Icon(Icons.home_outlined),
               selectedIcon: Icon(Icons.home),
               label: 'Bosh sahifa'),
-          NavigationDestination(
+          const NavigationDestination(
               icon: Icon(Icons.inventory_2_outlined),
               selectedIcon: Icon(Icons.inventory_2),
               label: 'Buyurtmalar'),
-          NavigationDestination(
+          const NavigationDestination(
               icon: Icon(Icons.notifications_none),
               selectedIcon: Icon(Icons.notifications),
               label: 'Xabarlar'),
-          NavigationDestination(
+          const NavigationDestination(
               icon: Icon(Icons.person_outline),
               selectedIcon: Icon(Icons.person),
               label: 'Profil'),
+          if (_isAdmin)
+            const NavigationDestination(
+              icon: Icon(Icons.admin_panel_settings_outlined),
+              selectedIcon: Icon(Icons.admin_panel_settings),
+              label: 'Admin'),
         ],
       ),
     );
@@ -1687,6 +1695,221 @@ class _ProfilePageState extends State<ProfilePage> {
           label: const Text('Hisobdan chiqish'),
         ),
       ],
+    );
+  }
+}
+
+
+class AdminPage extends StatefulWidget {
+  const AdminPage({super.key});
+
+  @override
+  State<AdminPage> createState() => _AdminPageState();
+}
+
+class _AdminPageState extends State<AdminPage> {
+  SupabaseClient get _db => Supabase.instance.client;
+  bool _loading = true;
+  String? _error;
+  List<Map<String, dynamic>> _couriers = [];
+  List<Map<String, dynamic>> _orders = [];
+  List<Map<String, dynamic>> _regions = [];
+  List<Map<String, dynamic>> _tariffs = [];
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    if (!mounted) return;
+    setState(() { _loading = true; _error = null; });
+    try {
+      final results = await Future.wait([
+        _db.from('profiles')
+          .select('id, full_name, phone, city, courier_review, is_available, created_at')
+          .eq('courier_enabled', true)
+          .order('created_at', ascending: false)
+          .limit(50),
+        _db.from('orders')
+          .select('id, status, tracking_code, created_at, price_uzs')
+          .order('created_at', ascending: false)
+          .limit(100),
+        _db.from('service_regions')
+          .select('id, name_uz, is_active')
+          .order('name_uz'),
+        _db.from('tariffs')
+          .select('id, name, route_type, base_price_uzs, is_active')
+          .order('name'),
+      ]);
+      if (!mounted) return;
+      setState(() {
+        _couriers = List<Map<String, dynamic>>.from(results[0] as List);
+        _orders = List<Map<String, dynamic>>.from(results[1] as List);
+        _regions = List<Map<String, dynamic>>.from(results[2] as List);
+        _tariffs = List<Map<String, dynamic>>.from(results[3] as List);
+      });
+    } catch (e) {
+      if (mounted) setState(() => _error = e.toString());
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  Future<void> _reviewCourier(String id, String review) async {
+    try {
+      await _db.rpc('admin_set_courier_review', params: {
+        'p_profile_id': id,
+        'p_review': review,
+      });
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(review == 'approved'
+          ? 'Kuryer tasdiqlandi.'
+          : review == 'rejected' ? 'Kuryer rad etildi.' : 'Holat yangilandi.'),
+      ));
+      await _load();
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Amal bajarilmadi: $e')));
+    }
+  }
+
+  Widget _metric(String title, String value, IconData icon) {
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Row(children: [
+          Icon(icon, size: 28, color: const Color(0xFF1769D2)),
+          const SizedBox(width: 12),
+          Expanded(child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(value, style: const TextStyle(fontSize: 21, fontWeight: FontWeight.w900)),
+              Text(title, style: const TextStyle(fontSize: 12)),
+            ],
+          )),
+        ]),
+      ),
+    );
+  }
+
+  String _statusLabel(String value) {
+    const labels = {
+      'pending': 'Yangi',
+      'assigned': 'Kuryer biriktirilgan',
+      'picked_up': 'Olib ketildi',
+      'in_transit': 'Yo‘lda',
+      'awaiting_confirmation': 'Tasdiq kutilmoqda',
+      'completed': 'Yakunlangan',
+      'cancelled': 'Bekor qilingan',
+      'failed': 'Muvaffaqiyatsiz',
+    };
+    return labels[value] ?? value;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final pending = _couriers.where((c) => c['courier_review'] == 'pending').toList();
+    final activeOrders = _orders.where((o) =>
+      !['completed', 'cancelled', 'failed'].contains(o['status'])).length;
+    return RefreshIndicator(
+      onRefresh: _load,
+      child: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          Row(children: [
+            const Expanded(child: Text('Administrator paneli',
+              style: TextStyle(fontSize: 23, fontWeight: FontWeight.w900))),
+            IconButton(onPressed: _loading ? null : _load,
+              icon: const Icon(Icons.refresh), tooltip: 'Yangilash'),
+          ]),
+          const Text('Nazar Express boshqaruv markazi'),
+          if (_error != null) Card(
+            color: Theme.of(context).colorScheme.errorContainer,
+            child: Padding(padding: const EdgeInsets.all(12),
+              child: Text('Ma’lumot yuklanmadi: $_error')),
+          ),
+          if (_loading) const LinearProgressIndicator(),
+          const SizedBox(height: 8),
+          GridView.count(
+            crossAxisCount: 2,
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            childAspectRatio: 2.45,
+            children: [
+              _metric('Kuryerlar', '${_couriers.length}', Icons.delivery_dining),
+              _metric('Tasdiq kutmoqda', '${pending.length}', Icons.pending_actions),
+              _metric('So‘nggi 100 buyurtma', '${_orders.length}', Icons.inventory_2_outlined),
+              _metric('Faol buyurtmalar', '$activeOrders', Icons.local_shipping_outlined),
+            ],
+          ),
+          const SizedBox(height: 12),
+          const Text('Kuryerlarni tekshirish',
+            style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+          if (pending.isEmpty)
+            const Card(child: ListTile(
+              leading: Icon(Icons.verified_outlined, color: Colors.green),
+              title: Text('Tasdiq kutayotgan kuryer yo‘q'),
+            )),
+          for (final courier in pending)
+            Card(child: Padding(
+              padding: const EdgeInsets.all(12),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text((courier['full_name'] ?? 'Ismsiz kuryer').toString(),
+                  style: const TextStyle(fontWeight: FontWeight.w800)),
+                Text([
+                  if ((courier['city'] ?? '').toString().isNotEmpty) courier['city'].toString(),
+                  if ((courier['phone'] ?? '').toString().isNotEmpty) courier['phone'].toString(),
+                ].join(' • ')),
+                const SizedBox(height: 8),
+                Row(children: [
+                  Expanded(child: OutlinedButton.icon(
+                    onPressed: () => _reviewCourier(courier['id'].toString(), 'rejected'),
+                    icon: const Icon(Icons.close), label: const Text('Rad etish'))),
+                  const SizedBox(width: 8),
+                  Expanded(child: FilledButton.icon(
+                    onPressed: () => _reviewCourier(courier['id'].toString(), 'approved'),
+                    icon: const Icon(Icons.check), label: const Text('Tasdiqlash'))),
+                ]),
+              ]),
+            )),
+          const SizedBox(height: 12),
+          const Text('So‘nggi buyurtmalar',
+            style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+          if (_orders.isEmpty) const Card(child: ListTile(
+            title: Text('Hozircha buyurtmalar yo‘q'))),
+          for (final order in _orders.take(12))
+            Card(child: ListTile(
+              leading: const Icon(Icons.local_shipping_outlined),
+              title: Text((order['tracking_code'] ?? 'Buyurtma').toString()),
+              subtitle: Text(_statusLabel((order['status'] ?? '').toString())),
+              trailing: Text('${order['price_uzs'] ?? 0} so‘m'),
+            )),
+          const SizedBox(height: 12),
+          const Text('Xizmat hududlari',
+            style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+          for (final region in _regions)
+            SwitchListTile(
+              value: region['is_active'] == true,
+              onChanged: null,
+              title: Text((region['name_uz'] ?? '').toString()),
+              subtitle: const Text('Hudud holati — hozircha ko‘rish rejimi'),
+            ),
+          const SizedBox(height: 12),
+          const Text('Tariflar',
+            style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+          for (final tariff in _tariffs)
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: const Icon(Icons.payments_outlined),
+              title: Text((tariff['name'] ?? '').toString()),
+              subtitle: Text((tariff['route_type'] ?? '').toString()),
+              trailing: Text('${tariff['base_price_uzs'] ?? 0} so‘m'),
+            ),
+        ],
+      ),
     );
   }
 }
