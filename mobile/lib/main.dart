@@ -2245,7 +2245,7 @@ class _AdminPageState extends State<AdminPage> with WidgetsBindingObserver {
                       ),
                     ),
                   ] else
-                    const Text('Bu buyurtma yakuniy holatda. O‘zgartirish mumkin emas.',
+                    Text(_canManageOrders ? 'Bu buyurtma yakuniy holatda. O‘zgartirish mumkin emas.' : 'Sizda buyurtmani o‘zgartirish vakolati yo‘q. Tafsilotlar faqat ko‘rish uchun.',
                       style: TextStyle(color: Colors.grey)),
                 ],
               ),
@@ -2257,18 +2257,20 @@ class _AdminPageState extends State<AdminPage> with WidgetsBindingObserver {
               child: const Text('Yopish'),
             ),
             if (canManage) ...[
-              OutlinedButton(
-                onPressed: () => Navigator.pop(dialogContext, 'cancel'),
-                child: const Text('Bekor qilish'),
-              ),
               FilledButton.tonal(
                 onPressed: selectedCourier == null ? null : () => Navigator.pop(dialogContext, 'assign'),
                 child: const Text('Biriktirish'),
               ),
-              FilledButton(
-                onPressed: () => Navigator.pop(dialogContext, 'fail'),
-                child: const Text('Muvaffaqiyatsiz'),
-              ),
+              if (_canReviewCouriers) ...[
+                OutlinedButton(
+                  onPressed: () => Navigator.pop(dialogContext, 'cancel'),
+                  child: const Text('Bekor qilish'),
+                ),
+                FilledButton(
+                  onPressed: () => Navigator.pop(dialogContext, 'fail'),
+                  child: const Text('Muvaffaqiyatsiz'),
+                ),
+              ],
             ],
           ],
         ),
