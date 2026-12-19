@@ -82,7 +82,18 @@ class AdminRoleGate extends StatefulWidget {
   State<AdminRoleGate> createState() => _AdminRoleGateState();
 }
 class _AdminRoleGateState extends State<AdminRoleGate> {
-  late final Future<bool> _authorization = _checkAdministrator();
+  late Future<bool> _authorization;
+
+  @override
+  void initState() {
+    super.initState();
+    _authorization = _checkAdministrator();
+  }
+
+  Future<void> _retryAuthorization() async {
+    setState(() => _authorization = _checkAdministrator());
+  }
+
   Future<bool> _checkAdministrator() async {
     final client = Supabase.instance.client;
     final uid = client.auth.currentUser?.id;
@@ -125,10 +136,20 @@ class _AdminRoleGateState extends State<AdminRoleGate> {
               child: Column(mainAxisSize: MainAxisSize.min, children: [
                 const Icon(Icons.admin_panel_settings_outlined, size: 54),
                 const SizedBox(height: 12),
-                const Text(
-                  'Bu ilova faqat administratorlar uchun. Administrator akkaunti bilan kiring.',
+                Text(
+                  snapshot.hasError
+                      ? 'Ruxsatni tekshirishda aloqa xatosi yuz berdi. Internetni tekshirib qayta urinib ko‘ring.'
+                      : 'Bu ilova faqat faol administratorlar uchun. Administrator akkaunti bilan kiring.',
                   textAlign: TextAlign.center,
                 ),
+                if (snapshot.hasError) ...[
+                  const SizedBox(height: 12),
+                  OutlinedButton.icon(
+                    onPressed: _retryAuthorization,
+                    icon: const Icon(Icons.refresh),
+                    label: const Text('Qayta tekshirish'),
+                  ),
+                ],
                 const SizedBox(height: 16),
                 FilledButton.icon(
                   onPressed: () => Supabase.instance.client.auth.signOut(),
