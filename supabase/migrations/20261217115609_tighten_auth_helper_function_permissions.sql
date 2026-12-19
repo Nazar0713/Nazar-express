@@ -1,0 +1,2 @@
+-- Historical migration marker: helper-function EXECUTE permissions were tightened in the live project before the repository migration mirror was synchronized.
+-- Current SECURITY DEFINER helpers use pinned search_path values and are not executable by anon; later migrations maintain those grants.
