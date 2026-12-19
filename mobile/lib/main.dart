@@ -1653,7 +1653,7 @@ class _ProfilePageState extends State<ProfilePage> {
 
   Future<void> _loadProfile() async {
     if (!mounted) return;
-    setState(() { _loading = true; _error = null; });
+    setState(() { _loading = true; _authorized = false; _error = null; });
     try {
       final uid = _db.auth.currentUser!.id;
       final p = await _db.from('profiles')
@@ -1956,6 +1956,7 @@ class _AdminPageState extends State<AdminPage> {
   String _staffRole = '';
   List<Map<String, dynamic>> _staff = [];
   List<Map<String, dynamic>> _allProfiles = [];
+  List<Map<String, dynamic>> _auditLogs = [];
 
   bool get _canManageOrders => const ['super_admin', 'admin', 'operator'].contains(_staffRole);
   bool get _canReviewCouriers => const ['super_admin', 'admin'].contains(_staffRole);
@@ -2020,6 +2021,9 @@ class _AdminPageState extends State<AdminPage> {
           .order('name'),
         _db.from('admin_memberships').select('user_id, staff_role, is_active, created_at').order('created_at', ascending: false),
         _db.from('profiles').select('id, full_name, phone, city, role').order('full_name'),
+        _staffRole == 'super_admin'
+            ? _db.from('admin_audit_logs').select('action, target_user_id, details, created_at').order('created_at', ascending: false).limit(100)
+            : Future.value(<Map<String, dynamic>>[]),
       ]);
       if (!mounted) return;
       setState(() {
@@ -2030,6 +2034,7 @@ class _AdminPageState extends State<AdminPage> {
         _tariffs = List<Map<String, dynamic>>.from(results[3] as List);
         _staff = List<Map<String, dynamic>>.from(results[4] as List);
         _allProfiles = List<Map<String, dynamic>>.from(results[5] as List);
+        _auditLogs = List<Map<String, dynamic>>.from(results[6] as List);
       });
     } catch (e) {
       if (mounted) setState(() => _error = e.toString());
@@ -2657,6 +2662,16 @@ class _AdminPageState extends State<AdminPage> {
               ),
             ),
           if (_staffRole == 'super_admin') ...[
+            const SizedBox(height: 12),
+            const Text('Xavfsizlik va audit jurnali', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+            const Text('Oxirgi 100 ta imtiyozli amal. Bu yozuvlar faqat Super Adminga ko‘rinadi.'),
+            if (_auditLogs.isEmpty) const Card(child: ListTile(title: Text('Audit yozuvlari hozircha yo‘q.'))),
+            for (final log in _auditLogs)
+              Card(child: ListTile(
+                leading: const Icon(Icons.history),
+                title: Text((log['action'] ?? 'Amal').toString()),
+                subtitle: Text('${DateTime.tryParse((log['created_at'] ?? '').toString())?.toLocal().toString().substring(0, 16) ?? ''} • ${log['target_user_id'] == null ? 'Tizim yozuvi' : 'Maqsadli foydalanuvchi'}'),
+              )),
             const SizedBox(height: 12),
             Row(children: [const Expanded(child: Text('Xodimlarni boshqarish', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800))), FilledButton.tonalIcon(onPressed: () => _manageStaff(), icon: const Icon(Icons.person_add_alt_1), label: const Text('Tayinlash'))]),
             const Text('Faqat oldindan ro‘yxatdan o‘tgan foydalanuvchilar xodim etib tayinlanadi.'),
