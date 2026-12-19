@@ -2872,6 +2872,24 @@ class _AdminPageState extends State<AdminPage> with WidgetsBindingObserver {
             )), 
           const SizedBox(height: 12),
           Row(children: [
+            const Expanded(child: Text('Shaharlar va tumanlar',
+              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800))),
+            if (_canManageCatalog) FilledButton.tonalIcon(onPressed: () => _editCity(),
+              icon: const Icon(Icons.add), label: const Text('Qo‘shish')),
+          ]),
+          if (_cities.isEmpty)
+            const Card(child: ListTile(title: Text('Hozircha shaharlar kiritilmagan.'))),
+          for (final city in _cities)
+            Card(child: ListTile(
+              title: Text((city['name_uz'] ?? '').toString()),
+              subtitle: Text('${city['name_ru'] ?? ''} • ${_regionNameForCity(city)} • ${city['is_active'] == true ? 'Faol' : 'Nofaol'}'),
+              trailing: _canManageCatalog ? Row(mainAxisSize: MainAxisSize.min, children: [
+                IconButton(tooltip: 'Tahrirlash', onPressed: () => _editCity(city), icon: const Icon(Icons.edit_outlined)),
+                Switch(value: city['is_active'] == true, onChanged: (value) => _setCityActive(city, value)),
+              ]) : null,
+            )),
+          const SizedBox(height: 12),
+          Row(children: [
             const Expanded(child: Text('Tariflar',
               style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800))),
             if (_canManageCatalog) FilledButton.tonalIcon(onPressed: () => _editTariff(),
