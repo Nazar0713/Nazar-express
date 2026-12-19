@@ -1943,6 +1943,7 @@ class AdminPage extends StatefulWidget {
 class _AdminPageState extends State<AdminPage> with WidgetsBindingObserver {
   SupabaseClient get _db => Supabase.instance.client;
   bool _loading = true;
+  bool _loadingRequest = false;
   bool _authorized = false;
   String? _error;
   List<Map<String, dynamic>> _couriers = [];
@@ -1981,7 +1982,8 @@ class _AdminPageState extends State<AdminPage> with WidgetsBindingObserver {
   }
 
   Future<void> _load() async {
-    if (!mounted) return;
+    if (!mounted || _loadingRequest) return;
+    _loadingRequest = true;
     setState(() { _loading = true; _authorized = false; _error = null; _couriers = []; _orders = []; _regions = []; _tariffs = []; _staff = []; _allProfiles = []; _auditLogs = []; });
     try {
       // Himoya ikki qatlamli: tab mijoz/kuryerga ko‘rinmaydi,
@@ -2051,6 +2053,7 @@ class _AdminPageState extends State<AdminPage> with WidgetsBindingObserver {
     } catch (e) {
       if (mounted) setState(() => _error = e.toString());
     } finally {
+      _loadingRequest = false;
       if (mounted) setState(() => _loading = false);
     }
   }
@@ -2297,6 +2300,7 @@ class _AdminPageState extends State<AdminPage> with WidgetsBindingObserver {
   }
 
   Future<void> _reviewCourier(String id, String review) async {
+    if (!_canReviewCouriers) return;
     try {
       await _db.rpc('admin_set_courier_review', params: {
         'p_profile_id': id,
@@ -2316,6 +2320,7 @@ class _AdminPageState extends State<AdminPage> with WidgetsBindingObserver {
   }
 
   Future<void> _editRegion([Map<String, dynamic>? region]) async {
+    if (!_canManageCatalog) return;
     final nameUz = TextEditingController(text: (region?['name_uz'] ?? '').toString());
     final nameRu = TextEditingController(text: (region?['name_ru'] ?? '').toString());
     final code = TextEditingController(text: (region?['code'] ?? '').toString());
@@ -2374,6 +2379,7 @@ class _AdminPageState extends State<AdminPage> with WidgetsBindingObserver {
   }
 
   Future<void> _editTariff([Map<String, dynamic>? tariff]) async {
+    if (!_canManageCatalog) return;
     final name = TextEditingController(text: (tariff?['name'] ?? '').toString());
     final route = TextEditingController(text: (tariff?['route_type'] ?? '').toString());
     final price = TextEditingController(text: (tariff?['base_price_uzs'] ?? '').toString());
