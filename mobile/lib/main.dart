@@ -1733,7 +1733,7 @@ class _AdminPageState extends State<AdminPage> {
           .order('created_at', ascending: false)
           .limit(50),
         _db.from('orders')
-          .select('id, status, tracking_code, created_at, price_uzs')
+          .select('id, status, tracking_code, created_at, price_uzs, customer_id, courier_id, pickup_address, destination_address, parcel_description, weight_grams')
           .order('created_at', ascending: false)
           .limit(100),
         _db.from('service_regions')
@@ -1754,6 +1754,129 @@ class _AdminPageState extends State<AdminPage> {
       if (mounted) setState(() => _error = e.toString());
     } finally {
       if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  Future<void> _manageOrder(Map<String, dynamic> order) async {
+    final orderId = order['id'].toString();
+    Map<String, dynamic>? contacts;
+    try {
+      contacts = await _db.from('order_contacts')
+          .select('sender_name, sender_phone, recipient_name, recipient_phone')
+          .eq('order_id', orderId)
+          .maybeSingle();
+    } catch (_) {
+      contacts = null;
+    }
+    if (!mounted) return;
+
+    String? selectedCourier = order['courier_id']?.toString();
+    final note = TextEditingController();
+    final currentStatus = (order['status'] ?? '').toString();
+    final canManage = currentStatus == 'pending' || currentStatus == 'assigned';
+    final action = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          title: Text('Buyurtma: ${order['tracking_code'] ?? ''}'),
+          content: SizedBox(
+            width: 420,
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('Holati: ${_statusLabel(currentStatus)}',
+                    style: const TextStyle(fontWeight: FontWeight.w800)),
+                  const SizedBox(height: 10),
+                  const Text('Yo‘nalish', style: TextStyle(fontWeight: FontWeight.w800)),
+                  Text('Olish: ${order['pickup_address'] ?? 'Ko‘rsatilmagan'}'),
+                  Text('Yetkazish: ${order['destination_address'] ?? 'Ko‘rsatilmagan'}'),
+                  const SizedBox(height: 10),
+                  const Text('Jo‘natma', style: TextStyle(fontWeight: FontWeight.w800)),
+                  Text((order['parcel_description'] ?? 'Tavsif yo‘q').toString()),
+                  Text('Vazn: ${order['weight_grams'] == null ? 'Ko‘rsatilmagan' : '${order['weight_grams']} g'}'),
+                  const SizedBox(height: 10),
+                  const Text('Aloqa ma’lumotlari', style: TextStyle(fontWeight: FontWeight.w800)),
+                  Text('Jo‘natuvchi: ${contacts?['sender_name'] ?? '—'} • ${contacts?['sender_phone'] ?? '—'}'),
+                  Text('Qabul qiluvchi: ${contacts?['recipient_name'] ?? '—'} • ${contacts?['recipient_phone'] ?? '—'}'),
+                  const SizedBox(height: 12),
+                  if (canManage) ...[
+                    const Text('Kuryer biriktirish', style: TextStyle(fontWeight: FontWeight.w800)),
+                    DropdownButtonFormField<String>(
+                      value: selectedCourier,
+                      isExpanded: true,
+                      decoration: const InputDecoration(labelText: 'Kuryerni tanlang'),
+                      items: _couriers.map((courier) => DropdownMenuItem<String>(
+                        value: courier['id'].toString(),
+                        child: Text((courier['full_name'] ?? 'Kuryer').toString()),
+                      )).toList(),
+                      onChanged: (value) => setDialogState(() => selectedCourier = value),
+                    ),
+                    const SizedBox(height: 8),
+                    TextField(
+                      controller: note,
+                      maxLength: 300,
+                      decoration: const InputDecoration(
+                        labelText: 'Izoh (ixtiyoriy)',
+                        border: OutlineInputBorder(),
+                      ),
+                    ),
+                  ] else
+                    const Text('Bu buyurtma yakuniy holatda. O‘zgartirish mumkin emas.',
+                      style: TextStyle(color: Colors.grey)),
+                ],
+              ),
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const Text('Yopish'),
+            ),
+            if (canManage) ...[
+              OutlinedButton(
+                onPressed: () => Navigator.pop(dialogContext, 'cancel'),
+                child: const Text('Bekor qilish'),
+              ),
+              FilledButton.tonal(
+                onPressed: selectedCourier == null ? null : () => Navigator.pop(dialogContext, 'assign'),
+                child: const Text('Biriktirish'),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.pop(dialogContext, 'fail'),
+                child: const Text('Muvaffaqiyatsiz'),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+
+    if (action == null || !mounted) {
+      note.dispose();
+      return;
+    }
+    try {
+      final result = await _db.rpc('admin_manage_order', params: {
+        'p_order_id': orderId,
+        'p_action': action,
+        'p_courier_id': action == 'assign' ? selectedCourier : null,
+        'p_note': note.text.trim().isEmpty ? null : note.text.trim(),
+      });
+      if (!mounted) return;
+      final data = result is Map ? result : <String, dynamic>{};
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(data['success'] == true
+          ? 'Buyurtma yangilandi.'
+          : 'Buyurtma holati yangilanmadi.'),
+      ));
+      await _load();
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Buyurtmani yangilab bo‘lmadi: $e')));
+    } finally {
+      note.dispose();
     }
   }
 
@@ -2026,10 +2149,14 @@ class _AdminPageState extends State<AdminPage> {
             title: Text('Hozircha buyurtmalar yo‘q'))),
           for (final order in _orders.take(12))
             Card(child: ListTile(
+              onTap: () => _manageOrder(order),
               leading: const Icon(Icons.local_shipping_outlined),
               title: Text((order['tracking_code'] ?? 'Buyurtma').toString()),
-              subtitle: Text(_statusLabel((order['status'] ?? '').toString())),
-              trailing: Text('${order['price_uzs'] ?? 0} so‘m'),
+              subtitle: Text('${_statusLabel((order['status'] ?? '').toString())} • Batafsil ko‘rish'),
+              trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+                Text('${order['price_uzs'] ?? 0} so‘m'),
+                const Icon(Icons.chevron_right),
+              ]),
             )),
           const SizedBox(height: 12),
           Row(children: [
