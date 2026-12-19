@@ -162,7 +162,7 @@ jobs:
 
           gradle = Path("android/app/build.gradle.kts")
           text = gradle.read_text(encoding="utf-8")
-          pattern = r'applicationId\\s*=\\s*"[^"]+"'
+          pattern = r'applicationId\s*=\s*"[^"]+"'
           updated, count = re.subn(pattern, 'applicationId = "com.example.nazar_express_admin"', text, count=1)
           if count != 1:
               raise SystemExit("Could not safely set the separate administrator applicationId.")
