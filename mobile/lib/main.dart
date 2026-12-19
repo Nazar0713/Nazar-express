@@ -373,10 +373,13 @@ class _HomePageState extends State<HomePage> {
       final profile = await _client.from('profiles')
           .select('role, courier_enabled').eq('id', uid).single();
       if (!mounted) return;
+      final isAdmin = profile['role'] == 'admin';
       setState(() {
-        _isAdmin = profile['role'] == 'admin';
+        _isAdmin = isAdmin;
         _hasCourier = profile['role'] == 'courier' ||
             profile['courier_enabled'] == true;
+        // Admin huquqi bo‘lmasa, yashirin Admin sahifasida qolib ketmasin.
+        if (!isAdmin && _tab > 3) _tab = 0;
       });
       _courierMode.value = false; // Har safar mijoz rejimidan boshlanadi.
     } catch (_) {
@@ -1877,6 +1880,7 @@ class AdminPage extends StatefulWidget {
 class _AdminPageState extends State<AdminPage> {
   SupabaseClient get _db => Supabase.instance.client;
   bool _loading = true;
+  bool _authorized = false;
   String? _error;
   List<Map<String, dynamic>> _couriers = [];
   List<Map<String, dynamic>> _orders = [];
@@ -1897,6 +1901,30 @@ class _AdminPageState extends State<AdminPage> {
     if (!mounted) return;
     setState(() { _loading = true; _error = null; });
     try {
+      // Himoya ikki qatlamli: tab mijoz/kuryerga ko‘rinmaydi,
+      // sahifaning o‘zi ham serverdagi rolni qayta tekshiradi.
+      final uid = _db.auth.currentUser?.id;
+      if (uid == null) {
+        throw Exception('Admin panel uchun tizimga kiring.');
+      }
+      final account = await _db.from('profiles')
+          .select('role')
+          .eq('id', uid)
+          .maybeSingle();
+      if (account == null || account['role'] != 'admin') {
+        if (mounted) {
+          setState(() {
+            _authorized = false;
+            _error = 'Bu bo‘lim faqat administrator uchun.';
+            _couriers = [];
+            _orders = [];
+            _regions = [];
+            _tariffs = [];
+          });
+        }
+        return;
+      }
+      if (mounted) setState(() => _authorized = true);
       final results = await Future.wait([
         _db.from('profiles')
           .select('id, full_name, phone, city, courier_review, is_available, created_at')
@@ -1930,7 +1958,7 @@ class _AdminPageState extends State<AdminPage> {
   }
 
   Future<void> _loadMoreOrders() async {
-    if (_loadingMoreOrders || !_hasMoreOrders || !mounted) return;
+    if (!_authorized || _loadingMoreOrders || !_hasMoreOrders || !mounted) return;
     setState(() => _loadingMoreOrders = true);
     try {
       final start = _orders.length;
@@ -1959,6 +1987,7 @@ class _AdminPageState extends State<AdminPage> {
   }
 
   Future<void> _manageOrder(Map<String, dynamic> order) async {
+    if (!_authorized) return;
     final orderId = order['id'].toString();
     Map<String, dynamic>? contacts;
     List<Map<String, dynamic>> history = [];
