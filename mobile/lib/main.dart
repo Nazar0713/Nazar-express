@@ -2655,7 +2655,8 @@ class _AdminPageState extends State<AdminPage> {
             const Text('Faqat oldindan ro‘yxatdan o‘tgan foydalanuvchilar xodim etib tayinlanadi.'),
             if (_staff.isEmpty) const Card(child: ListTile(title: Text('Hozircha boshqa xodim tayinlanmagan.'))),
             for (final member in _staff) Builder(builder: (context) {
-              final profile = _allProfiles.where((p) => p['id']?.toString() == member['user_id']?.toString()).firstOrNull;
+              Map<String, dynamic>? profile;
+              for (final candidate in _allProfiles) { if (candidate['id']?.toString() == member['user_id']?.toString()) { profile = candidate; break; } }
               final label = {'admin': 'Administrator', 'operator': 'Operator', 'supervisor': 'Nazoratchi', 'super_admin': 'Super Admin'}[member['staff_role']] ?? member['staff_role'].toString();
               return Card(child: ListTile(leading: Icon(member['is_active'] == true ? Icons.verified_user_outlined : Icons.block, color: member['is_active'] == true ? Colors.green : Colors.grey), title: Text((profile?['full_name'] ?? 'Foydalanuvchi').toString()), subtitle: Text('$label • ${profile?['phone'] ?? ''} • ${member['is_active'] == true ? 'Faol' : 'Bloklangan'}'), trailing: member['staff_role'] == 'super_admin' ? const Icon(Icons.shield) : IconButton(tooltip: 'Tahrirlash', onPressed: () => _manageStaff({...member, 'full_name': profile?['full_name'], 'phone': profile?['phone']}), icon: const Icon(Icons.edit_outlined))));
             }),
