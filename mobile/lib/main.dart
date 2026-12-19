@@ -1970,6 +1970,7 @@ class _AdminPageState extends State<AdminPage> with WidgetsBindingObserver {
   List<Map<String, dynamic>> _couriers = [];
   List<Map<String, dynamic>> _orders = [];
   List<Map<String, dynamic>> _regions = [];
+  List<Map<String, dynamic>> _cities = [];
   List<Map<String, dynamic>> _tariffs = [];
   String _orderSearch = '';
   String _orderStatusFilter = 'all';
@@ -2006,7 +2007,7 @@ class _AdminPageState extends State<AdminPage> with WidgetsBindingObserver {
   Future<void> _load() async {
     if (!mounted || _loadingRequest) return;
     _loadingRequest = true;
-    setState(() { _loading = true; _authorized = false; _error = null; _couriers = []; _orders = []; _regions = []; _tariffs = []; _staff = []; _allProfiles = []; _auditLogs = []; _summary = {}; });
+    setState(() { _loading = true; _authorized = false; _error = null; _couriers = []; _orders = []; _regions = []; _cities = []; _tariffs = []; _staff = []; _allProfiles = []; _auditLogs = []; _summary = {}; });
     try {
       // Himoya ikki qatlamli: tab mijoz/kuryerga ko‘rinmaydi,
       // sahifaning o‘zi ham serverdagi rolni qayta tekshiradi.
@@ -2061,6 +2062,7 @@ class _AdminPageState extends State<AdminPage> with WidgetsBindingObserver {
             ? _db.from('admin_audit_logs').select('action, target_user_id, details, created_at').order('created_at', ascending: false).limit(100)
             : Future.value(<Map<String, dynamic>>[]),
         _db.rpc('admin_dashboard_summary'),
+        _db.from('service_cities').select('id, region_id, name_uz, name_ru, is_active').order('name_uz'),
       ]);
       if (!mounted) return;
       setState(() {
@@ -2073,6 +2075,7 @@ class _AdminPageState extends State<AdminPage> with WidgetsBindingObserver {
         _allProfiles = List<Map<String, dynamic>>.from(results[5] as List);
         _auditLogs = List<Map<String, dynamic>>.from(results[6] as List);
         _summary = Map<String, dynamic>.from(results[7] as Map);
+        _cities = List<Map<String, dynamic>>.from(results[8] as List);
       });
     } catch (e) {
       if (mounted) setState(() => _error = e.toString());
@@ -2420,6 +2423,90 @@ class _AdminPageState extends State<AdminPage> with WidgetsBindingObserver {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Hududni saqlab bo‘lmadi: $e')));
     } finally {
       nameUz.dispose(); nameRu.dispose(); code.dispose();
+    }
+  }
+
+  String _regionNameForCity(Map<String, dynamic> city) {
+    for (final region in _regions) {
+      if (region['id']?.toString() == city['region_id']?.toString()) {
+        return (region['name_uz'] ?? '').toString();
+      }
+    }
+    return 'Hudud topilmadi';
+  }
+
+  Future<void> _editCity([Map<String, dynamic>? city]) async {
+    if (!_canManageCatalog) return;
+    if (_regions.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Avval xizmat hududini qo‘shing.')));
+      return;
+    }
+    final nameUz = TextEditingController(text: (city?['name_uz'] ?? '').toString());
+    final nameRu = TextEditingController(text: (city?['name_ru'] ?? '').toString());
+    String? regionId = city?['region_id']?.toString() ?? _regions.first['id'].toString();
+    bool active = city?['is_active'] == true;
+    final saved = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          title: Text(city == null ? 'Shahar qo‘shish' : 'Shaharni tahrirlash'),
+          content: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
+            TextField(controller: nameUz, decoration: const InputDecoration(labelText: 'Shahar nomi (o‘zbekcha)')),
+            TextField(controller: nameRu, decoration: const InputDecoration(labelText: 'Shahar nomi (ruscha)')),
+            DropdownButtonFormField<String>(
+              value: regionId,
+              isExpanded: true,
+              decoration: const InputDecoration(labelText: 'Xizmat hududi'),
+              items: _regions.map((region) => DropdownMenuItem<String>(
+                value: region['id'].toString(),
+                child: Text((region['name_uz'] ?? '').toString()),
+              )).toList(),
+              onChanged: (value) => setDialogState(() => regionId = value),
+            ),
+            SwitchListTile(contentPadding: EdgeInsets.zero, value: active,
+              onChanged: (value) => setDialogState(() => active = value),
+              title: const Text('Shahar xizmati faol')),
+          ])),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Bekor qilish')),
+            FilledButton(onPressed: () {
+              if (nameUz.text.trim().isEmpty || nameRu.text.trim().isEmpty || regionId == null) {
+                ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Barcha maydonlarni to‘ldiring.')));
+                return;
+              }
+              Navigator.pop(dialogContext, true);
+            }, child: const Text('Saqlash')),
+          ],
+        ),
+      ),
+    );
+    if (saved != true || !mounted) {
+      nameUz.dispose(); nameRu.dispose();
+      return;
+    }
+    try {
+      final values = {'name_uz': nameUz.text.trim(), 'name_ru': nameRu.text.trim(), 'region_id': regionId, 'is_active': active};
+      if (city == null) {
+        await _db.from('service_cities').insert(values);
+      } else {
+        await _db.from('service_cities').update(values).eq('id', city['id']);
+      }
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Shahar saqlandi.')));
+      await _load();
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Shaharni saqlab bo‘lmadi: $e')));
+    } finally {
+      nameUz.dispose(); nameRu.dispose();
+    }
+  }
+
+  Future<void> _setCityActive(Map<String, dynamic> city, bool active) async {
+    if (!_canManageCatalog) return;
+    try {
+      await _db.from('service_cities').update({'is_active': active}).eq('id', city['id']);
+      await _load();
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Shahar holatini o‘zgartirib bo‘lmadi: $e')));
     }
   }
 
