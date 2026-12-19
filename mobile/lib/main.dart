@@ -1737,10 +1737,10 @@ class _AdminPageState extends State<AdminPage> {
           .order('created_at', ascending: false)
           .limit(100),
         _db.from('service_regions')
-          .select('id, name_uz, is_active')
+          .select('id, name_uz, name_ru, code, is_active')
           .order('name_uz'),
         _db.from('tariffs')
-          .select('id, name, route_type, base_price_uzs, is_active')
+          .select('id, name, route_type, base_price_uzs, included_weight_grams, extra_kg_price_uzs, is_active')
           .order('name'),
       ]);
       if (!mounted) return;
