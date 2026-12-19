@@ -1970,7 +1970,7 @@ class _AdminPageState extends State<AdminPage> {
 
   Future<void> _load() async {
     if (!mounted) return;
-    setState(() { _loading = true; _error = null; });
+    setState(() { _loading = true; _authorized = false; _error = null; _couriers = []; _orders = []; _regions = []; _tariffs = []; _staff = []; _allProfiles = []; _auditLogs = []; });
     try {
       // Himoya ikki qatlamli: tab mijoz/kuryerga ko‘rinmaydi,
       // sahifaning o‘zi ham serverdagi rolni qayta tekshiradi.
