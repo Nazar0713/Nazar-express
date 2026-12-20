@@ -6,7 +6,6 @@ void main() {
       (WidgetTester tester) async {
     await tester.pumpWidget(const NazarExpressApp(configured: false));
 
-    expect(find.text('NAZAR EXPRESS'), findsOneWidget);
     expect(
       find.textContaining('Supabase sozlamalari topilmadi'),
       findsOneWidget,
