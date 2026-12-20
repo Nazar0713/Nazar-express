@@ -452,7 +452,6 @@ class _HomePageState extends State<HomePage> {
   String _connectionMessage = 'Ulanish hali tekshirilmagan';
   final ValueNotifier<bool> _courierMode = ValueNotifier<bool>(false);
   bool _hasCourier = false;
-  bool _isAdmin = false;
 
   SupabaseClient get _client => Supabase.instance.client;
 
@@ -465,7 +464,6 @@ class _HomePageState extends State<HomePage> {
       if (!mounted) return;
       final isAdmin = profile['role'] == 'admin';
       setState(() {
-        _isAdmin = isAdmin;
         _hasCourier = profile['role'] == 'courier' ||
             profile['courier_enabled'] == true;
         // Admin huquqi bo‘lmasa, yashirin Admin sahifasida qolib ketmasin.
