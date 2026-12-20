@@ -1086,7 +1086,7 @@ class _OrdersPageState extends State<OrdersPage> {
                 onPressed: busy ? null : () => advanceStatus(id, 'in_transit'),
                 icon: const Icon(Icons.local_shipping_outlined),
                 label: const Text('Yo‘lga chiqdi'))),
-            if (isCourier && o['courier_id'] == db.auth.currentUser?.id && s == 'in_transit')
+            if (isCourier && o['courier_id'] == db.auth.currentUser?.id && (s == 'in_transit' || s == 'awaiting_confirmation'))
               SizedBox(width: double.infinity, child: FilledButton.icon(
                 onPressed: busy ? null : () => advanceStatus(id, 'completed'),
                 icon: const Icon(Icons.check_circle_outline),
