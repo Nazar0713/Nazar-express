@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 const _supabaseUrl = String.fromEnvironment('SUPABASE_URL');
@@ -15,46 +16,134 @@ Future<void> main() async {
     await Supabase.initialize(url: _supabaseUrl, anonKey: _supabaseKey);
   }
 
+  final preferences = await SharedPreferences.getInstance();
+  ThemePreferences.mode.value = _themeModeFromString(
+    preferences.getString('nazar_theme_mode'),
+  );
   runApp(NazarExpressApp(configured: configured));
+}
+
+ThemeMode _themeModeFromString(String? value) {
+  switch (value) {
+    case 'light':
+      return ThemeMode.light;
+    case 'dark':
+      return ThemeMode.dark;
+    default:
+      return ThemeMode.system;
+  }
+}
+
+class ThemePreferences {
+  static final ValueNotifier<ThemeMode> mode =
+      ValueNotifier<ThemeMode>(ThemeMode.system);
+
+  static Future<void> setMode(ThemeMode value) async {
+    mode.value = value;
+    final preferences = await SharedPreferences.getInstance();
+    await preferences.setString('nazar_theme_mode', value.name);
+  }
 }
 
 class NazarExpressApp extends StatelessWidget {
   const NazarExpressApp({super.key, required this.configured});
   final bool configured;
 
+  ThemeData _lightTheme() {
+    final scheme = ColorScheme.fromSeed(
+      seedColor: const Color(0xFF1A73E8),
+      brightness: Brightness.light,
+    ).copyWith(
+      primary: const Color(0xFF1A73E8),
+      secondary: const Color(0xFFF36C21),
+      surface: Colors.white,
+    );
+    return ThemeData(
+      colorScheme: scheme,
+      scaffoldBackgroundColor: const Color(0xFFF7F8FC),
+      appBarTheme: const AppBarTheme(
+        backgroundColor: Colors.white,
+        foregroundColor: Color(0xFF0B2454),
+        elevation: 0,
+        centerTitle: false,
+      ),
+      cardTheme: CardThemeData(
+        color: Colors.white,
+        elevation: 1.5,
+        shadowColor: const Color(0x180B2454),
+        shape: RoundedRectangleBorder(
+          borderRadius: const BorderRadius.all(Radius.circular(20)),
+          side: const BorderSide(color: Color(0xFFE9EDF4)),
+        ),
+      ),
+      useMaterial3: true,
+    );
+  }
+
+  ThemeData _darkTheme() {
+    final scheme = ColorScheme.fromSeed(
+      seedColor: const Color(0xFF1A73E8),
+      brightness: Brightness.dark,
+    ).copyWith(
+      primary: const Color(0xFF78AEFF),
+      secondary: const Color(0xFFFFA56E),
+      surface: const Color(0xFF171D2A),
+    );
+    return ThemeData(
+      brightness: Brightness.dark,
+      colorScheme: scheme,
+      scaffoldBackgroundColor: const Color(0xFF101522),
+      appBarTheme: const AppBarTheme(
+        backgroundColor: Color(0xFF171D2A),
+        foregroundColor: Color(0xFFF4F7FC),
+        elevation: 0,
+        centerTitle: false,
+      ),
+      cardTheme: CardThemeData(
+        color: const Color(0xFF171D2A),
+        elevation: 1.5,
+        shadowColor: Colors.black26,
+        shape: RoundedRectangleBorder(
+          borderRadius: const BorderRadius.all(Radius.circular(20)),
+          side: const BorderSide(color: Color(0xFF303A4D)),
+        ),
+      ),
+      dialogTheme: const DialogThemeData(
+        backgroundColor: Color(0xFF171D2A),
+      ),
+      inputDecorationTheme: InputDecorationTheme(
+        filled: true,
+        fillColor: const Color(0xFF202A3A),
+        labelStyle: const TextStyle(color: Color(0xFFB8C5D8)),
+        hintStyle: const TextStyle(color: Color(0xFF91A0B5)),
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(14),
+          borderSide: const BorderSide(color: Color(0xFF3B4960)),
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(14),
+          borderSide: const BorderSide(color: Color(0xFF3B4960)),
+        ),
+      ),
+      dividerTheme: const DividerThemeData(color: Color(0xFF303A4D)),
+      useMaterial3: true,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      debugShowCheckedModeBanner: false,
-      title: _isAdminBuild ? 'Nazar Express Admin' : 'Nazar Express',
-      theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(
-          seedColor: const Color(0xFF0B2454),
-          primary: const Color(0xFF0B2454),
-          secondary: const Color(0xFFF36C21),
-          surface: Colors.white,
-        ),
-        scaffoldBackgroundColor: const Color(0xFFF7F8FC),
-        appBarTheme: const AppBarTheme(
-          backgroundColor: Colors.white,
-          foregroundColor: Color(0xFF0B2454),
-          elevation: 0,
-          centerTitle: false,
-        ),
-        cardTheme: CardThemeData(
-          color: Colors.white,
-          elevation: 1.5,
-          shadowColor: Color(0x180B2454),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.all(Radius.circular(20)),
-            side: BorderSide(color: Color(0xFFE9EDF4)),
-          ),
-        ),
-        useMaterial3: true,
+    return ValueListenableBuilder<ThemeMode>(
+      valueListenable: ThemePreferences.mode,
+      builder: (context, mode, _) => MaterialApp(
+        debugShowCheckedModeBanner: false,
+        title: _isAdminBuild ? 'Nazar Express Admin' : 'Nazar Express',
+        theme: _lightTheme(),
+        darkTheme: _darkTheme(),
+        themeMode: mode,
+        home: configured
+            ? const AuthGate()
+            : const SetupRequiredPage(),
       ),
-      home: configured
-          ? const AuthGate()
-          : const SetupRequiredPage(),
     );
   }
 }
@@ -1746,6 +1835,40 @@ class _ProfilePageState extends State<ProfilePage> {
               ? 'Administrator'
               : (_hasCourier || _role == 'courier') ? 'Kuryer + Mijoz' : 'Mijoz')),
         )),
+        const SizedBox(height: 12),
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+            child: ValueListenableBuilder<ThemeMode>(
+              valueListenable: ThemePreferences.mode,
+              builder: (context, mode, _) => DropdownButtonFormField<ThemeMode>(
+                value: mode,
+                decoration: const InputDecoration(
+                  labelText: 'Tashqi ko‘rinish',
+                  prefixIcon: Icon(Icons.brightness_6_outlined),
+                  border: InputBorder.none,
+                ),
+                items: const [
+                  DropdownMenuItem(
+                    value: ThemeMode.system,
+                    child: Text('Avtomatik (telefon sozlamasi)'),
+                  ),
+                  DropdownMenuItem(
+                    value: ThemeMode.light,
+                    child: Text('Kunduzgi rejim'),
+                  ),
+                  DropdownMenuItem(
+                    value: ThemeMode.dark,
+                    child: Text('Tungi rejim'),
+                  ),
+                ],
+                onChanged: (value) {
+                  if (value != null) ThemePreferences.setMode(value);
+                },
+              ),
+            ),
+          ),
+        ),
         if (!_loading && _error == null) ...[
           const SizedBox(height: 14),
           Card(
