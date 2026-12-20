@@ -667,12 +667,6 @@ class _HomePageState extends State<HomePage> {
                   padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                   child: Row(
                     children: [
-                      const Icon(Icons.swap_horiz_rounded,
-                          color: Color(0xFF1769D2)),
-                      const SizedBox(width: 8),
-                      const Text('Rejim:',
-                          style: TextStyle(fontWeight: FontWeight.w800)),
-                      const SizedBox(width: 10),
                       Expanded(
                         child: ValueListenableBuilder<bool>(
                           valueListenable: _courierMode,
@@ -1939,42 +1933,17 @@ class _ProfilePageState extends State<ProfilePage> {
             ),
           ),
         ],
-        if (!_loading && _error == null && _hasCourier) ...[
+        if (!_loading && _error == null && !isCourier && _role != 'admin') ...[
           const SizedBox(height: 14),
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(14),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text('Ilova rejimi',
-                      style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
-                  const SizedBox(height: 6),
-                  const Text('Bitta akkaunt bilan mijoz va kuryer xizmatlaridan foydalaning.'),
-                  const SizedBox(height: 12),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: ChoiceChip(
-                          avatar: const Icon(Icons.shopping_bag_outlined, size: 18),
-                          label: const Text('Mijoz'),
-                          selected: !widget.courierMode.value,
-                          onSelected: _busy ? null : (_) => _switchMode(false),
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: ChoiceChip(
-                          avatar: const Icon(Icons.delivery_dining, size: 18),
-                          label: const Text('Kuryer'),
-                          selected: widget.courierMode.value,
-                          onSelected: _busy ? null : (_) => _switchMode(true),
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
+          FilledButton.icon(
+            onPressed: () => Navigator.push<bool>(
+              context,
+              MaterialPageRoute(builder: (_) => const CreateOrderPage()),
+            ),
+            icon: const Icon(Icons.add_shopping_cart_rounded),
+            label: const Text('Yangi buyurtma yaratish'),
+            style: FilledButton.styleFrom(
+              minimumSize: const Size.fromHeight(54),
             ),
           ),
         ],
