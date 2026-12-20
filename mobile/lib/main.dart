@@ -1920,17 +1920,6 @@ class _ProfilePageState extends State<ProfilePage> {
     }
   }
 
-  void _switchMode(bool courier) {
-    if (!_hasCourier) return;
-    widget.courierMode.value = courier;
-    setState(() {});
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-      content: Text(courier
-          ? 'Kuryer rejimi yoqildi.'
-          : 'Mijoz rejimi yoqildi. Endi buyurtma berishingiz mumkin.'),
-    ));
-  }
-
   @override
   Widget build(BuildContext context) {
     final user = _db.auth.currentUser;
