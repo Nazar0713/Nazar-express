@@ -148,21 +148,108 @@ class NazarExpressApp extends StatelessWidget {
   }
 }
 
-class AuthGate extends StatelessWidget {
+class AuthGate extends StatefulWidget {
   const AuthGate({super.key});
-
+  @override
+  State<AuthGate> createState() => _AuthGateState();
+}
+class _AuthGateState extends State<AuthGate> {
+  bool _showLogin = false;
+  bool _courierEntry = false;
   @override
   Widget build(BuildContext context) {
     final auth = Supabase.instance.client.auth;
     return StreamBuilder<AuthState>(
       stream: auth.onAuthStateChange,
       builder: (context, snapshot) {
-        final session = auth.currentSession;
-        if (session == null) return const AuthPage();
-        return _isAdminBuild ? const AdminRoleGate() : const HomePage();
+        if (auth.currentSession == null) {
+          if (_isAdminBuild) return const AuthPage();
+          if (!_showLogin) {
+            return RoleSelectionPage(onSelect: (courier) => setState(() {
+              _courierEntry = courier;
+              _showLogin = true;
+            }));
+          }
+          return AuthPage(
+            courierEntry: _courierEntry,
+            onBack: () => setState(() => _showLogin = false),
+          );
+        }
+        return _isAdminBuild ? const AdminRoleGate()
+            : HomePage(initialCourierMode: _courierEntry);
       },
     );
   }
+}
+
+class RoleSelectionPage extends StatelessWidget {
+  const RoleSelectionPage({super.key, required this.onSelect});
+  final ValueChanged<bool> onSelect;
+
+  Widget _roleCard(BuildContext context, bool courier, IconData icon,
+      String title, String subtitle) {
+    return Card(
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: () => onSelect(courier),
+        child: Padding(
+          padding: const EdgeInsets.all(22),
+          child: Row(children: [
+            Container(
+              width: 64, height: 64,
+              decoration: BoxDecoration(
+                color: const Color(0xFF1A73E8).withOpacity(.12),
+                borderRadius: BorderRadius.circular(18),
+              ),
+              child: Icon(icon, size: 34, color: const Color(0xFF1A73E8)),
+            ),
+            const SizedBox(width: 18),
+            Expanded(child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(title, style: const TextStyle(
+                    fontSize: 20, fontWeight: FontWeight.w800)),
+                const SizedBox(height: 5),
+                Text(subtitle, style: TextStyle(
+                    color: Theme.of(context).colorScheme.onSurfaceVariant)),
+              ],
+            )),
+            const Icon(Icons.arrow_forward_ios_rounded, size: 18),
+          ]),
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    body: SafeArea(child: Center(child: SingleChildScrollView(
+      padding: const EdgeInsets.all(22),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 480),
+        child: Column(children: [
+          const SizedBox(height: 24),
+          SvgPicture.asset('assets/nazar_logo.svg', width: 190, height: 120),
+          const SizedBox(height: 18),
+          const Text('NAZAR EXPRESS', style: TextStyle(
+              fontSize: 27, fontWeight: FontWeight.w900)),
+          const SizedBox(height: 8),
+          const Text('Davom etish uchun xizmat turini tanlang',
+              textAlign: TextAlign.center, style: TextStyle(fontSize: 16)),
+          const SizedBox(height: 30),
+          _roleCard(context, false, Icons.inventory_2_outlined, 'Mijoz',
+              'Posilka yuborish va buyurtmalarni kuzatish'),
+          const SizedBox(height: 14),
+          _roleCard(context, true, Icons.delivery_dining, 'Kuryer',
+              'Buyurtmalarni qabul qilish va yetkazish'),
+          const SizedBox(height: 20),
+          const Text('Tez. Ishonchli. Har doim siz bilan.',
+              textAlign: TextAlign.center,
+              style: TextStyle(fontStyle: FontStyle.italic)),
+        ]),
+      ),
+    ))),
+  );
 }
 
 class AdminRoleGate extends StatefulWidget {
@@ -294,7 +381,9 @@ class SetupRequiredPage extends StatelessWidget {
 }
 
 class AuthPage extends StatefulWidget {
-  const AuthPage({super.key});
+  const AuthPage({super.key, this.courierEntry = false, this.onBack});
+  final bool courierEntry;
+  final VoidCallback? onBack;
 
   @override
   State<AuthPage> createState() => _AuthPageState();
@@ -423,10 +512,19 @@ class _AuthPageState extends State<AuthPage> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
+                    if (widget.onBack != null)
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: IconButton(
+                          tooltip: 'Xizmat turini almashtirish',
+                          onPressed: _busy ? null : widget.onBack,
+                          icon: const Icon(Icons.arrow_back_rounded),
+                        ),
+                      ),
                     SvgPicture.asset('assets/nazar_logo.svg', width: 120, height: 75),
                     const SizedBox(height: 12),
-                    const Text(
-                      'NAZAR EXPRESS',
+                    Text(
+                      widget.courierEntry ? 'KURYER KIRISHI' : 'NAZAR EXPRESS',
                       textAlign: TextAlign.center,
                       style: TextStyle(
                           fontSize: 25, fontWeight: FontWeight.w900),
@@ -434,8 +532,8 @@ class _AuthPageState extends State<AuthPage> {
                     const SizedBox(height: 8),
                     Text(
                       _isRegister
-                          ? 'Yangi hisob yarating'
-                          : 'Hisobingizga kiring',
+                          ? (widget.courierEntry ? 'Kuryer hisobini yarating' : 'Mijoz hisobini yarating')
+                          : (widget.courierEntry ? 'Kuryer sifatida kiring' : 'Mijoz sifatida kiring'),
                       textAlign: TextAlign.center,
                       style: const TextStyle(fontSize: 19),
                     ),
@@ -547,7 +645,8 @@ class _AuthPageState extends State<AuthPage> {
 }
 
 class HomePage extends StatefulWidget {
-  const HomePage({super.key});
+  const HomePage({super.key, this.initialCourierMode = false});
+  final bool initialCourierMode;
 
   @override
   State<HomePage> createState() => _HomePageState();
@@ -558,7 +657,8 @@ class _HomePageState extends State<HomePage> {
   bool _checking = false;
   bool _connected = false;
   String _connectionMessage = 'Ulanish hali tekshirilmagan';
-  final ValueNotifier<bool> _courierMode = ValueNotifier<bool>(false);
+  late final ValueNotifier<bool> _courierMode =
+      ValueNotifier<bool>(widget.initialCourierMode);
   bool _hasCourier = false;
 
   SupabaseClient get _client => Supabase.instance.client;
@@ -577,7 +677,7 @@ class _HomePageState extends State<HomePage> {
         // Admin huquqi bo‘lmasa, yashirin Admin sahifasida qolib ketmasin.
         if (!isAdmin && _tab > 3) _tab = 0;
       });
-      _courierMode.value = false; // Har safar mijoz rejimidan boshlanadi.
+      _courierMode.value = widget.initialCourierMode && _hasCourier;
     } catch (_) {
       // Profil yuklanmasa, mijoz ko‘rinishi saqlanadi.
     }
