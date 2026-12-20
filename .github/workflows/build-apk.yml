@@ -9,6 +9,12 @@ on:
 permissions:
   contents: read
 
+# Queue APK builds instead of cancelling an in-progress release build
+# when several commits arrive close together.
+concurrency:
+  group: nazar-express-apk-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -138,13 +144,47 @@ jobs:
           flutter pub get
           dart run flutter_launcher_icons
 
+      - name: Analyze Flutter source
+        working-directory: mobile
+        run: flutter analyze --no-fatal-infos
+
+      - name: Verify required Supabase build variables
+        env:
+          SUPABASE_URL: ${{ vars.SUPABASE_URL }}
+          SUPABASE_PUBLISHABLE_KEY: ${{ vars.SUPABASE_PUBLISHABLE_KEY }}
+        run: |
+          set -euo pipefail
+          test -n "$SUPABASE_URL" || (echo "Missing GitHub Actions variable: SUPABASE_URL" && exit 1)
+          test -n "$SUPABASE_PUBLISHABLE_KEY" || (echo "Missing GitHub Actions variable: SUPABASE_PUBLISHABLE_KEY" && exit 1)
+          case "$SUPABASE_URL" in
+            https://*) ;;
+            *) echo "SUPABASE_URL must start with https://"; exit 1 ;;
+          esac
+          echo "Supabase build configuration is present."
+
       - name: Build customer and courier APK
         working-directory: mobile
-        run: >-
-          flutter build apk --release
-          --dart-define=ADMIN_APP=false
-          --dart-define=SUPABASE_URL=${{ vars.SUPABASE_URL }}
-          --dart-define=SUPABASE_PUBLISHABLE_KEY=${{ vars.SUPABASE_PUBLISHABLE_KEY }}
+        env:
+          SUPABASE_URL: ${{ vars.SUPABASE_URL }}
+          SUPABASE_PUBLISHABLE_KEY: ${{ vars.SUPABASE_PUBLISHABLE_KEY }}
+        run: |
+          set -euo pipefail
+          for attempt in 1 2 3; do
+            set +e
+            flutter build apk --release \
+              --dart-define=ADMIN_APP=false \
+              --dart-define="SUPABASE_URL=$SUPABASE_URL" \
+              --dart-define="SUPABASE_PUBLISHABLE_KEY=$SUPABASE_PUBLISHABLE_KEY" 2>&1 | tee /tmp/customer-build.log
+            status=${PIPESTATUS[0]}
+            set -e
+            if [ "$status" -eq 0 ]; then exit 0; fi
+            if ! grep -Eqi '429|Too Many Requests|Gradle threw an error while downloading artifacts|Could not GET' /tmp/customer-build.log; then
+              exit "$status"
+            fi
+            if [ "$attempt" -eq 3 ]; then exit "$status"; fi
+            echo "Transient Maven/Gradle download error; retrying in $((attempt * 30)) seconds..."
+            sleep $((attempt * 30))
+          done
 
       - name: Upload customer and courier APK
         uses: actions/upload-artifact@v7
@@ -179,11 +219,27 @@ jobs:
 
       - name: Build administrator APK
         working-directory: mobile
-        run: >-
-          flutter build apk --release
-          --dart-define=ADMIN_APP=true
-          --dart-define=SUPABASE_URL=${{ vars.SUPABASE_URL }}
-          --dart-define=SUPABASE_PUBLISHABLE_KEY=${{ vars.SUPABASE_PUBLISHABLE_KEY }}
+        env:
+          SUPABASE_URL: ${{ vars.SUPABASE_URL }}
+          SUPABASE_PUBLISHABLE_KEY: ${{ vars.SUPABASE_PUBLISHABLE_KEY }}
+        run: |
+          set -euo pipefail
+          for attempt in 1 2 3; do
+            set +e
+            flutter build apk --release \
+              --dart-define=ADMIN_APP=true \
+              --dart-define="SUPABASE_URL=$SUPABASE_URL" \
+              --dart-define="SUPABASE_PUBLISHABLE_KEY=$SUPABASE_PUBLISHABLE_KEY" 2>&1 | tee /tmp/admin-build.log
+            status=${PIPESTATUS[0]}
+            set -e
+            if [ "$status" -eq 0 ]; then exit 0; fi
+            if ! grep -Eqi '429|Too Many Requests|Gradle threw an error while downloading artifacts|Could not GET' /tmp/admin-build.log; then
+              exit "$status"
+            fi
+            if [ "$attempt" -eq 3 ]; then exit "$status"; fi
+            echo "Transient Maven/Gradle download error; retrying in $((attempt * 30)) seconds..."
+            sleep $((attempt * 30))
+          done
 
       - name: Upload administrator APK
         uses: actions/upload-artifact@v7
