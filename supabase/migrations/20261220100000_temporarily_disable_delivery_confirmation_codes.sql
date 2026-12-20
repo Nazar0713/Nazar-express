@@ -108,6 +108,7 @@ begin
     (v_order.status = 'assigned'::public.order_status and p_next_status = 'picked_up'::public.order_status)
     or (v_order.status = 'picked_up'::public.order_status and p_next_status = 'in_transit'::public.order_status)
     or (v_order.status = 'in_transit'::public.order_status and p_next_status = 'completed'::public.order_status)
+    or (v_order.status = 'awaiting_confirmation'::public.order_status and p_next_status = 'completed'::public.order_status)
   ) then
     raise exception 'This status transition is not allowed';
   end if;
