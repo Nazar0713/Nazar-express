@@ -207,6 +207,25 @@ class _AdminRoleGateState extends State<AdminRoleGate> {
               title: const Text('NAZAR EXPRESS ADMIN',
                   style: TextStyle(fontWeight: FontWeight.w900)),
               actions: [
+                PopupMenuButton<ThemeMode>(
+                  tooltip: 'Tashqi ko‘rinish',
+                  icon: const Icon(Icons.brightness_6_outlined),
+                  onSelected: ThemePreferences.setMode,
+                  itemBuilder: (context) => const [
+                    PopupMenuItem(
+                      value: ThemeMode.system,
+                      child: Text('Avtomatik'),
+                    ),
+                    PopupMenuItem(
+                      value: ThemeMode.light,
+                      child: Text('Kunduzgi rejim'),
+                    ),
+                    PopupMenuItem(
+                      value: ThemeMode.dark,
+                      child: Text('Tungi rejim'),
+                    ),
+                  ],
+                ),
                 IconButton(
                   tooltip: 'Hisobdan chiqish',
                   onPressed: () => Supabase.instance.client.auth.signOut(),
