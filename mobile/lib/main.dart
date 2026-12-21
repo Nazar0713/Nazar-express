@@ -3178,27 +3178,58 @@ class _AdminPageState extends State<AdminPage> with WidgetsBindingObserver {
             ),
           if (_staffRole == 'super_admin') ...[
             const SizedBox(height: 12),
-            const Text('Xavfsizlik va audit jurnali', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
-            const SizedBox(height: 12),
-            const Text('O‘chirilgan buyurtmalar', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
-            const Text('Faqat Super Admin ko‘radi. Kerakli buyurtmani tarixga qaytarish mumkin.'),
-            if (_deletedOrders.isEmpty) const Card(child: ListTile(title: Text('O‘chirilgan buyurtmalar yo‘q.'))),
-            for (final deletedOrder in _deletedOrders)
-              Card(child: ListTile(
-                leading: const Icon(Icons.restore_from_trash_outlined),
-                title: Text((deletedOrder['tracking_code'] ?? 'Buyurtma').toString()),
-                subtitle: Text('O‘chirilgan: ${DateTime.tryParse((deletedOrder['deleted_at'] ?? '').toString())?.toLocal().toString().substring(0, 16) ?? ''} • Sabab: ${deletedOrder['deletion_reason'] ?? 'Ko‘rsatilmagan'}'),
-                trailing: IconButton(tooltip: 'Tiklash', onPressed: () => _restoreOrder(deletedOrder), icon: const Icon(Icons.restore)),
-              )),
-            const Text('Oxirgi 100 ta imtiyozli amal. Bu yozuvlar faqat Super Adminga ko‘rinadi.'),
-            if (_auditLogs.isEmpty) const Card(child: ListTile(title: Text('Audit yozuvlari hozircha yo‘q.'))),
-            for (final log in _auditLogs)
-              Card(child: ListTile(
-                leading: const Icon(Icons.history),
-                title: Text((log['action'] ?? 'Amal').toString()),
-                subtitle: Text('${DateTime.tryParse((log['created_at'] ?? '').toString())?.toLocal().toString().substring(0, 16) ?? ''} • ${log['target_user_id'] == null ? 'Tizim yozuvi' : 'Maqsadli foydalanuvchi'}'),
-                onTap: () => showDialog<void>(context: context, builder: (context) => AlertDialog(title: Text((log['action'] ?? 'Audit').toString()), content: SingleChildScrollView(child: SelectableText((log['details'] ?? {}).toString())), actions: [TextButton(onPressed: () => Navigator.pop(context), child: const Text('Yopish'))])),
-              )),
+            Card(
+              clipBehavior: Clip.antiAlias,
+              child: ExpansionTile(
+                leading: const Icon(Icons.security_outlined),
+                title: const Text('Xavfsizlik va audit jurnali',
+                    style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
+                subtitle: const Text('O‘chirilgan buyurtmalar va administrator amallari'),
+                tilePadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+                childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                children: [
+                  const Align(
+                    alignment: Alignment.centerLeft,
+                    child: Text('O‘chirilgan buyurtmalar',
+                        style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+                  ),
+                  const SizedBox(height: 6),
+                  const Align(
+                    alignment: Alignment.centerLeft,
+                    child: Text('Faqat Super Admin ko‘radi. Kerakli buyurtmani tarixga qaytarish mumkin.'),
+                  ),
+                  if (_deletedOrders.isEmpty)
+                    const Card(child: ListTile(title: Text('O‘chirilgan buyurtmalar yo‘q.'))),
+                  for (final deletedOrder in _deletedOrders)
+                    Card(child: ListTile(
+                      leading: const Icon(Icons.restore_from_trash_outlined),
+                      title: Text((deletedOrder['tracking_code'] ?? 'Buyurtma').toString()),
+                      subtitle: Text('O‘chirilgan: ${DateTime.tryParse((deletedOrder['deleted_at'] ?? '').toString())?.toLocal().toString().substring(0, 16) ?? ''} • Sabab: ${deletedOrder['deletion_reason'] ?? 'Ko‘rsatilmagan'}'),
+                      trailing: IconButton(tooltip: 'Tiklash', onPressed: () => _restoreOrder(deletedOrder), icon: const Icon(Icons.restore)),
+                    )),
+                  const SizedBox(height: 12),
+                  const Align(
+                    alignment: Alignment.centerLeft,
+                    child: Text('Audit jurnali',
+                        style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+                  ),
+                  const SizedBox(height: 6),
+                  const Align(
+                    alignment: Alignment.centerLeft,
+                    child: Text('Oxirgi 100 ta imtiyozli amal. Bu yozuvlar faqat Super Adminga ko‘rinadi.'),
+                  ),
+                  if (_auditLogs.isEmpty)
+                    const Card(child: ListTile(title: Text('Audit yozuvlari hozircha yo‘q.'))),
+                  for (final log in _auditLogs)
+                    Card(child: ListTile(
+                      leading: const Icon(Icons.history),
+                      title: Text((log['action'] ?? 'Amal').toString()),
+                      subtitle: Text('${DateTime.tryParse((log['created_at'] ?? '').toString())?.toLocal().toString().substring(0, 16) ?? ''} • ${log['target_user_id'] == null ? 'Tizim yozuvi' : 'Maqsadli foydalanuvchi'}'),
+                      onTap: () => showDialog<void>(context: context, builder: (context) => AlertDialog(title: Text((log['action'] ?? 'Audit').toString()), content: SingleChildScrollView(child: SelectableText((log['details'] ?? {}).toString())), actions: [TextButton(onPressed: () => Navigator.pop(context), child: const Text('Yopish'))])),
+                    )),
+                ],
+              ),
+            ),
             const SizedBox(height: 12),
             Row(children: [const Expanded(child: Text('Xodimlarni boshqarish', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800))), FilledButton.tonalIcon(onPressed: () => _manageStaff(), icon: const Icon(Icons.person_add_alt_1), label: const Text('Tayinlash'))]),
             const Text('Faqat oldindan ro‘yxatdan o‘tgan foydalanuvchilar xodim etib tayinlanadi.'),
