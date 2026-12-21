@@ -688,6 +688,21 @@ class _HomePageState extends State<HomePage> {
     _courierMode.value = courier;
   }
 
+  Future<void> _openCreateOrder() async {
+    if (_courierMode.value) {
+      setState(() => _tab = 1);
+      return;
+    }
+    final created = await Navigator.push<bool>(
+      context,
+      MaterialPageRoute(builder: (_) => const CreateOrderPage()),
+    );
+    if (!mounted) return;
+    if (created == true) {
+      setState(() => _tab = 1);
+    }
+  }
+
   @override
   void dispose() {
     _courierMode.dispose();
@@ -806,6 +821,7 @@ class _HomePageState extends State<HomePage> {
                   onCheck: _checkConnection,
                   courierMode: _courierMode,
                   onOpenOrders: () => setState(() => _tab = 1),
+                  onCreateOrder: _openCreateOrder,
                 ),
                 OrdersPage(courierMode: _courierMode),
                 const NotificationsPage(),
@@ -850,6 +866,7 @@ class Dashboard extends StatelessWidget {
     required this.onCheck,
     required this.courierMode,
     required this.onOpenOrders,
+    required this.onCreateOrder,
   });
 
   final bool connected;
@@ -858,6 +875,7 @@ class Dashboard extends StatelessWidget {
   final VoidCallback onCheck;
   final ValueNotifier<bool> courierMode;
   final VoidCallback onOpenOrders;
+  final VoidCallback onCreateOrder;
 
   Widget _actionCard(BuildContext context, IconData icon, String title,
       String subtitle, VoidCallback onTap) {
@@ -922,7 +940,7 @@ class Dashboard extends StatelessWidget {
                 ),
                 const SizedBox(height: 14),
                 FilledButton(
-                  onPressed: onOpenOrders,
+                  onPressed: isCourier ? onOpenOrders : onCreateOrder,
                   style: FilledButton.styleFrom(
                     backgroundColor: Colors.white,
                     foregroundColor: const Color(0xFF0B2454),
@@ -941,7 +959,7 @@ class Dashboard extends StatelessWidget {
                 isCourier ? Icons.delivery_dining : Icons.inventory_2_outlined,
                 isCourier ? 'Ochiq buyurtmalar' : 'Posilka yuborish',
                 isCourier ? 'Yangi topshiriqlarni ko‘ring' : 'Jo‘natma yaratish',
-                onOpenOrders,
+                isCourier ? onOpenOrders : onCreateOrder,
               ),
               const SizedBox(width: 10),
               _actionCard(
@@ -1263,11 +1281,27 @@ class _OrdersPageState extends State<OrdersPage> {
 
   @override
   Widget build(BuildContext context) => Column(children: [
-    Padding(padding: const EdgeInsets.all(14), child: Row(children: [
-      const Expanded(child: Text('Buyurtmalar', style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800))),
-      IconButton(onPressed: loading ? null : load, icon: const Icon(Icons.refresh)),
-      if (!isCourier && role != 'admin') FilledButton.icon(onPressed: newOrder, icon: const Icon(Icons.add), label: const Text('Yangi')),
+    Padding(padding: const EdgeInsets.fromLTRB(14, 14, 14, 8), child: Row(children: [
+      Expanded(child: Text(isCourier ? 'Buyurtmalar' : 'Mening buyurtmalarim', style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800))),
+      IconButton(onPressed: loading ? null : load, tooltip: 'Yangilash', icon: const Icon(Icons.refresh)),
     ])),
+    if (!isCourier && role != 'admin')
+      Padding(
+        padding: const EdgeInsets.fromLTRB(14, 0, 14, 10),
+        child: SizedBox(
+          width: double.infinity,
+          child: FilledButton.icon(
+            onPressed: busy ? null : newOrder,
+            icon: const Icon(Icons.add_shopping_cart_rounded),
+            label: const Text('YANGI BUYURTMA YARATISH'),
+            style: FilledButton.styleFrom(
+              minimumSize: const Size.fromHeight(54),
+              textStyle: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
+            ),
+          ),
+        ),
+      ),
     Expanded(child: loading ? const Center(child: CircularProgressIndicator())
       : error != null ? Center(child: Padding(padding: const EdgeInsets.all(20), child: Text('Yuklash xatosi: ' + error!, textAlign: TextAlign.center)))
       : orders.isEmpty ? Center(child: Text(isCourier ? 'Ochiq buyurtmalar hozircha yo‘q.' : 'Buyurtmalar yo‘q. Yangi tugmasini bosing.', textAlign: TextAlign.center))
