@@ -1602,20 +1602,22 @@ class _CreateOrderPageState extends State<CreateOrderPage> {
   }
 
   Widget field(TextEditingController c, String label, IconData icon,
-      {TextInputType? type, bool optional = false, String? hint}) => Padding(
+      {TextInputType? type, bool optional = false, String? hint,
+       int? maxLength, String? Function(String?)? validate}) => Padding(
     padding: const EdgeInsets.only(bottom: 12),
     child: TextFormField(
       controller: c,
       keyboardType: type,
+      maxLength: maxLength,
       textCapitalization: type == TextInputType.phone ||
               type == TextInputType.number
           ? TextCapitalization.none
           : TextCapitalization.sentences,
-      validator: optional
+      validator: validate ?? (optional
           ? null
           : (v) => (v?.trim().isNotEmpty ?? false)
               ? null
-              : 'Bu maydonni to‘ldiring',
+              : 'Bu maydonni to‘ldiring'),
       decoration: InputDecoration(
         labelText: label,
         hintText: hint,
@@ -1759,12 +1761,19 @@ class _CreateOrderPageState extends State<CreateOrderPage> {
             Icons.route_outlined,
             [
               field(pickup, 'Olib ketish manzili', Icons.trip_origin,
+                maxLength: 300,
+                validate: (v) => (v?.trim().length ?? 0) >= 5
+                    ? null : 'Manzil kamida 5 ta belgidan iborat bo‘lsin',
                 hint: 'Masalan: Toshkent, Chilonzor 12'),
               field(destination, 'Yetkazish manzili',
-                Icons.location_on_outlined,
+                Icons.location_on_outlined, maxLength: 300,
+                validate: (v) => (v?.trim().length ?? 0) >= 5
+                    ? null : 'Manzil kamida 5 ta belgidan iborat bo‘lsin',
                 hint: 'Masalan: Toshkent, Yunusobod 4'),
               field(description, 'Jo‘natma tavsifi',
-                Icons.inventory_2_outlined,
+                Icons.inventory_2_outlined, maxLength: 500,
+                validate: (v) => (v?.trim().length ?? 0) >= 2
+                    ? null : 'Tavsif kamida 2 ta belgidan iborat bo‘lsin',
                 hint: 'Masalan: Hujjatlar, kiyim-kechak'),
               field(weight, 'Og‘irligi (gramm, ixtiyoriy)',
                 Icons.scale_outlined,
@@ -1777,9 +1786,16 @@ class _CreateOrderPageState extends State<CreateOrderPage> {
             'Jo‘natmani topshiradigan shaxs',
             Icons.person_outline,
             [
-              field(sender, 'Ism-familiya', Icons.badge_outlined),
+              field(sender, 'Ism-familiya', Icons.badge_outlined, maxLength: 100,
+                validate: (v) => (v?.trim().length ?? 0) >= 2
+                    ? null : 'Ism-familiya kamida 2 ta belgidan iborat bo‘lsin'),
               field(senderPhone, 'Telefon raqami', Icons.phone,
-                type: TextInputType.phone, hint: '+998 90 123 45 67'),
+                type: TextInputType.phone, maxLength: 30,
+                validate: (v) {
+                  final digits = (v ?? '').replaceAll(RegExp(r'[^0-9]'), '');
+                  return digits.length >= 9 && digits.length <= 15
+                      ? null : 'Telefon raqami 9–15 ta raqamdan iborat bo‘lsin';
+                }, hint: '+998 90 123 45 67'),
             ],
           ),
           _section(
@@ -1787,10 +1803,16 @@ class _CreateOrderPageState extends State<CreateOrderPage> {
             'Jo‘natmani qabul qiladigan shaxs',
             Icons.person_pin_circle_outlined,
             [
-              field(recipient, 'Ism-familiya', Icons.person),
+              field(recipient, 'Ism-familiya', Icons.person, maxLength: 100,
+                validate: (v) => (v?.trim().length ?? 0) >= 2
+                    ? null : 'Ism-familiya kamida 2 ta belgidan iborat bo‘lsin'),
               field(recipientPhone, 'Telefon raqami',
-                Icons.phone_android, type: TextInputType.phone,
-                hint: '+998 90 123 45 67'),
+                Icons.phone_android, type: TextInputType.phone, maxLength: 30,
+                validate: (v) {
+                  final digits = (v ?? '').replaceAll(RegExp(r'[^0-9]'), '');
+                  return digits.length >= 9 && digits.length <= 15
+                      ? null : 'Telefon raqami 9–15 ta raqamdan iborat bo‘lsin';
+                }, hint: '+998 90 123 45 67'),
             ],
           ),
           Container(
