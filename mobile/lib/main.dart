@@ -1155,6 +1155,52 @@ class _OrdersPageState extends State<OrdersPage> {
     }
   }
 
+  Future<void> confirmDelivery(String id) async {
+    if (busy) return;
+    final codeController = TextEditingController();
+    final code = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Yetkazib berishni tasdiqlash'),
+        content: TextField(
+          controller: codeController,
+          autofocus: true,
+          textCapitalization: TextCapitalization.characters,
+          maxLength: 8,
+          decoration: const InputDecoration(
+            labelText: 'Qabul qiluvchining 8 belgili kodi',
+            hintText: 'Masalan: 1A2B3C4D',
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Bekor qilish')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, codeController.text.trim()), child: const Text('Tasdiqlash')),
+        ],
+      ),
+    );
+    codeController.dispose();
+    if (code == null || code.trim().isEmpty || !mounted) return;
+    setState(() => busy = true);
+    try {
+      final result = await db.rpc('confirm_delivery_code', params: {
+        'p_order_id': id,
+        'p_code': code.trim().toUpperCase(),
+      });
+      final data = Map<String, dynamic>.from(result as Map);
+      if (data['success'] != true) {
+        throw Exception((data['message'] ?? 'Tasdiqlash amalga oshmadi').toString());
+      }
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Yetkazib berish tasdiqlandi.')));
+      await load();
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Tasdiqlash xatosi: $e')));
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
+  }
+
   Future<void> cancelCustomerOrder(String id) async {
     if (busy) return;
     final confirmed = await showDialog<bool>(
@@ -1288,11 +1334,16 @@ class _OrdersPageState extends State<OrdersPage> {
                 onPressed: busy ? null : () => advanceStatus(id, 'in_transit'),
                 icon: const Icon(Icons.local_shipping_outlined),
                 label: const Text('Yo‘lga chiqdi'))),
-            if (isCourier && o['courier_id'] == db.auth.currentUser?.id && (s == 'in_transit' || s == 'awaiting_confirmation'))
+            if (isCourier && o['courier_id'] == db.auth.currentUser?.id && s == 'in_transit')
               SizedBox(width: double.infinity, child: FilledButton.icon(
-                onPressed: busy ? null : () => advanceStatus(id, 'completed'),
+                onPressed: busy ? null : () => advanceStatus(id, 'awaiting_confirmation'),
                 icon: const Icon(Icons.check_circle_outline),
-                label: const Text('Mijozga topshirildi — yakunlash'))),
+                label: const Text('Qabul qiluvchiga topshirildi'))),
+            if (isCourier && o['courier_id'] == db.auth.currentUser?.id && s == 'awaiting_confirmation')
+              SizedBox(width: double.infinity, child: FilledButton.icon(
+                onPressed: busy ? null : () => confirmDelivery(id),
+                icon: const Icon(Icons.password_outlined),
+                label: const Text('Tasdiqlash kodini kiritish'))),
           ])));
         },
       )),
@@ -1650,6 +1701,10 @@ class _CreateOrderPageState extends State<CreateOrderPage> {
             const Text('Kuzatuv raqami:'),
             SelectableText(data['tracking_code'].toString(),
               style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 18)),
+            const SizedBox(height: 14),
+            const Text('Qabul qiluvchiga yetkazish tasdiqlash kodini bering:'),
+            SelectableText((data['delivery_code'] ?? '').toString(),
+              style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 20, letterSpacing: 2)),
           ],
         ),
         actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Yopish'))]));
