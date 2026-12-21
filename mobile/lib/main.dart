@@ -1917,9 +1917,25 @@ class _ProfilePageState extends State<ProfilePage> {
 
   Future<void> _saveProfile() async {
     if (_busy) return;
-    if (_name.text.trim().length < 2) {
+    final nameLength = _name.text.trim().length;
+    final phoneDigits = _phone.text.replaceAll(RegExp(r'[^0-9]'), '');
+    if (nameLength < 2 || nameLength > 100) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Ism-familiyani to‘g‘ri kiriting.')),
+        const SnackBar(content: Text('Ism-familiya 2–100 belgi oralig‘ida bo‘lishi kerak.')),
+      );
+      return;
+    }
+    if (_phone.text.trim().isNotEmpty &&
+        (phoneDigits.length < 9 || phoneDigits.length > 15)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Telefon raqami 9–15 ta raqamdan iborat bo‘lsin.')),
+      );
+      return;
+    }
+    if (_city.text.trim().isNotEmpty &&
+        (_city.text.trim().length < 2 || _city.text.trim().length > 100)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Shahar nomi 2–100 belgi oralig‘ida bo‘lsin.')),
       );
       return;
     }
@@ -1951,10 +1967,14 @@ class _ProfilePageState extends State<ProfilePage> {
 
   Future<void> _registerCourier() async {
     if (_busy) return;
-    if (_name.text.trim().length < 2 || _phone.text.trim().length < 9 ||
-        _city.text.trim().length < 2) {
+    final nameLength = _name.text.trim().length;
+    final phoneDigits = _phone.text.replaceAll(RegExp(r'[^0-9]'), '');
+    final cityLength = _city.text.trim().length;
+    if (nameLength < 2 || nameLength > 100 ||
+        phoneDigits.length < 9 || phoneDigits.length > 15 ||
+        cityLength < 2 || cityLength > 100) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Ism, telefon va shaharni to‘liq kiriting.')));
+        const SnackBar(content: Text('Ism va shahar 2–100 belgi, telefon esa 9–15 raqam bo‘lishi kerak.')));
       return;
     }
     setState(() => _busy = true);
@@ -2061,6 +2081,7 @@ class _ProfilePageState extends State<ProfilePage> {
                   const SizedBox(height: 10),
                   TextField(
                     controller: _name,
+                    maxLength: 100,
                     textCapitalization: TextCapitalization.words,
                     decoration: const InputDecoration(
                       labelText: 'Ism-familiya',
@@ -2070,6 +2091,7 @@ class _ProfilePageState extends State<ProfilePage> {
                   const SizedBox(height: 10),
                   TextField(
                     controller: _phone,
+                    maxLength: 30,
                     keyboardType: TextInputType.phone,
                     decoration: const InputDecoration(
                       labelText: 'Telefon raqami',
@@ -2079,6 +2101,7 @@ class _ProfilePageState extends State<ProfilePage> {
                   const SizedBox(height: 10),
                   TextField(
                     controller: _city,
+                    maxLength: 100,
                     textCapitalization: TextCapitalization.words,
                     decoration: const InputDecoration(
                       labelText: 'Shahar',
