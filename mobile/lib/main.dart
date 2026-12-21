@@ -2219,6 +2219,7 @@ class _AdminPageState extends State<AdminPage> with WidgetsBindingObserver {
   List<Map<String, dynamic>> _staff = [];
   List<Map<String, dynamic>> _allProfiles = [];
   List<Map<String, dynamic>> _auditLogs = [];
+  List<Map<String, dynamic>> _deletedOrders = [];
   Map<String, dynamic> _summary = {};
 
   bool get _canManageOrders => const ['super_admin', 'admin', 'operator'].contains(_staffRole);
@@ -2246,7 +2247,7 @@ class _AdminPageState extends State<AdminPage> with WidgetsBindingObserver {
   Future<void> _load() async {
     if (!mounted || _loadingRequest) return;
     _loadingRequest = true;
-    setState(() { _loading = true; _authorized = false; _error = null; _couriers = []; _orders = []; _regions = []; _cities = []; _tariffs = []; _staff = []; _allProfiles = []; _auditLogs = []; _summary = {}; });
+    setState(() { _loading = true; _authorized = false; _error = null; _couriers = []; _orders = []; _regions = []; _cities = []; _tariffs = []; _staff = []; _allProfiles = []; _auditLogs = []; _deletedOrders = []; _summary = {}; });
     try {
       // Himoya ikki qatlamli: tab mijoz/kuryerga ko‘rinmaydi,
       // sahifaning o‘zi ham serverdagi rolni qayta tekshiradi.
@@ -2301,7 +2302,10 @@ class _AdminPageState extends State<AdminPage> with WidgetsBindingObserver {
         _db.from('service_cities').select('id, region_id, name_uz, name_ru, is_active').order('name_uz'),
       ]);
       List<Map<String, dynamic>> auditRows = [];
+      List<Map<String, dynamic>> deletedRows = [];
       if (_staffRole == 'super_admin') {
+        final deleted = await _db.rpc('super_admin_list_deleted_orders');
+        if (deleted is List) deletedRows = List<Map<String, dynamic>>.from(deleted);
         final rows = await _db.from('admin_audit_logs')
             .select('action, target_user_id, details, created_at')
             .order('created_at', ascending: false)
@@ -2320,12 +2324,37 @@ class _AdminPageState extends State<AdminPage> with WidgetsBindingObserver {
         _summary = Map<String, dynamic>.from(results[6] as Map);
         _cities = List<Map<String, dynamic>>.from(results[7] as List);
         _auditLogs = auditRows;
+        _deletedOrders = deletedRows;
       });
     } catch (e) {
       if (mounted) setState(() => _error = e.toString());
     } finally {
       _loadingRequest = false;
       if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  Future<void> _restoreOrder(Map<String, dynamic> order) async {
+    if (_staffRole != 'super_admin') return;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Buyurtmani tiklash'),
+        content: Text('“${order['tracking_code'] ?? 'Buyurtma'}” tarixga qaytarilsinmi?'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Bekor qilish')),
+          FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Tiklash')),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+    try {
+      await _db.rpc('super_admin_restore_order', params: {'p_order_id': order['id'].toString()});
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Buyurtma tarixi tiklandi.')));
+      await _load();
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Tiklash amalga oshmadi: $e')));
     }
   }
 
@@ -3116,6 +3145,17 @@ class _AdminPageState extends State<AdminPage> with WidgetsBindingObserver {
           if (_staffRole == 'super_admin') ...[
             const SizedBox(height: 12),
             const Text('Xavfsizlik va audit jurnali', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+            const SizedBox(height: 12),
+            const Text('O‘chirilgan buyurtmalar', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+            const Text('Faqat Super Admin ko‘radi. Kerakli buyurtmani tarixga qaytarish mumkin.'),
+            if (_deletedOrders.isEmpty) const Card(child: ListTile(title: Text('O‘chirilgan buyurtmalar yo‘q.'))),
+            for (final deletedOrder in _deletedOrders)
+              Card(child: ListTile(
+                leading: const Icon(Icons.restore_from_trash_outlined),
+                title: Text((deletedOrder['tracking_code'] ?? 'Buyurtma').toString()),
+                subtitle: Text('O‘chirilgan: ${DateTime.tryParse((deletedOrder['deleted_at'] ?? '').toString())?.toLocal().toString().substring(0, 16) ?? ''} • Sabab: ${deletedOrder['deletion_reason'] ?? 'Ko‘rsatilmagan'}'),
+                trailing: IconButton(tooltip: 'Tiklash', onPressed: () => _restoreOrder(deletedOrder), icon: const Icon(Icons.restore)),
+              )),
             const Text('Oxirgi 100 ta imtiyozli amal. Bu yozuvlar faqat Super Adminga ko‘rinadi.'),
             if (_auditLogs.isEmpty) const Card(child: ListTile(title: Text('Audit yozuvlari hozircha yo‘q.'))),
             for (final log in _auditLogs)
