@@ -2540,6 +2540,12 @@ class _AdminPageState extends State<AdminPage> with WidgetsBindingObserver {
                 ),
               ],
             ],
+            if (_staffRole == 'super_admin')
+              TextButton.icon(
+                onPressed: () => Navigator.pop(dialogContext, 'delete_history'),
+                icon: const Icon(Icons.delete_forever_outlined, color: Colors.red),
+                label: const Text('Tarixdan o‘chirish', style: TextStyle(color: Colors.red)),
+              ),
           ],
         ),
       ),
@@ -2550,6 +2556,40 @@ class _AdminPageState extends State<AdminPage> with WidgetsBindingObserver {
       return;
     }
     try {
+      if (action == 'delete_history') {
+        final confirmed = await showDialog<bool>(
+          context: context,
+          builder: (confirmContext) => AlertDialog(
+            title: const Text('Buyurtma tarixini o‘chirish'),
+            content: const Text(
+              'Ushbu buyurtma mijoz, kuryer va odatiy administratorlar tarixidan yashiriladi. '
+              'Audit jurnali saqlanadi. Bu amalni faqat Super Admin bajarishi mumkin.',
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(confirmContext, false),
+                child: const Text('Bekor qilish'),
+              ),
+              FilledButton(
+                style: FilledButton.styleFrom(backgroundColor: Colors.red),
+                onPressed: () => Navigator.pop(confirmContext, true),
+                child: const Text('O‘chirish'),
+              ),
+            ],
+          ),
+        );
+        if (confirmed != true) return;
+        await _db.rpc('super_admin_delete_order', params: {
+          'p_order_id': orderId,
+          'p_reason': note.text.trim().isEmpty ? null : note.text.trim(),
+        });
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Buyurtma tarixi Super Admin tomonidan yashirildi. Audit yozuvi saqlandi.')),
+        );
+        await _load();
+        return;
+      }
       final result = await _db.rpc('admin_manage_order', params: {
         'p_order_id': orderId,
         'p_action': action,
