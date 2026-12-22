@@ -6,10 +6,11 @@ version: 0.1.1+2
 environment:
   sdk: '>=3.3.0 <4.0.0'
 
-dependencies: flutter_map: ^8.3.2
-latlong2: ^0.9.1
+dependencies:
   flutter:
     sdk: flutter
+  flutter_map: ^8.3.2
+  latlong2: ^0.9.1
   supabase_flutter: ^2.8.0
   flutter_svg: ^2.0.17
   shared_preferences: ^2.5.3
@@ -34,4 +35,3 @@ flutter_launcher_icons:
   image_path: "assets/nazar_logo_icon.png"
   adaptive_icon_background: "#FFFFFF"
   adaptive_icon_foreground: "assets/nazar_logo_icon.png"
- 
