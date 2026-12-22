@@ -2075,39 +2075,6 @@ class _ProfilePageState extends State<ProfilePage> {
               : (_hasCourier || _role == 'courier') ? 'Kuryer + Mijoz' : 'Mijoz')),
         )),
         const SizedBox(height: 12),
-        Card(
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-            child: ValueListenableBuilder<ThemeMode>(
-              valueListenable: ThemePreferences.mode,
-              builder: (context, mode, _) => DropdownButtonFormField<ThemeMode>(
-                value: mode,
-                decoration: const InputDecoration(
-                  labelText: 'Tashqi ko‘rinish',
-                  prefixIcon: Icon(Icons.brightness_6_outlined),
-                  border: InputBorder.none,
-                ),
-                items: const [
-                  DropdownMenuItem(
-                    value: ThemeMode.system,
-                    child: Text('Avtomatik (telefon sozlamasi)'),
-                  ),
-                  DropdownMenuItem(
-                    value: ThemeMode.light,
-                    child: Text('Kunduzgi rejim'),
-                  ),
-                  DropdownMenuItem(
-                    value: ThemeMode.dark,
-                    child: Text('Tungi rejim'),
-                  ),
-                ],
-                onChanged: (value) {
-                  if (value != null) ThemePreferences.setMode(value);
-                },
-              ),
-            ),
-          ),
-        ),
         if (!_loading && _error == null) ...[
           const SizedBox(height: 14),
           Card(
@@ -2116,8 +2083,14 @@ class _ProfilePageState extends State<ProfilePage> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text('Shaxsiy ma’lumotlar',
+                  const Text('Shaxsiy ma’lumotlar va sozlamalar',
                     style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+                  const SizedBox(height: 6),
+                  const Text(
+                    'Ism, telefon va shahar ma’lumotlarini shu yerda to‘ldiring. '
+                    'Pasport yoki ortiqcha maxfiy ma’lumotlar talab qilinmaydi.',
+                    style: TextStyle(fontSize: 12, color: Colors.black54),
+                  ),
                   const SizedBox(height: 10),
                   TextField(
                     controller: _name,
@@ -2148,11 +2121,35 @@ class _ProfilePageState extends State<ProfilePage> {
                       prefixIcon: Icon(Icons.location_city_outlined),
                     ),
                   ),
+
+                  const Divider(height: 28),
+                  const Text('Ilova sozlamalari',
+                    style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
+                  const SizedBox(height: 8),
+                  ValueListenableBuilder<ThemeMode>(
+                    valueListenable: ThemePreferences.mode,
+                    builder: (context, mode, _) => DropdownButtonFormField<ThemeMode>(
+                      value: mode,
+                      decoration: const InputDecoration(
+                        labelText: 'Tashqi ko‘rinish',
+                        prefixIcon: Icon(Icons.brightness_6_outlined),
+                      ),
+                      items: const [
+                        DropdownMenuItem(value: ThemeMode.system, child: Text('Avtomatik (telefon sozlamasi)')),
+                        DropdownMenuItem(value: ThemeMode.light, child: Text('Kunduzgi rejim')),
+                        DropdownMenuItem(value: ThemeMode.dark, child: Text('Tungi rejim')),
+                      ],
+                      onChanged: (value) {
+                        if (value != null) ThemePreferences.setMode(value);
+                      },
+                    ),
+                  ),
+                  const SizedBox(height: 12),
                   const SizedBox(height: 12),
                   FilledButton.icon(
                     onPressed: _busy ? null : _saveProfile,
                     icon: const Icon(Icons.save_outlined),
-                    label: const Text('Ma’lumotlarni saqlash'),
+                    label: Text(_busy ? 'Saqlanmoqda...' : 'Barcha ma’lumotlarni saqlash'),
                     style: FilledButton.styleFrom(
                       minimumSize: const Size.fromHeight(48),
                     ),
