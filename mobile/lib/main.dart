@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'map_page.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -826,6 +827,7 @@ class _HomePageState extends State<HomePage> {
                 OrdersPage(courierMode: _courierMode),
                 const NotificationsPage(),
                 ProfilePage(courierMode: _courierMode),
+                const MapPage(),
               ],
             ),
           ),
@@ -851,6 +853,10 @@ class _HomePageState extends State<HomePage> {
               icon: Icon(Icons.person_outline),
               selectedIcon: Icon(Icons.person),
               label: 'Profil'),
+          const NavigationDestination(
+              icon: Icon(Icons.map_outlined),
+              selectedIcon: Icon(Icons.map),
+              label: 'Xarita'),
         ],
       ),
     );
