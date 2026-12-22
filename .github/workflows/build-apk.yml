@@ -148,6 +148,10 @@ jobs:
         working-directory: mobile
         run: flutter analyze --no-fatal-infos
 
+      - name: Run Flutter automated tests
+        working-directory: mobile
+        run: flutter test --reporter expanded
+
       - name: Verify required Supabase build variables
         env:
           SUPABASE_URL: ${{ vars.SUPABASE_URL }}
