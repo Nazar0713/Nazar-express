@@ -2145,7 +2145,6 @@ class _ProfilePageState extends State<ProfilePage> {
                     ),
                   ),
                   const SizedBox(height: 12),
-                  const SizedBox(height: 12),
                   FilledButton.icon(
                     onPressed: _busy ? null : _saveProfile,
                     icon: const Icon(Icons.save_outlined),
