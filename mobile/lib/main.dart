@@ -1644,10 +1644,12 @@ class _CreateOrderPageState extends State<CreateOrderPage> {
   Widget field(TextEditingController c, String label, IconData icon,
       {TextInputType? type, bool optional = false, String? hint,
        int? maxLength, String? Function(String?)? validate}) => Padding(
-    padding: const EdgeInsets.only(bottom: 12),
+    padding: const EdgeInsets.only(bottom: 8),
     child: TextFormField(
       controller: c,
       keyboardType: type,
+      style: const TextStyle(fontSize: 16, color: Color(0xFF243247)),
+      textAlignVertical: TextAlignVertical.center,
       maxLength: maxLength,
       textCapitalization: type == TextInputType.phone ||
               type == TextInputType.number
@@ -1663,24 +1665,30 @@ class _CreateOrderPageState extends State<CreateOrderPage> {
         hintText: hint,
         prefixIcon: Icon(icon, color: const Color(0xFF1769D2)),
         filled: true,
+        isDense: true,
         fillColor: const Color(0xFFF8FAFE),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+        hintStyle: const TextStyle(fontSize: 15, color: Color(0xFF66758A)),
+        labelStyle: const TextStyle(fontSize: 15, color: Color(0xFF40536D)),
+        counterStyle: const TextStyle(fontSize: 11, color: Color(0xFF66758A)),
+        prefixIconConstraints: const BoxConstraints(minWidth: 48, minHeight: 48),
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(12),
           borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
         ),
         enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(12),
           borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
         ),
       ),
     ),
   );
 
-  Widget _section(String title, String subtitle, IconData icon,
-      List<Widget> children) => Card(
-    margin: const EdgeInsets.only(bottom: 14),
+  Widget _section(BuildContext context, String title, String subtitle,
+      IconData icon, List<Widget> children) => Card(
+    margin: const EdgeInsets.only(bottom: 12),
     child: Padding(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(14),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -1699,14 +1707,15 @@ class _CreateOrderPageState extends State<CreateOrderPage> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(title, style: const TextStyle(
-                  fontSize: 17, fontWeight: FontWeight.w800)),
-                const SizedBox(height: 2),
-                Text(subtitle, style: const TextStyle(
-                  color: Colors.black54, fontSize: 12)),
+                  fontSize: 16, fontWeight: FontWeight.w800)),
+                const SizedBox(height: 3),
+                Text(subtitle, style: TextStyle(
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  fontSize: 12)),
               ],
             )),
           ]),
-          const SizedBox(height: 16),
+          const SizedBox(height: 12),
           ...children,
         ],
       ),
@@ -1796,6 +1805,7 @@ class _CreateOrderPageState extends State<CreateOrderPage> {
             ]),
           ),
           _section(
+            context,
             'Jo‘natma yo‘nalishi',
             'Qayerdan olib, qayerga yetkazish kerak?',
             Icons.route_outlined,
@@ -1822,6 +1832,7 @@ class _CreateOrderPageState extends State<CreateOrderPage> {
             ],
           ),
           _section(
+            context,
             'Jo‘natuvchi',
             'Jo‘natmani topshiradigan shaxs',
             Icons.person_outline,
@@ -1839,6 +1850,7 @@ class _CreateOrderPageState extends State<CreateOrderPage> {
             ],
           ),
           _section(
+            context,
             'Qabul qiluvchi',
             'Jo‘natmani qabul qiladigan shaxs',
             Icons.person_pin_circle_outlined,
