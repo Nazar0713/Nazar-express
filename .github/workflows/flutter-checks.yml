@@ -4,6 +4,7 @@ on:
   pull_request:
     branches:
       - main
+      - feature/admin-telegram-live-gps
     paths:
       - 'mobile/**'
       - '.github/workflows/flutter-checks.yml'
