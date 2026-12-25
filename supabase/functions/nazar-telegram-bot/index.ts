@@ -54,9 +54,9 @@ Deno.serve(async (req: Request) => {
   const rawText = (message?.text ?? "").trim();
   if (typeof chatId !== "number" || !rawText) return new Response("ok", { status: 200 });
 
-  const command = rawText.split(/\\s+/, 1)[0].split("@")[0];
+  const command = rawText.split(/\s+/, 1)[0].split("@")[0];
   if (command === "/start") {
-    const payload = rawText.match(/^\\/start(?:@\\w+)?\\s+([a-f0-9]{64})$/i)?.[1];
+    const payload = rawText.match(/^\/start(?:@\\w+)?\s+([a-f0-9]{64})$/i)?.[1];
     if (payload) {
       try {
         const linked = await redeemLinkToken(payload, chatId);
