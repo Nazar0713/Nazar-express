@@ -49,4 +49,9 @@ revoke all on function public.get_order_contacts(uuid[]) from public, anon;
 grant execute on function public.get_order_contacts(uuid[]) to authenticated;
 
 -- The Flutter clients must use the scoped RPC above, not read raw contact rows.
-revoke all on table public.order_contacts from anon, authenticated;
+-- Remove the old participant policy as defense in depth: no API role should
+-- ever read raw contact rows directly, even if a table grant is added later.
+alter table public.order_contacts enable row level security;
+drop policy if exists "contacts_read_customer_assigned_courier_admin"
+  on public.order_contacts;
+revoke all on table public.order_contacts from public, anon, authenticated;
