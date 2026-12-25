@@ -1523,7 +1523,7 @@ class _NotificationsPageState extends State<NotificationsPage> {
     _notificationsChannel = _db
         .channel('notifications-feed-$uid')
         .onPostgresChanges(
-          event: PostgresChangeEvent.insert,
+          event: PostgresChangeEvent.all,
           schema: 'public',
           table: 'notifications',
           callback: (_) => _queueReload(),
