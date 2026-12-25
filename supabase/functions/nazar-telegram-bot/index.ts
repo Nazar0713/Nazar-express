@@ -18,7 +18,9 @@ async function telegram(method: string, body: unknown) {
   const data = await r.json().catch(() => ({}));
   return { httpOk: r.ok, data };
 }
-const MAIN_KEYBOARD = { keyboard: [[{ text: "📦 Buyurtma yaratish" }, { text: "📋 Buyurtmalarim" }], [{ text: "🚚 Ochiq yuklar" }, { text: "❌ Bekor qilish" }]], resize_keyboard: true, is_persistent: true };\n\nasync function sendMessage(chatId: number, message: string, extra: Record<string, unknown> = {}) {
+const MAIN_KEYBOARD = { keyboard: [[{ text: "📦 Buyurtma yaratish" }, { text: "📋 Buyurtmalarim" }], [{ text: "🚚 Ochiq yuklar" }, { text: "❌ Bekor qilish" }]], resize_keyboard: true, is_persistent: true };
+
+async function sendMessage(chatId: number, message: string, extra: Record<string, unknown> = {}) {
   const result = await telegram("sendMessage", { chat_id: chatId, text: message, ...extra });
   if (!result.httpOk || !result.data?.ok) console.error("Telegram sendMessage failed", result.data?.description ?? "Unknown error");
 }
@@ -164,7 +166,7 @@ async function handleText(chatId: number, rawText: string) {
     }
     return;
   }
-  if (command === "/help") return sendMessage(chatId, "Buyruqlar:\n/new — yuk jo‘natish\n/orders — buyurtmalarim\n/open — kuryerlar uchun ochiq yuklar\n/cancel — joriy amalni bekor qilish\n\nAvval Telegram akkauntingizni Nazar Express ilovasiga bog‘lang.");
+  if (command === "/help") return sendMessage(chatId, "Buyruqlar:\n/new — yuk jo‘natish\n/orders — buyurtmalarim\n/open — kuryerlar uchun ochiq yuklar\n/cancel — joriy amalni bekor qilish\n\nAvval Telegram akkauntingizni Nazar Express ilovasiga bog‘lang.", { reply_markup: MAIN_KEYBOARD });
   if (command === "/cancel") { await clearSession(chatId); return sendMessage(chatId, "Joriy amal bekor qilindi."); }
 
   const userId = await linkedUser(chatId);
