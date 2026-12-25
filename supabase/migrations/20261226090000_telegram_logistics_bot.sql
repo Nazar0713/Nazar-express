@@ -61,7 +61,11 @@ begin
   if not exists (select 1 from public.profiles p where p.id = v_uid) then
     raise exception 'Foydalanuvchi profili topilmadi';
   end if;
-  if public.has_staff_role(v_uid) then
+  if exists (
+    select 1 from public.profiles p
+    where p.id = v_uid
+      and p.role not in ('customer'::public.app_role, 'courier'::public.app_role)
+  ) then
     raise exception 'Administrator akkaunti orqali buyurtma yaratib bo‘lmaydi';
   end if;
   if pg_catalog.length(pg_catalog.btrim(coalesce(p_pickup_address, ''))) not between 5 and 300
