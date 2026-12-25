@@ -17,4 +17,6 @@ create table if not exists public.telegram_bot_admin_logs (
 alter table public.telegram_bot_settings enable row level security;
 alter table public.telegram_bot_admin_logs enable row level security;
 revoke all on public.telegram_bot_settings, public.telegram_bot_admin_logs from anon, authenticated;
+grant select, insert, update on public.telegram_bot_settings to service_role;
+grant select, insert on public.telegram_bot_admin_logs to service_role;
 insert into public.telegram_bot_settings(id) values (true) on conflict (id) do nothing;
