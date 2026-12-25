@@ -525,16 +525,26 @@ class _AuthPageState extends State<AuthPage> {
                     SvgPicture.asset('assets/nazar_logo.svg', width: 120, height: 75),
                     const SizedBox(height: 12),
                     Text(
-                      widget.courierEntry ? 'KURYER KIRISHI' : 'NAZAR EXPRESS',
+                      _isAdminBuild
+                          ? 'NAZAR EXPRESS ADMIN'
+                          : widget.courierEntry
+                              ? 'KURYER KIRISHI'
+                              : 'NAZAR EXPRESS',
                       textAlign: TextAlign.center,
-                      style: TextStyle(
+                      style: const TextStyle(
                           fontSize: 25, fontWeight: FontWeight.w900),
                     ),
                     const SizedBox(height: 8),
                     Text(
-                      _isRegister
-                          ? (widget.courierEntry ? 'Kuryer hisobini yarating' : 'Mijoz hisobini yarating')
-                          : (widget.courierEntry ? 'Kuryer sifatida kiring' : 'Mijoz sifatida kiring'),
+                      _isAdminBuild
+                          ? 'Administrator akkaunti bilan kiring'
+                          : _isRegister
+                              ? (widget.courierEntry
+                                  ? 'Kuryer hisobini yarating'
+                                  : 'Mijoz hisobini yarating')
+                              : (widget.courierEntry
+                                  ? 'Kuryer sifatida kiring'
+                                  : 'Mijoz sifatida kiring'),
                       textAlign: TextAlign.center,
                       style: const TextStyle(fontSize: 19),
                     ),
@@ -1121,9 +1131,9 @@ class _OrdersPageState extends State<OrdersPage> {
       final cm = <String, Map<String, dynamic>>{};
       final em = <String, List<Map<String, dynamic>>>{};
       if (ids.isNotEmpty) {
-        final cr = await db.from('order_contacts')
-          .select('order_id, sender_name, sender_phone, recipient_name, recipient_phone')
-          .inFilter('order_id', ids);
+        final cr = await db.rpc('get_order_contacts', params: {
+          'p_order_ids': ids,
+        });
         for (final c in cr) { cm[c['order_id'] as String] = Map<String, dynamic>.from(c); }
         final er = await db.from('order_events')
           .select('order_id, status, note, created_at')
@@ -2295,35 +2305,43 @@ class _AdminPageState extends State<AdminPage> with WidgetsBindingObserver {
       if (uid == null) {
         throw Exception('Admin panel uchun tizimga kiring.');
       }
-      final account = await _db.from('profiles')
-          .select('role')
-          .eq('id', uid)
-          .maybeSingle();
-      if (account == null || account['role'] != 'admin') {
+      // Serverdagi admin_memberships jadvali yagona vakolat manbai.
+      // profiles.role mijoz/kuryer profili bilan bog‘liq bo‘lishi mumkin;
+      // shu sababli uni administrator vakolatini aniqlashda ishlatmaymiz.
+      final membership = await _db.rpc('get_my_admin_membership');
+      final membershipRows = membership is List ? membership : [];
+      final myMembership = membershipRows.isEmpty
+          ? <String, dynamic>{}
+          : Map<String, dynamic>.from(membershipRows.first as Map);
+      final role = (myMembership['staff_role'] ?? '').toString();
+      const allowedRoles = ['super_admin', 'admin', 'operator', 'supervisor'];
+      if (myMembership['is_active'] != true || !allowedRoles.contains(role)) {
         if (mounted) {
           setState(() {
             _authorized = false;
-            _error = 'Bu bo‘lim faqat administrator uchun.';
+            _staffRole = '';
+            _error = 'Faol administrator vakolati topilmadi.';
             _couriers = [];
             _orders = [];
             _regions = [];
             _tariffs = [];
+            _staff = [];
+            _allProfiles = [];
+            _auditLogs = [];
+            _deletedOrders = [];
+            _summary = {};
           });
         }
         return;
       }
-      final membership = await _db.rpc('get_my_admin_membership');
-      final membershipRows = membership is List ? membership : [];
-      final myMembership = membershipRows.isEmpty ? <String, dynamic>{} : Map<String, dynamic>.from(membershipRows.first as Map);
-      if (myMembership['is_active'] != true) {
-        if (mounted) setState(() { _authorized = false; _error = 'Faol administrator vakolati topilmadi.'; _couriers = []; _orders = []; _regions = []; _tariffs = []; });
-        return;
-      }
-      if (mounted) setState(() { _authorized = true; _staffRole = (myMembership['staff_role'] ?? '').toString(); });
+      if (mounted) setState(() {
+        _authorized = true;
+        _staffRole = role;
+      });
       final results = await Future.wait<dynamic>([
         _db.from('profiles')
           .select('id, full_name, phone, city, courier_review, is_available, created_at')
-          .eq('courier_enabled', true)
+          .or('role.eq.courier,courier_enabled.eq.true')
           .order('created_at', ascending: false)
           .limit(50),
         _db.from('orders')
@@ -2336,8 +2354,14 @@ class _AdminPageState extends State<AdminPage> with WidgetsBindingObserver {
         _db.from('tariffs')
           .select('id, name, route_type, base_price_uzs, included_weight_grams, extra_kg_price_uzs, is_active')
           .order('name'),
-        _db.from('admin_memberships').select('user_id, staff_role, is_active, created_at').order('created_at', ascending: false),
-        _db.from('profiles').select('id, full_name, phone, city, role').order('full_name'),
+        // Staff directory is Super Admin-only. Do not let a denied staff query
+        // block the entire dashboard for regular admins/operators.
+        _staffRole == 'super_admin'
+            ? _db.from('admin_memberships').select('user_id, staff_role, is_active, created_at').order('created_at', ascending: false)
+            : Future.value(<Map<String, dynamic>>[]),
+        _staffRole == 'super_admin'
+            ? _db.from('profiles').select('id, full_name, phone, city, role').order('full_name')
+            : Future.value(<Map<String, dynamic>>[]),
         _db.rpc('admin_dashboard_summary'),
         _db.from('service_cities').select('id, region_id, name_uz, name_ru, is_active').order('name_uz'),
       ]);
@@ -2476,10 +2500,12 @@ class _AdminPageState extends State<AdminPage> with WidgetsBindingObserver {
     Map<String, dynamic>? contacts;
     List<Map<String, dynamic>> history = [];
     try {
-      contacts = await _db.from('order_contacts')
-          .select('sender_name, sender_phone, recipient_name, recipient_phone')
-          .eq('order_id', orderId)
-          .maybeSingle();
+      final contactRows = await _db.rpc('get_order_contacts', params: {
+        'p_order_ids': [orderId],
+      });
+      contacts = (contactRows as List).isEmpty
+          ? null
+          : Map<String, dynamic>.from(contactRows.first as Map);
     } catch (_) {
       contacts = null;
     }
@@ -2866,7 +2892,10 @@ class _AdminPageState extends State<AdminPage> with WidgetsBindingObserver {
   Future<void> _editTariff([Map<String, dynamic>? tariff]) async {
     if (!_canManageCatalog) return;
     final name = TextEditingController(text: (tariff?['name'] ?? '').toString());
-    final route = TextEditingController(text: (tariff?['route_type'] ?? '').toString());
+    String routeType = (tariff?['route_type'] ?? 'intra_city').toString();
+    if (!const ['intra_city', 'inter_city'].contains(routeType)) {
+      routeType = 'intra_city';
+    }
     final price = TextEditingController(text: (tariff?['base_price_uzs'] ?? '').toString());
     final included = TextEditingController(text: (tariff?['included_weight_grams'] ?? 1000).toString());
     final extra = TextEditingController(text: (tariff?['extra_kg_price_uzs'] ?? 0).toString());
@@ -2878,7 +2907,15 @@ class _AdminPageState extends State<AdminPage> with WidgetsBindingObserver {
           title: Text(tariff == null ? 'Tarif qo‘shish' : 'Tarifni tahrirlash'),
           content: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
             TextField(controller: name, decoration: const InputDecoration(labelText: 'Tarif nomi')),
-            TextField(controller: route, decoration: const InputDecoration(labelText: 'Yo‘nalish turi (masalan, city/intercity)')),
+            DropdownButtonFormField<String>(
+              value: routeType,
+              decoration: const InputDecoration(labelText: 'Yo‘nalish turi'),
+              items: const [
+                DropdownMenuItem(value: 'intra_city', child: Text('Shahar ichida')),
+                DropdownMenuItem(value: 'inter_city', child: Text('Shaharlararo')),
+              ],
+              onChanged: (value) => setDialogState(() => routeType = value ?? 'intra_city'),
+            ),
             TextField(controller: price, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Boshlang‘ich narx (so‘m)')),
             TextField(controller: included, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Narx ichidagi vazn (gramm)')),
             TextField(controller: extra, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Qo‘shimcha 1 kg narxi (so‘m)')),
@@ -2892,7 +2929,7 @@ class _AdminPageState extends State<AdminPage> with WidgetsBindingObserver {
               final p = int.tryParse(price.text.trim());
               final w = int.tryParse(included.text.trim());
               final x = int.tryParse(extra.text.trim());
-              if (name.text.trim().isEmpty || route.text.trim().isEmpty ||
+              if (name.text.trim().isEmpty ||
                   p == null || p < 0 || w == null || w <= 0 || x == null || x < 0) {
                 ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Ma’lumotlarni tekshiring. Narxlar manfiy bo‘lmasin, vazn 0 dan katta bo‘lsin.')));
                 return;
@@ -2904,13 +2941,13 @@ class _AdminPageState extends State<AdminPage> with WidgetsBindingObserver {
       ),
     );
     if (saved != true || !mounted) {
-      name.dispose(); route.dispose(); price.dispose(); included.dispose(); extra.dispose();
+      name.dispose(); price.dispose(); included.dispose(); extra.dispose();
       return;
     }
     try {
       final values = {
         'name': name.text.trim(),
-        'route_type': route.text.trim(),
+        'route_type': routeType,
         'base_price_uzs': int.parse(price.text.trim()),
         'included_weight_grams': int.parse(included.text.trim()),
         'extra_kg_price_uzs': int.parse(extra.text.trim()),
@@ -2928,7 +2965,7 @@ class _AdminPageState extends State<AdminPage> with WidgetsBindingObserver {
     } catch (e) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Tarifni saqlab bo‘lmadi: $e')));
     } finally {
-      name.dispose(); route.dispose(); price.dispose(); included.dispose(); extra.dispose();
+      name.dispose(); price.dispose(); included.dispose(); extra.dispose();
     }
   }
 
@@ -2962,8 +2999,20 @@ class _AdminPageState extends State<AdminPage> with WidgetsBindingObserver {
           Expanded(child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(value, style: const TextStyle(fontSize: 21, fontWeight: FontWeight.w900)),
-              Text(title, style: const TextStyle(fontSize: 12)),
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  value,
+                  style: const TextStyle(fontSize: 21, fontWeight: FontWeight.w900),
+                ),
+              ),
+              Text(
+                title,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontSize: 12),
+              ),
             ],
           )),
         ]),
@@ -2983,6 +3032,16 @@ class _AdminPageState extends State<AdminPage> with WidgetsBindingObserver {
       'failed': 'Muvaffaqiyatsiz',
     };
     return labels[value] ?? value;
+  }
+
+  String _money(dynamic value) {
+    final amount = int.tryParse((value ?? 0).toString()) ?? 0;
+    final digits = amount.abs().toString();
+    final grouped = digits.replaceAllMapped(
+      RegExp(r'\B(?=(\d{3})+(?!\d))'),
+      (match) => ' ',
+    );
+    return amount < 0 ? '-$grouped' : grouped;
   }
 
   @override
@@ -3037,6 +3096,14 @@ class _AdminPageState extends State<AdminPage> with WidgetsBindingObserver {
               icon: const Icon(Icons.refresh), tooltip: 'Yangilash'),
           ]),
           const Text('Nazar Express boshqaruv markazi'),
+          const Padding(
+            padding: EdgeInsets.only(top: 4),
+            child: Text(
+              'Qiymatlar yakunlangan buyurtmalardagi narxlar yig‘indisi. '
+              'Haqiqiy to‘lov qabul qilinganini bu ko‘rsatkich tasdiqlamaydi.',
+              style: TextStyle(fontSize: 12),
+            ),
+          ),
           Padding(padding: const EdgeInsets.only(top: 6), child: Text('Vakolat: ${{'super_admin': 'Super Admin', 'admin': 'Administrator', 'operator': 'Operator', 'supervisor': 'Nazoratchi'}[_staffRole] ?? 'Noma’lum'}', style: const TextStyle(fontWeight: FontWeight.w700))),
           if (_error != null) Card(
             color: Theme.of(context).colorScheme.errorContainer,
@@ -3057,6 +3124,22 @@ class _AdminPageState extends State<AdminPage> with WidgetsBindingObserver {
               _metric('Jami buyurtma', '${_summary['total_orders'] ?? _orders.length}', Icons.inventory_2_outlined),
               _metric('Yangi buyurtma', '${_summary['new_orders'] ?? 0}', Icons.fiber_new_outlined),
               _metric('Faol buyurtma', '${_summary['active_orders'] ?? 0}', Icons.local_shipping_outlined),
+              _metric('Yakunlangan buyurtma', '${_summary['completed_orders'] ?? 0}', Icons.task_alt),
+              _metric(
+                'Yakunlangan qiymat',
+                '${_money(_summary['completed_order_value_uzs'])} so‘m',
+                Icons.payments_outlined,
+              ),
+              _metric(
+                'Bugungi yakunlangan qiymat',
+                '${_money(_summary['today_completed_order_value_uzs'])} so‘m',
+                Icons.today_outlined,
+              ),
+              _metric(
+                'Oylik yakunlangan qiymat',
+                '${_money(_summary['month_completed_order_value_uzs'])} so‘m',
+                Icons.calendar_month_outlined,
+              ),
             ],
           ),
           const SizedBox(height: 12),
@@ -3070,7 +3153,35 @@ class _AdminPageState extends State<AdminPage> with WidgetsBindingObserver {
                   title: Text((courier['full_name'] ?? 'Ismsiz kuryer').toString()),
                   subtitle: Text('${courier['city'] ?? 'Shahar yo‘q'} • ${courier['phone'] ?? 'Telefon yo‘q'} • ${{'pending': 'Tekshiruvda', 'approved': 'Tasdiqlangan', 'rejected': 'Rad etilgan'}[courier['courier_review']] ?? 'Noma’lum'}'),
                   trailing: _canReviewCouriers
-                      ? Switch(value: courier['is_available'] == true, onChanged: (value) => _setCourierAvailability(courier, value))
+                      ? Row(mainAxisSize: MainAxisSize.min, children: [
+                          Switch(
+                            value: courier['is_available'] == true,
+                            onChanged: courier['courier_review'] == 'rejected'
+                                ? null
+                                : (value) => _setCourierAvailability(courier, value),
+                          ),
+                          PopupMenuButton<String>(
+                            tooltip: 'Kuryer vakolatini boshqarish',
+                            onSelected: (value) => _reviewCourier(
+                              courier['id'].toString(),
+                              value,
+                            ),
+                            itemBuilder: (context) => const [
+                              PopupMenuItem(
+                                value: 'approved',
+                                child: Text('Tasdiqlash / ruxsatni tiklash'),
+                              ),
+                              PopupMenuItem(
+                                value: 'pending',
+                                child: Text('Tekshiruvga qaytarish'),
+                              ),
+                              PopupMenuItem(
+                                value: 'rejected',
+                                child: Text('Rad etish / bloklash'),
+                              ),
+                            ],
+                          ),
+                        ])
                       : Text(courier['is_available'] == true ? 'Onlayn' : 'Oflayn'),
                 ),
               ],
