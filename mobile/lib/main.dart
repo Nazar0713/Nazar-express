@@ -1536,6 +1536,10 @@ class _NotificationsPageState extends State<NotificationsPage> {
         SnackBar(content: Text('Xabarni yangilash xatosi: $e')));
     } finally {
       if (mounted) setState(() => _busy = false);
+      if (mounted && _reloadPending) {
+        _reloadPending = false;
+        await _load();
+      }
     }
   }
 
@@ -1560,6 +1564,10 @@ class _NotificationsPageState extends State<NotificationsPage> {
         SnackBar(content: Text('Xabarlarni yangilash xatosi: $e')));
     } finally {
       if (mounted) setState(() => _busy = false);
+      if (mounted && _reloadPending) {
+        _reloadPending = false;
+        await _load();
+      }
     }
   }
 
