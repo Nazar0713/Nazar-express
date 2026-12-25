@@ -7,13 +7,13 @@ Nazar Express evolves from a courier MVP into a unified logistics marketplace fo
 
 The first production launch is domestic-only: the 12 regions (viloyatlar), the Republic of Karakalpakstan, and Tashkent city as a separate top-level service area. International freight is deferred to a later phase. Keep the data model country-aware so international locations can be added later without changing domestic order IDs or route relationships.
 
-Seed the 14 top-level service areas in `20261225150000_seed_uzbekistan_service_regions.sql`. District/city coverage must be added from a verified administrative dataset before claiming full nationwide city-level coverage. Do not invent tariff prices; administrators will configure approved tariffs after the business pricing model is confirmed.
+Add the 14 top-level service areas from the authenticated Admin catalog screen's idempotent setup action. District/city coverage must be added from a verified administrative dataset before claiming full nationwide city-level coverage. Do not invent tariff prices; administrators will configure approved tariffs after the business pricing model is confirmed.
 
 ## Verified live-backend baseline — 2026-12-25
 
 - `service_regions`, `service_cities` and `tariffs` currently contain no rows; RLS is enabled. Do not claim city-level nationwide coverage until a verified district/city catalogue is loaded.
 - Region and city catalog writes are audited and require an authenticated administrator context. The mobile Admin catalog screen now includes an idempotent "load Uzbekistan regions" action; it inserts missing entries only and leaves existing rows untouched. Do not bypass the audit trigger with a service-role SQL insert.
-- The live `create_order` function had drifted back to an eight-character alphanumeric delivery code. It has been corrected to generate a four-digit numeric code from cryptographically secure random bytes, store only its hash, retain the 48-hour expiry and attempt limit, and deny anonymous execution. Applied migration: `20261225143650_restore_four_digit_delivery_code`.
+- The live `create_order` function had drifted back to an eight-character alphanumeric delivery code, while the courier confirmation validator still expected eight characters even though the separate request function generated four digits. Both ends are now aligned: four-digit numeric codes are generated from cryptographically secure random bytes, only hashes are stored, the existing expiry and five-attempt limit remain, and anonymous execution is denied. Applied migrations: `20261225143650_restore_four_digit_delivery_code` and `20261225143838_align_four_digit_confirmation_validation`. A 1,000-sample format check returned 1,000 valid four-digit numeric codes.
 
 ## Reference analysis
 The supplied Universal Logist screenshots demonstrate useful patterns:
