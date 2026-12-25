@@ -3,6 +3,7 @@
 ## Hozirgi tizim
 
 - Buyurtma yaratilganda Supabase trigger ro‘yxatdan o‘tgan barcha kuryerlarga, faol yoki nofaol bo‘lishidan qat’i nazar, ilova ichidagi bildirishnoma yozadi.
+- Shu hodisada faol administratorlar, operatorlar va nazoratchilarga ham alohida administrator bildirishnomasi yoziladi.
 - Mijozga kuryer biriktirilishi va buyurtma holati o‘zgarishi haqida bildirishnomalar yoziladi.
 - Bildirishnomalar jadvali Supabase Realtime nashriga qo‘shilgan; ilova ochiq bo‘lganda yangi xabarlar yangilanadi.
 - Ilova ichidagi Xabarlar sahifasi va navigatsiyadagi o‘qilmagan xabarlar soni mavjud.
@@ -33,7 +34,7 @@ Hozirgi ilova ichidagi bildirishnoma va Realtime ilova ochiq turganda ishlaydi. 
 
 ## QA tekshiruvlari
 
-1. Mijoz yangi buyurtma yaratadi — barcha ro‘yxatdan o‘tgan kuryerlarga in-app bildirishnoma yoziladi.
+1. Mijoz yangi buyurtma yaratadi — barcha ro‘yxatdan o‘tgan kuryerlarga va faol administratorlarga in-app bildirishnoma yoziladi.
 2. Kuryer offline yoki tekshiruvda bo‘lsa ham bildirishnoma oladi.
 3. Boshqa mijozning bildirishnomalari foydalanuvchiga ko‘rinmaydi.
 4. Bitta bildirishnomani o‘qilgan qilish faqat o‘z yozuviga ta’sir qiladi.
