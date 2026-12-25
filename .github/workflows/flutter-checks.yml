@@ -80,6 +80,46 @@ jobs:
           print("Android internet and foreground location permissions are present.")
           PY
 
-      - name: Build Android debug APK
+      - name: Build customer and courier Android debug APK
         working-directory: mobile
-        run: flutter build apk --debug
+        run: |
+          flutter build apk --debug \
+            --dart-define=ADMIN_APP=false
+
+      - name: Configure separate administrator app identity
+        working-directory: mobile
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+
+          gradle = Path("android/app/build.gradle.kts")
+          content = gradle.read_text(encoding="utf-8")
+          content, count = re.subn(
+              r'applicationId\\s*=\\s*"[^"]+"',
+              'applicationId = "com.example.nazar_express_admin"',
+              content,
+              count=1,
+          )
+          if count != 1:
+              raise SystemExit("Could not configure administrator application ID.")
+          gradle.write_text(content, encoding="utf-8")
+
+          manifest = Path("android/app/src/main/AndroidManifest.xml")
+          content = manifest.read_text(encoding="utf-8")
+          content, count = re.subn(
+              r'android:label="[^"]+"',
+              'android:label="Nazar Express Admin"',
+              content,
+              count=1,
+          )
+          if count != 1:
+              raise SystemExit("Could not configure administrator app label.")
+          manifest.write_text(content, encoding="utf-8")
+          PY
+
+      - name: Build administrator Android debug APK
+        working-directory: mobile
+        run: |
+          flutter build apk --debug \
+            --dart-define=ADMIN_APP=true
