@@ -18,15 +18,22 @@ using (
     select 1 from public.orders o
     where o.id = courier_locations.order_id
       and o.courier_id = auth.uid()
+      and o.deleted_at is null
       and o.status in ('assigned','picked_up','in_transit','awaiting_confirmation')
   )
   or exists (
     select 1 from public.orders o
     where o.id = courier_locations.order_id
       and o.customer_id = auth.uid()
+      and o.deleted_at is null
       and o.status in ('assigned','picked_up','in_transit','awaiting_confirmation')
   )
-  or public.has_staff_role(array['super_admin','admin','operator','supervisor'])
+  or exists (
+    select 1 from public.orders o
+    where o.id = courier_locations.order_id
+      and o.deleted_at is null
+      and public.has_staff_role(array['super_admin','admin','operator','supervisor'])
+  )
 );
 
 revoke insert, update, delete on public.courier_locations from anon, authenticated;
@@ -40,10 +47,10 @@ create or replace function public.update_my_courier_location(
 ) returns boolean
 language plpgsql
 security definer
-set search_path = public, pg_temp
+set search_path = ''
 as $$
 declare
-  v_uid uuid := auth.uid();
+  v_uid uuid := (select auth.uid());
 begin
   if v_uid is null then raise exception 'Authentication required'; end if;
   if p_latitude is null or p_longitude is null
@@ -59,6 +66,7 @@ begin
     select 1 from public.orders o
     where o.id = p_order_id
       and o.courier_id = v_uid
+      and o.deleted_at is null
       and o.status in ('assigned','picked_up','in_transit')
   ) then
     raise exception 'No active assigned delivery';
