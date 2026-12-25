@@ -1264,7 +1264,7 @@ class _OrdersPageState extends State<OrdersPage> {
   String statusText(String s) => const {
     'pending':'Yangi buyurtma','assigned':'Kuryer biriktirilgan',
     'picked_up':'Jo‘natma olindi','in_transit':'Yo‘lda',
-    'awaiting_confirmation':'Yetkazish tasdig‘i kutilmoqda',
+    'awaiting_confirmation':'Yetkazish yakunlanishi kutilmoqda',
     'completed':'Yakunlangan','cancelled':'Bekor qilingan','failed':'Yetkazilmadi'
   }[s] ?? s;
 
@@ -3350,7 +3350,7 @@ class _AdminPageState extends State<AdminPage> with WidgetsBindingObserver {
       'assigned': 'Kuryer biriktirilgan',
       'picked_up': 'Olib ketildi',
       'in_transit': 'Yo‘lda',
-      'awaiting_confirmation': 'Tasdiq kutilmoqda',
+      'awaiting_confirmation': 'Yakunlash kutilmoqda',
       'completed': 'Yakunlangan',
       'cancelled': 'Bekor qilingan',
       'failed': 'Muvaffaqiyatsiz',
@@ -3571,7 +3571,7 @@ class _AdminPageState extends State<AdminPage> with WidgetsBindingObserver {
               DropdownMenuItem(value: 'assigned', child: Text('Kuryer biriktirilgan')),
               DropdownMenuItem(value: 'picked_up', child: Text('Olib ketildi')),
               DropdownMenuItem(value: 'in_transit', child: Text('Yo‘lda')),
-              DropdownMenuItem(value: 'awaiting_confirmation', child: Text('Tasdiq kutilmoqda')),
+              DropdownMenuItem(value: 'awaiting_confirmation', child: Text('Yakunlash kutilmoqda')),
               DropdownMenuItem(value: 'completed', child: Text('Yakunlangan')),
               DropdownMenuItem(value: 'cancelled', child: Text('Bekor qilingan')),
               DropdownMenuItem(value: 'failed', child: Text('Muvaffaqiyatsiz')),
