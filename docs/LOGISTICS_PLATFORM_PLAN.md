@@ -3,6 +3,12 @@
 ## Product direction
 Nazar Express evolves from a courier MVP into a unified logistics marketplace for customers, cargo owners, drivers, couriers, logisticians and administrators. The existing Flutter application and Supabase project remain the foundation; do not replace the production app or database.
 
+## Approved launch scope — Uzbekistan first
+
+The first production launch is domestic-only: the 12 regions (viloyatlar), the Republic of Karakalpakstan, and Tashkent city as a separate top-level service area. International freight is deferred to a later phase. Keep the data model country-aware so international locations can be added later without changing domestic order IDs or route relationships.
+
+Seed the 14 top-level service areas in `20261225150000_seed_uzbekistan_service_regions.sql`. District/city coverage must be added from a verified administrative dataset before claiming full nationwide city-level coverage. Do not invent tariff prices; administrators will configure approved tariffs after the business pricing model is confirmed.
+
 ## Reference analysis
 The supplied Universal Logist screenshots demonstrate useful patterns:
 - Vehicle-class filters (small, medium, heavy truck).
@@ -146,7 +152,6 @@ Use UUID primary keys, UTC timestamps, explicit status enums/check constraints, 
 - Use additive migrations and backups; never drop production data as part of feature work.
 
 ## Open business decisions
-- Countries and regions for the first launch.
 - Supported currencies and final tariff model.
 - Whether cargo listings are public, subscription-only or mixed.
 - Payment provider and refund/dispute policy.
