@@ -18,7 +18,7 @@ async function telegram(method: string, body: unknown) {
   const data = await r.json().catch(() => ({}));
   return { httpOk: r.ok, data };
 }
-async function sendMessage(chatId: number, message: string, extra: Record<string, unknown> = {}) {
+const MAIN_KEYBOARD = { keyboard: [[{ text: "📦 Buyurtma yaratish" }, { text: "📋 Buyurtmalarim" }], [{ text: "🚚 Ochiq yuklar" }, { text: "❌ Bekor qilish" }]], resize_keyboard: true, is_persistent: true };\n\nasync function sendMessage(chatId: number, message: string, extra: Record<string, unknown> = {}) {
   const result = await telegram("sendMessage", { chat_id: chatId, text: message, ...extra });
   if (!result.httpOk || !result.data?.ok) console.error("Telegram sendMessage failed", result.data?.description ?? "Unknown error");
 }
@@ -160,7 +160,7 @@ async function handleText(chatId: number, rawText: string) {
           : "Havola yaroqsiz yoki muddati tugagan. Ilovadan yangi havola oling.");
       } catch { await sendMessage(chatId, "Ulanishda xatolik. Keyinroq qayta urinib ko‘ring."); }
     } else {
-      await sendMessage(chatId, "Assalomu alaykum! Nazar Express botiga xush kelibsiz. Botdan foydalanish uchun avval ilovadagi Profil bo‘limidan Telegram akkauntingizni bog‘lang.");
+      await sendMessage(chatId, "Assalomu alaykum! Nazar Express botiga xush kelibsiz.\n\nYuk egasi buyurtma yaratishi, kuryer esa ochiq yuklarni ko‘rishi mumkin. Avval ilovadagi Profil bo‘limidan Telegram akkauntingizni bog‘lang.", { reply_markup: MAIN_KEYBOARD });
     }
     return;
   }
