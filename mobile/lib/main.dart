@@ -3043,6 +3043,7 @@ class _AdminPageState extends State<AdminPage> with WidgetsBindingObserver {
               icon: const Icon(Icons.refresh), tooltip: 'Yangilash'),
           ]),
           const Text('Nazar Express boshqaruv markazi'),
+          const TelegramAdminCard(),
           Padding(padding: const EdgeInsets.only(top: 6), child: Text('Vakolat: ${{'super_admin': 'Super Admin', 'admin': 'Administrator', 'operator': 'Operator', 'supervisor': 'Nazoratchi'}[_staffRole] ?? 'Noma’lum'}', style: const TextStyle(fontWeight: FontWeight.w700))),
           if (_error != null) Card(
             color: Theme.of(context).colorScheme.errorContainer,
@@ -3321,6 +3322,158 @@ class _AdminPageState extends State<AdminPage> with WidgetsBindingObserver {
               ) : null,
             )),
         ],
+      ),
+    );
+  }
+}
+
+
+class TelegramAdminCard extends StatefulWidget {
+  const TelegramAdminCard({super.key});
+  @override
+  State<TelegramAdminCard> createState() => _TelegramAdminCardState();
+}
+
+class _TelegramAdminCardState extends State<TelegramAdminCard> {
+  final _chatId = TextEditingController();
+  bool _busy = false;
+  String? _error;
+  Map<String, dynamic>? _status;
+  Map<String, dynamic> _settings = {
+    'notify_new_order': true,
+    'notify_courier_assigned': true,
+    'notify_order_completed': true,
+  };
+  List<dynamic> _logs = [];
+
+  @override
+  void initState() {
+    super.initState();
+    _refresh();
+  }
+
+  @override
+  void dispose() {
+    _chatId.dispose();
+    super.dispose();
+  }
+
+  Future<Map<String, dynamic>> _call(String action, [Map<String, dynamic> extra = const {}]) async {
+    final response = await Supabase.instance.client.functions.invoke(
+      'nazar-telegram-admin',
+      body: {'action': action, ...extra},
+    );
+    final data = Map<String, dynamic>.from(response.data as Map);
+    if (response.status < 200 || response.status >= 300 || data['ok'] != true) {
+      throw Exception(data['error'] ?? 'Telegram so‘rovi bajarilmadi.');
+    }
+    return data;
+  }
+
+  Future<void> _refresh() async {
+    setState(() { _busy = true; _error = null; });
+    try {
+      final results = await Future.wait([_call('status'), _call('get_settings')]);
+      if (!mounted) return;
+      setState(() {
+        _status = results[0];
+        _settings = Map<String, dynamic>.from(results[1]['settings'] as Map);
+        _logs = List<dynamic>.from(results[1]['logs'] as List? ?? []);
+      });
+    } catch (error) {
+      if (mounted) setState(() => _error = error.toString());
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _run(String action, [Map<String, dynamic> extra = const {}]) async {
+    setState(() { _busy = true; _error = null; });
+    try {
+      final result = await _call(action, extra);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(result['message']?.toString() ?? 'Bajarildi.')),
+      );
+      await _refresh();
+    } catch (error) {
+      if (mounted) setState(() => _error = error.toString());
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _saveSettings() async => _run('save_settings', _settings);
+
+  @override
+  Widget build(BuildContext context) {
+    final bot = _status?['bot'] as Map?;
+    final webhook = _status?['webhook'] as Map?;
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [
+            const Icon(Icons.telegram, size: 28, color: Color(0xFF229ED9)),
+            const SizedBox(width: 10),
+            const Expanded(child: Text('Telegram bot boshqaruvi',
+              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800))),
+            IconButton(onPressed: _busy ? null : _refresh,
+              tooltip: 'Holatni yangilash', icon: const Icon(Icons.refresh)),
+          ]),
+          if (_busy) const LinearProgressIndicator(),
+          if (bot != null) ...[
+            Text('Bot: @${bot['username'] ?? 'noma’lum'}'),
+            Text('Webhook: ${webhook?['configured'] == true ? 'Ulangan' : 'Ulanmagan'}'),
+            Text('Kutilayotgan yangilanishlar: ${webhook?['pending_updates'] ?? 0}'),
+            if (webhook?['last_error_message'] != null)
+              Text('Oxirgi xato: ${webhook?['last_error_message']}',
+                style: TextStyle(color: Theme.of(context).colorScheme.error)),
+          ] else const Text('Bot holati hali tekshirilmagan.'),
+          if (_error != null) Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
+          ),
+          const SizedBox(height: 8),
+          OutlinedButton.icon(
+            onPressed: _busy ? null : () => _run('register_webhook'),
+            icon: const Icon(Icons.link), label: const Text('Webhookni qayta ulash')),
+          const Divider(),
+          const Text('Sinov xabari', style: TextStyle(fontWeight: FontWeight.w700)),
+          TextField(controller: _chatId, keyboardType: TextInputType.number,
+            decoration: const InputDecoration(labelText: 'Telegram chat ID')),
+          const SizedBox(height: 8),
+          FilledButton.tonalIcon(
+            onPressed: _busy ? null : () => _run('test_message', {'chat_id': _chatId.text.trim()}),
+            icon: const Icon(Icons.send), label: const Text('Sinov xabarini yuborish')),
+          const Divider(),
+          const Text('Bildirishnoma sozlamalari', style: TextStyle(fontWeight: FontWeight.w700)),
+          for (final item in const [
+            ('notify_new_order', 'Yangi buyurtma'),
+            ('notify_courier_assigned', 'Kuryer biriktirildi'),
+            ('notify_order_completed', 'Buyurtma yakunlandi'),
+          ])
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: Text(item.$2),
+              value: _settings[item.$1] == true,
+              onChanged: _busy ? null : (value) => setState(() => _settings[item.$1] = value),
+            ),
+          Align(alignment: Alignment.centerRight,
+            child: FilledButton(onPressed: _busy ? null : _saveSettings,
+              child: const Text('Sozlamalarni saqlash'))),
+          const Divider(),
+          const Text('Oxirgi boshqaruv amallari', style: TextStyle(fontWeight: FontWeight.w700)),
+          if (_logs.isEmpty) const Text('Hozircha jurnal yozuvlari yo‘q.'),
+          for (final entry in _logs.take(8))
+            ListTile(
+              dense: true,
+              contentPadding: EdgeInsets.zero,
+              leading: Icon(entry['success'] == true ? Icons.check_circle_outline : Icons.error_outline),
+              title: Text(entry['action']?.toString() ?? 'Amal'),
+              subtitle: Text(entry['created_at']?.toString() ?? ''),
+            ),
+        ]),
       ),
     );
   }
