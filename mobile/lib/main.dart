@@ -2945,7 +2945,7 @@ class _AdminPageState extends State<AdminPage> with WidgetsBindingObserver {
     } catch (e) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Tarifni saqlab bo‘lmadi: $e')));
     } finally {
-      name.dispose(); route.dispose(); price.dispose(); included.dispose(); extra.dispose();
+      name.dispose(); price.dispose(); included.dispose(); extra.dispose();
     }
   }
 
