@@ -236,7 +236,7 @@ async function handleText(chatId: number, rawText: string) {
     }
     return;
   }
-  if (command === "/help") return sendMessage(chatId, "Buyruqlar:\n/new — yuk jo‘natish\n/orders — buyurtmalarim\n/open — kuryerlar uchun ochiq yuklar\n/courier — kuryerlik arizasi\n/cancel — joriy amalni bekor qilish", { reply_markup: MAIN_KEYBOARD });
+  if (command === "/help") return sendMessage(chatId, "Buyruqlar:\n/new — yuk jo‘natish\n/orders — buyurtmalarim\n/open — kuryerlar uchun ochiq yuklar\n/courier — kuryerlik arizasi\n/available — ishga chiqish\n/offline — dam olish\n/cancel — joriy amalni bekor qilish", { reply_markup: MAIN_KEYBOARD });
   if (command === "/cancel") { await clearSession(chatId); return sendMessage(chatId, "Joriy amal bekor qilindi."); }
 
   const userId = await linkedUser(chatId);
