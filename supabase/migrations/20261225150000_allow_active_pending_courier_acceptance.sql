@@ -629,3 +629,7 @@ alter default privileges for role postgres in schema public
   revoke all on sequences from public, anon, authenticated;
 alter default privileges for role postgres in schema public
   revoke execute on functions from public, anon, authenticated;
+
+-- Service-region catalogue is available only after sign-in; the existing anon
+-- SELECT grant had no matching anon RLS policy and served no valid use case.
+revoke all on table public.service_regions from anon;
