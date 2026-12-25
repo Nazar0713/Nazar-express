@@ -26,3 +26,14 @@
 14. A soft-deleted order cannot be accepted or progressed by a courier.
 
 Do not apply this migration to production until all staging tests pass.
+
+15. A soft-deleted order cannot be cancelled by its customer.
+16. A soft-deleted order cannot be assigned, cancelled, or failed through admin order management.
+17. Dashboard live order totals exclude soft-deleted order history.
+18. Only Super Admin can list, delete, or restore soft-deleted order history.
+19. Authenticated customers/couriers cannot directly SELECT from order_contacts after the phone-privacy migration is applied.
+20. get_order_contacts returns names but null phone fields to customers and assigned couriers.
+21. get_order_contacts returns phone fields only to Admin/Super Admin, and never to operators or supervisors.
+22. A user cannot use get_order_contacts to read another user's unrelated order contacts.
+23. Anonymous users cannot execute any application RPC that requires authentication.
+24. AI helper tables and delivery_codes remain inaccessible to anon/authenticated roles unless a narrowly scoped server-side workflow is introduced.
