@@ -2251,7 +2251,7 @@ class _SupportHomePageState extends State<SupportHomePage> {
     appBar: AppBar(title: const Text('Yordam va aloqa')),
     floatingActionButton: FloatingActionButton.extended(
       onPressed: _createThread,
-      icon: const Icon(Icons.add_comment_outlined),
+      icon: const Icon(Icons.add_comment),
       label: const Text('Murojaat yuborish'),
     ),
     body: _loading
@@ -2267,7 +2267,7 @@ class _SupportHomePageState extends State<SupportHomePage> {
         : _threads.isEmpty
           ? const Center(child: Padding(padding: EdgeInsets.all(24),
               child: Column(mainAxisSize: MainAxisSize.min, children: [
-                Icon(Icons.support_agent_outlined, size: 54),
+                Icon(Icons.support_agent, size: 54),
                 SizedBox(height: 12),
                 Text('Hozircha murojaatlaringiz yo‘q.',
                   style: TextStyle(fontWeight: FontWeight.w700)),
@@ -2284,7 +2284,7 @@ class _SupportHomePageState extends State<SupportHomePage> {
                   final thread = _threads[index];
                   final open = thread['status'] == 'open';
                   return Card(child: ListTile(
-                    leading: Icon(open ? Icons.mark_unread_chat_alt : Icons.task_alt,
+                    leading: Icon(open ? Icons.chat_bubble_outline : Icons.task_alt,
                       color: open ? Theme.of(context).colorScheme.primary : null),
                     title: Text((thread['subject'] ?? 'Murojaat').toString()),
                     subtitle: Text('${open ? 'Ochiq' : 'Yopilgan'} • ${_date(thread['updated_at'])}'),
@@ -2752,7 +2752,7 @@ class _ProfilePageState extends State<ProfilePage> {
         ),
         Card(
           child: ListTile(
-            leading: const Icon(Icons.support_agent_outlined),
+            leading: const Icon(Icons.support_agent),
             title: const Text('Yordam va aloqa',
               style: TextStyle(fontWeight: FontWeight.w700)),
             subtitle: const Text('Savol yoki muammo bo‘yicha murojaat yuboring.'),
@@ -3987,7 +3987,7 @@ class _AdminPageState extends State<AdminPage> with WidgetsBindingObserver {
             ],
           ),
           ExpansionTile(
-            leading: const Icon(Icons.support_agent_outlined),
+            leading: const Icon(Icons.support_agent),
             title: Text('Mijozlar murojaatlari (${_supportThreads.length})'),
             subtitle: const Text('Mijoz va kuryerlar bilan ilova ichida yozishmalar'),
             children: [
@@ -3996,7 +3996,7 @@ class _AdminPageState extends State<AdminPage> with WidgetsBindingObserver {
               for (final thread in _supportThreads)
                 ListTile(
                   leading: Icon(thread['status'] == 'open'
-                    ? Icons.mark_unread_chat_alt : Icons.task_alt),
+                    ? Icons.chat_bubble_outline : Icons.task_alt),
                   title: Text((thread['subject'] ?? 'Murojaat').toString()),
                   subtitle: Text(thread['status'] == 'open' ? 'Ochiq' : 'Yopilgan'),
                   trailing: const Icon(Icons.chevron_right),
