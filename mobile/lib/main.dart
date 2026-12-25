@@ -2901,6 +2901,7 @@ class _AdminPageState extends State<AdminPage> with WidgetsBindingObserver {
   List<Map<String, dynamic>> _allProfiles = [];
   List<Map<String, dynamic>> _auditLogs = [];
   List<Map<String, dynamic>> _deletedOrders = [];
+  List<Map<String, dynamic>> _supportThreads = [];
   Map<String, dynamic> _summary = {};
 
   bool get _canManageOrders => const ['super_admin', 'admin', 'operator'].contains(_staffRole);
@@ -2928,7 +2929,7 @@ class _AdminPageState extends State<AdminPage> with WidgetsBindingObserver {
   Future<void> _load() async {
     if (!mounted || _loadingRequest) return;
     _loadingRequest = true;
-    setState(() { _loading = true; _authorized = false; _error = null; _couriers = []; _orders = []; _regions = []; _cities = []; _tariffs = []; _staff = []; _allProfiles = []; _auditLogs = []; _deletedOrders = []; _summary = {}; });
+    setState(() { _loading = true; _authorized = false; _error = null; _couriers = []; _orders = []; _regions = []; _cities = []; _tariffs = []; _staff = []; _allProfiles = []; _auditLogs = []; _deletedOrders = []; _supportThreads = []; _summary = {}; });
     try {
       // Himoya ikki qatlamli: tab mijoz/kuryerga ko‘rinmaydi,
       // sahifaning o‘zi ham serverdagi rolni qayta tekshiradi.
@@ -2960,6 +2961,7 @@ class _AdminPageState extends State<AdminPage> with WidgetsBindingObserver {
             _allProfiles = [];
             _auditLogs = [];
             _deletedOrders = [];
+            _supportThreads = [];
             _summary = {};
           });
         }
@@ -2995,6 +2997,10 @@ class _AdminPageState extends State<AdminPage> with WidgetsBindingObserver {
             : Future.value(<Map<String, dynamic>>[]),
         _db.rpc('admin_dashboard_summary'),
         _db.from('service_cities').select('id, region_id, name_uz, name_ru, is_active').order('name_uz'),
+        _db.from('support_threads')
+          .select('id, user_id, subject, status, created_at, updated_at')
+          .order('updated_at', ascending: false)
+          .limit(50),
       ]);
       List<Map<String, dynamic>> auditRows = [];
       List<Map<String, dynamic>> deletedRows = [];
@@ -3018,6 +3024,7 @@ class _AdminPageState extends State<AdminPage> with WidgetsBindingObserver {
         _allProfiles = List<Map<String, dynamic>>.from(results[5] as List);
         _summary = Map<String, dynamic>.from(results[6] as Map);
         _cities = List<Map<String, dynamic>>.from(results[7] as List);
+        _supportThreads = List<Map<String, dynamic>>.from(results[8] as List);
         _auditLogs = auditRows;
         _deletedOrders = deletedRows;
       });
@@ -3830,6 +3837,30 @@ class _AdminPageState extends State<AdminPage> with WidgetsBindingObserver {
                 '${_money(_summary['month_completed_order_value_uzs'])} so‘m',
                 Icons.calendar_month_outlined,
               ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          ExpansionTile(
+            leading: const Icon(Icons.support_agent_outlined),
+            title: Text('Mijozlar murojaatlari (${_supportThreads.length})'),
+            subtitle: const Text('Mijoz va kuryerlar bilan ilova ichida yozishmalar'),
+            children: [
+              if (_supportThreads.isEmpty)
+                const ListTile(title: Text('Yangi murojaatlar yo‘q.')),
+              for (final thread in _supportThreads)
+                ListTile(
+                  leading: Icon(thread['status'] == 'open'
+                    ? Icons.mark_unread_chat_alt : Icons.task_alt),
+                  title: Text((thread['subject'] ?? 'Murojaat').toString()),
+                  subtitle: Text(thread['status'] == 'open' ? 'Ochiq' : 'Yopilgan'),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () async {
+                    await Navigator.push<void>(context, MaterialPageRoute(
+                      builder: (_) => SupportConversationPage(
+                        threadId: thread['id'].toString())));
+                    if (mounted) await _load();
+                  },
+                ),
             ],
           ),
           const SizedBox(height: 12),
