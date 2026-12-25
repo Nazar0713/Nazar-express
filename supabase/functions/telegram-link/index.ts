@@ -19,7 +19,7 @@ Deno.serve(async (req: Request) => {
   const botUsername = Deno.env.get("TELEGRAM_BOT_USERNAME") ?? "";
   if (!url || !anonKey || !serviceKey) return json({ ok: false, error: "Server configuration is incomplete." }, 503);
 
-  const jwt = (req.headers.get("Authorization") ?? "").replace(/^Bearer\\s+/i, "");
+  const jwt = (req.headers.get("Authorization") ?? "").replace(/^Bearer\s+/i, "");
   if (!jwt) return json({ ok: false, error: "Authentication required." }, 401);
   const authClient = createClient(url, anonKey, { global: { headers: { Authorization: `Bearer ${jwt}` } } });
   const { data, error } = await authClient.auth.getUser(jwt);
