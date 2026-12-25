@@ -3451,7 +3451,8 @@ class _AdminPageState extends State<AdminPage> with WidgetsBindingObserver {
               icon: const Icon(Icons.refresh), tooltip: 'Yangilash'),
           ]),
           const Text('Nazar Express boshqaruv markazi'),
-          const TelegramAdminCard(),
+          if (_staffRole == 'super_admin' || _staffRole == 'admin')
+            const TelegramAdminCard(),
           const Padding(
             padding: EdgeInsets.only(top: 4),
             child: Text(
