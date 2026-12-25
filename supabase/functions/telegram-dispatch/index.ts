@@ -101,6 +101,6 @@ Deno.serve(async (req: Request) => {
 
 function safeText(value: unknown, maxLength: number): string {
   return typeof value === "string"
-    ? value.replace(/[\\r\\n\\t]+/g, " ").slice(0, maxLength)
+    ? value.replace(/[\r\n\t]+/g, " ").slice(0, maxLength)
     : "";
 }
