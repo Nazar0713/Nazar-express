@@ -19,7 +19,7 @@ using (
     where o.id = courier_locations.order_id
       and o.courier_id = (select auth.uid())
       and o.deleted_at is null
-      and o.status in ('assigned','picked_up','in_transit')
+      and o.status in ('assigned','picked_up','in_transit','awaiting_confirmation')
   )
   or exists (
     select 1 from public.orders o
@@ -114,3 +114,33 @@ begin
   end if;
 end
 $function$;
+
+-- Remove the last known location as soon as an order reaches a terminal
+-- state or is soft-deleted. This prevents indefinite retention of location data.
+create or replace function public.clear_courier_location_on_order_end()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $function$
+begin
+  if new.deleted_at is not null
+     or new.status in (
+       'completed'::public.order_status,
+       'cancelled'::public.order_status,
+       'failed'::public.order_status
+     ) then
+    delete from public.courier_locations
+    where order_id = new.id;
+  end if;
+  return new;
+end;
+$function$;
+
+revoke all on function public.clear_courier_location_on_order_end() from public, anon, authenticated;
+
+drop trigger if exists orders_clear_courier_location_after_terminal on public.orders;
+create trigger orders_clear_courier_location_after_terminal
+after update of status, deleted_at on public.orders
+for each row
+execute function public.clear_courier_location_on_order_end();
