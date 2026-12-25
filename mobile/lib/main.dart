@@ -673,6 +673,7 @@ class _HomePageState extends State<HomePage> {
   bool _hasCourier = false;
   int _unreadNotifications = 0;
   bool _loadingUnread = false;
+  bool _unreadReloadQueued = false;
   RealtimeChannel? _notificationBadgeChannel;
 
   SupabaseClient get _client => Supabase.instance.client;
@@ -729,7 +730,10 @@ class _HomePageState extends State<HomePage> {
   }
 
   Future<void> _loadUnreadNotifications() async {
-    if (_loadingUnread) return;
+    if (_loadingUnread) {
+      _unreadReloadQueued = true;
+      return;
+    }
     final uid = _client.auth.currentUser?.id;
     if (uid == null) return;
     _loadingUnread = true;
@@ -744,6 +748,10 @@ class _HomePageState extends State<HomePage> {
       // The notification page remains available for manual refresh.
     } finally {
       _loadingUnread = false;
+      if (mounted && _unreadReloadQueued) {
+        _unreadReloadQueued = false;
+        Future<void>.delayed(Duration.zero, _loadUnreadNotifications);
+      }
     }
   }
 
@@ -1542,6 +1550,12 @@ class _NotificationsPageState extends State<NotificationsPage> {
     _load();
   }
 
+  void _flushQueuedReload() {
+    if (!mounted || !_refreshQueued || _busy || _loadingRequest) return;
+    _refreshQueued = false;
+    Future<void>.delayed(Duration.zero, _load);
+  }
+
   Future<void> _load() async {
     if (!mounted) return;
     if (_busy || _loadingRequest) {
@@ -1567,10 +1581,7 @@ class _NotificationsPageState extends State<NotificationsPage> {
     } finally {
       _loadingRequest = false;
       if (mounted) setState(() => _loading = false);
-      if (mounted && _refreshQueued) {
-        _refreshQueued = false;
-        Future<void>.delayed(Duration.zero, _load);
-      }
+      _flushQueuedReload();
     }
   }
 
@@ -1595,6 +1606,7 @@ class _NotificationsPageState extends State<NotificationsPage> {
         SnackBar(content: Text('Xabarni yangilash xatosi: $e')));
     } finally {
       if (mounted) setState(() => _busy = false);
+      _flushQueuedReload();
     }
   }
 
@@ -1616,6 +1628,7 @@ class _NotificationsPageState extends State<NotificationsPage> {
         SnackBar(content: Text('Xabarlarni yangilash xatosi: $e')));
     } finally {
       if (mounted) setState(() => _busy = false);
+      _flushQueuedReload();
     }
   }
 
