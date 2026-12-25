@@ -2915,6 +2915,7 @@ class _AdminPageState extends State<AdminPage> with WidgetsBindingObserver {
   List<Map<String, dynamic>> _auditLogs = [];
   List<Map<String, dynamic>> _deletedOrders = [];
   List<Map<String, dynamic>> _supportThreads = [];
+  List<Map<String, dynamic>> _adminNotifications = [];
   Map<String, dynamic> _summary = {};
 
   bool get _canManageOrders => const ['super_admin', 'admin', 'operator'].contains(_staffRole);
@@ -2942,7 +2943,7 @@ class _AdminPageState extends State<AdminPage> with WidgetsBindingObserver {
   Future<void> _load() async {
     if (!mounted || _loadingRequest) return;
     _loadingRequest = true;
-    setState(() { _loading = true; _authorized = false; _error = null; _couriers = []; _orders = []; _regions = []; _cities = []; _tariffs = []; _staff = []; _allProfiles = []; _auditLogs = []; _deletedOrders = []; _supportThreads = []; _summary = {}; });
+    setState(() { _loading = true; _authorized = false; _error = null; _couriers = []; _orders = []; _regions = []; _cities = []; _tariffs = []; _staff = []; _allProfiles = []; _auditLogs = []; _deletedOrders = []; _supportThreads = []; _adminNotifications = []; _summary = {}; });
     try {
       // Himoya ikki qatlamli: tab mijoz/kuryerga ko‘rinmaydi,
       // sahifaning o‘zi ham serverdagi rolni qayta tekshiradi.
@@ -2975,6 +2976,7 @@ class _AdminPageState extends State<AdminPage> with WidgetsBindingObserver {
             _auditLogs = [];
             _deletedOrders = [];
             _supportThreads = [];
+            _adminNotifications = [];
             _summary = {};
           });
         }
@@ -3014,6 +3016,11 @@ class _AdminPageState extends State<AdminPage> with WidgetsBindingObserver {
           .select('id, user_id, subject, status, created_at, updated_at')
           .order('updated_at', ascending: false)
           .limit(50),
+        _db.from('notifications')
+          .select('id, order_id, support_thread_id, notification_type, title, body, is_read, created_at')
+          .eq('recipient_id', uid)
+          .order('created_at', ascending: false)
+          .limit(50),
       ]);
       List<Map<String, dynamic>> auditRows = [];
       List<Map<String, dynamic>> deletedRows = [];
@@ -3038,6 +3045,7 @@ class _AdminPageState extends State<AdminPage> with WidgetsBindingObserver {
         _summary = Map<String, dynamic>.from(results[6] as Map);
         _cities = List<Map<String, dynamic>>.from(results[7] as List);
         _supportThreads = List<Map<String, dynamic>>.from(results[8] as List);
+        _adminNotifications = List<Map<String, dynamic>>.from(results[9] as List);
         _auditLogs = auditRows;
         _deletedOrders = deletedRows;
       });
@@ -3046,6 +3054,41 @@ class _AdminPageState extends State<AdminPage> with WidgetsBindingObserver {
     } finally {
       _loadingRequest = false;
       if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  Future<void> _markAdminNotificationRead(String id) async {
+    final uid = _db.auth.currentUser?.id;
+    if (uid == null) return;
+    try {
+      await _db.from('notifications')
+        .update({'is_read': true})
+        .eq('id', id)
+        .eq('recipient_id', uid);
+      if (mounted) setState(() {
+        final index = _adminNotifications.indexWhere((item) => item['id']?.toString() == id);
+        if (index >= 0) _adminNotifications[index]['is_read'] = true;
+      });
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Administrator xabarini o‘qilgan qilish xatosi: $e')));
+    }
+  }
+
+  Future<void> _markAllAdminNotificationsRead() async {
+    final uid = _db.auth.currentUser?.id;
+    if (uid == null) return;
+    try {
+      await _db.from('notifications')
+        .update({'is_read': true})
+        .eq('recipient_id', uid)
+        .eq('is_read', false);
+      if (mounted) setState(() {
+        for (final item in _adminNotifications) { item['is_read'] = true; }
+      });
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Administrator xabarlarini yangilash xatosi: $e')));
     }
   }
 
@@ -3853,6 +3896,49 @@ class _AdminPageState extends State<AdminPage> with WidgetsBindingObserver {
             ],
           ),
           const SizedBox(height: 12),
+          ExpansionTile(
+            leading: const Icon(Icons.notifications_active_outlined),
+            title: Text('Administrator xabarlari (${_adminNotifications.where((item) => item['is_read'] != true).length} ta yangi)'),
+            subtitle: const Text('Yangi buyurtmalar va murojaatlarga javoblar'),
+            children: [
+              if (_adminNotifications.any((item) => item['is_read'] != true))
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: TextButton(
+                    onPressed: _markAllAdminNotificationsRead,
+                    child: const Text('Barchasini o‘qilgan qilish'),
+                  ),
+                ),
+              if (_adminNotifications.isEmpty)
+                const ListTile(title: Text('Hozircha administrator xabarlari yo‘q.')),
+              for (final item in _adminNotifications)
+                ListTile(
+                  leading: Icon(
+                    item['is_read'] == true ? Icons.notifications_none : Icons.notifications_active,
+                    color: item['is_read'] == true ? null : Theme.of(context).colorScheme.primary,
+                  ),
+                  title: Text((item['title'] ?? 'Xabar').toString(),
+                    style: TextStyle(fontWeight: item['is_read'] == true
+                      ? FontWeight.normal : FontWeight.w800)),
+                  subtitle: Text((item['body'] ?? '').toString()),
+                  onTap: () async {
+                    if (item['is_read'] != true) {
+                      await _markAdminNotificationRead(item['id'].toString());
+                    }
+                    final supportId = item['support_thread_id']?.toString();
+                    if (supportId != null && supportId.isNotEmpty && mounted) {
+                      await Navigator.push<void>(context, MaterialPageRoute(
+                        builder: (_) => SupportConversationPage(threadId: supportId)));
+                      if (mounted) await _load();
+                    } else {
+                      final orderId = item['order_id']?.toString();
+                      final matches = _orders.where((order) => order['id']?.toString() == orderId);
+                      if (matches.isNotEmpty) _manageOrder(matches.first);
+                    }
+                  },
+                ),
+            ],
+          ),
           ExpansionTile(
             leading: const Icon(Icons.support_agent_outlined),
             title: Text('Mijozlar murojaatlari (${_supportThreads.length})'),
