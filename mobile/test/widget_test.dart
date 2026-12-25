@@ -62,10 +62,18 @@ void main() {
     expect(find.text('Xabarlar'), findsOneWidget);
     expect(find.text('Kuryer faolligi va profil'), findsOneWidget);
 
-    await tester.tap(find.text('Ochiq va mening buyurtmalarim'));
-    await tester.tap(find.text('Xarita'));
-    await tester.tap(find.text('Xabarlar'));
-    await tester.tap(find.text('Kuryer faolligi va profil'));
+    final orderTool = find.text('Ochiq va mening buyurtmalarim');
+    await tester.ensureVisible(orderTool);
+    await tester.tap(orderTool);
+    final mapTool = find.text('Xarita');
+    await tester.ensureVisible(mapTool);
+    await tester.tap(mapTool);
+    final notificationsTool = find.text('Xabarlar');
+    await tester.ensureVisible(notificationsTool);
+    await tester.tap(notificationsTool);
+    final profileTool = find.text('Kuryer faolligi va profil');
+    await tester.ensureVisible(profileTool);
+    await tester.tap(profileTool);
 
     expect(openedOrders, isTrue);
     expect(openedMap, isTrue);
