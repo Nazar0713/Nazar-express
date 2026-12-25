@@ -1,0 +1,16 @@
+project_id = "gngzbkqmgmouelsvtjqo"
+
+[functions.nazar-telegram-bot]
+verify_jwt = false
+
+[functions.telegram-dispatch]
+verify_jwt = false
+
+[functions.telegram-notify]
+verify_jwt = false
+
+[functions.telegram-link]
+verify_jwt = true
+
+[functions.nazar-telegram-admin]
+verify_jwt = true
