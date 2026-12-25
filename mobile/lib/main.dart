@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'map_page.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -671,6 +672,7 @@ class _HomePageState extends State<HomePage> {
   late final ValueNotifier<bool> _courierMode =
       ValueNotifier<bool>(widget.initialCourierMode);
   bool _hasCourier = false;
+  int _unreadNotificationCount = 0;
 
   SupabaseClient get _client => Supabase.instance.client;
 
@@ -691,6 +693,12 @@ class _HomePageState extends State<HomePage> {
       _courierMode.value = widget.initialCourierMode && _hasCourier;
     } catch (_) {
       // Profil yuklanmasa, mijoz ko‘rinishi saqlanadi.
+    }
+  }
+
+  void _updateUnreadNotificationCount(int count) {
+    if (mounted && _unreadNotificationCount != count) {
+      setState(() => _unreadNotificationCount = count);
     }
   }
 
@@ -835,7 +843,7 @@ class _HomePageState extends State<HomePage> {
                   onCreateOrder: _openCreateOrder,
                 ),
                 OrdersPage(courierMode: _courierMode),
-                const NotificationsPage(),
+                NotificationsPage(onUnreadCountChanged: _updateUnreadNotificationCount),
                 ProfilePage(courierMode: _courierMode),
                 const MapPage(),
               ],
@@ -855,9 +863,17 @@ class _HomePageState extends State<HomePage> {
               icon: Icon(Icons.inventory_2_outlined),
               selectedIcon: Icon(Icons.inventory_2),
               label: 'Buyurtmalar'),
-          const NavigationDestination(
-              icon: Icon(Icons.notifications_none),
-              selectedIcon: Icon(Icons.notifications),
+          NavigationDestination(
+              icon: Badge(
+                isLabelVisible: _unreadNotificationCount > 0,
+                label: Text(_unreadNotificationCount > 99 ? '99+' : '$_unreadNotificationCount'),
+                child: const Icon(Icons.notifications_none),
+              ),
+              selectedIcon: Badge(
+                isLabelVisible: _unreadNotificationCount > 0,
+                label: Text(_unreadNotificationCount > 99 ? '99+' : '$_unreadNotificationCount'),
+                child: const Icon(Icons.notifications),
+              ),
               label: 'Xabarlar'),
           const NavigationDestination(
               icon: Icon(Icons.person_outline),
@@ -1411,7 +1427,8 @@ class _OrderText extends StatelessWidget {
 }
 
 class NotificationsPage extends StatefulWidget {
-  const NotificationsPage({super.key});
+  const NotificationsPage({super.key, this.onUnreadCountChanged});
+  final ValueChanged<int>? onUnreadCountChanged;
 
   @override
   State<NotificationsPage> createState() => _NotificationsPageState();
@@ -1423,6 +1440,7 @@ class _NotificationsPageState extends State<NotificationsPage> {
   String? _error;
   List<Map<String, dynamic>> _items = [];
   bool _loadingRequest = false;
+  bool _reloadPending = false;
   RealtimeChannel? _notificationsChannel;
   SupabaseClient get _db => Supabase.instance.client;
 
@@ -1460,7 +1478,11 @@ class _NotificationsPageState extends State<NotificationsPage> {
   }
 
   Future<void> _load() async {
-    if (!mounted || _busy || _loadingRequest) return;
+    if (!mounted) return;
+    if (_busy || _loadingRequest) {
+      _reloadPending = true;
+      return;
+    }
     _loadingRequest = true;
     setState(() { _loading = true; _error = null; });
     try {
@@ -1475,11 +1497,18 @@ class _NotificationsPageState extends State<NotificationsPage> {
       setState(() {
         _items = List<Map<String, dynamic>>.from(rows);
       });
+      widget.onUnreadCountChanged?.call(
+        _items.where((item) => item['is_read'] != true).length,
+      );
     } catch (e) {
       if (mounted) setState(() => _error = e.toString());
     } finally {
       _loadingRequest = false;
       if (mounted) setState(() => _loading = false);
+      if (mounted && _reloadPending) {
+        _reloadPending = false;
+        Future<void>.microtask(_load);
+      }
     }
   }
 
@@ -1498,6 +1527,9 @@ class _NotificationsPageState extends State<NotificationsPage> {
           final i = _items.indexWhere((item) => item['id'] == id);
           if (i >= 0) _items[i]['is_read'] = true;
         });
+        widget.onUnreadCountChanged?.call(
+          _items.where((item) => item['is_read'] != true).length,
+        );
       }
     } catch (e) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(
@@ -1517,9 +1549,12 @@ class _NotificationsPageState extends State<NotificationsPage> {
           .update({'is_read': true})
           .eq('recipient_id', user.id)
           .eq('is_read', false);
-      if (mounted) setState(() {
-        for (final item in _items) { item['is_read'] = true; }
-      });
+      if (mounted) {
+        setState(() {
+          for (final item in _items) { item['is_read'] = true; }
+        });
+        widget.onUnreadCountChanged?.call(0);
+      }
     } catch (e) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('Xabarlarni yangilash xatosi: $e')));
