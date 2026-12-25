@@ -1,4 +1,5 @@
 name: Supabase SQL checks
+# Security migrations are parsed on every PR before review.
 
 on:
   pull_request:
