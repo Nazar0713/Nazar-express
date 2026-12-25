@@ -94,6 +94,14 @@ begin
     raise exception 'service role required' using errcode = '42501';
   end if;
 
+  update public.telegram_notification_outbox q
+     set status = 'failed',
+         locked_at = null,
+         last_error = coalesce(q.last_error, 'Worker timed out after the final attempt')
+   where q.status = 'processing'
+     and q.attempts >= 5
+     and q.locked_at < pg_catalog.now() - interval '10 minutes';
+
   return query
   with candidates as (
     select q.id
@@ -147,6 +155,7 @@ begin
   update public.telegram_notification_outbox q
      set status = case
            when p_success then 'sent'
+           when coalesce(p_error, '') like 'SKIP:%' then 'skipped'
            when q.attempts >= 5 then 'failed'
            else 'pending'
          end,
