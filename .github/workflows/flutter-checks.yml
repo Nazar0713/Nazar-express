@@ -46,3 +46,40 @@ jobs:
       - name: Run Flutter tests
         working-directory: mobile
         run: flutter test
+
+      # The repository intentionally keeps generated Android platform files out
+      # of source control. Generate them in CI and compile a debug APK so plugin
+      # integration is checked before release signing is involved.
+      - name: Generate Android project files
+        working-directory: mobile
+        run: |
+          if [ ! -d android ]; then
+            flutter create --platforms=android --project-name nazar_express_mobile .
+          fi
+
+      - name: Add Android foreground location permissions
+        working-directory: mobile
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          manifest = Path("android/app/src/main/AndroidManifest.xml")
+          content = manifest.read_text(encoding="utf-8")
+          permissions = [
+              '    <uses-permission android:name="android.permission.INTERNET" />',
+              '    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />',
+              '    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />',
+          ]
+          missing = [p for p in permissions if p.split('"')[1] not in content]
+          if missing:
+              start = content.find("<manifest")
+              end = content.find(">", start)
+              if start < 0 or end < 0:
+                  raise SystemExit("Could not locate Android manifest root")
+              content = content[:end + 1] + "\n" + "\n".join(missing) + content[end + 1:]
+              manifest.write_text(content, encoding="utf-8")
+          print("Android internet and foreground location permissions are present.")
+          PY
+
+      - name: Build Android debug APK
+        working-directory: mobile
+        run: flutter build apk --debug
