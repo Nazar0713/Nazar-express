@@ -2737,6 +2737,18 @@ class _ProfilePageState extends State<ProfilePage> {
             ),
           ),
         ),
+        Card(
+          child: ListTile(
+            leading: const Icon(Icons.support_agent_outlined),
+            title: const Text('Yordam va aloqa',
+              style: TextStyle(fontWeight: FontWeight.w700)),
+            subtitle: const Text('Savol yoki muammo bo‘yicha murojaat yuboring.'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => Navigator.push<void>(context,
+              MaterialPageRoute(builder: (_) => const SupportHomePage())),
+          ),
+        ),
+        const SizedBox(height: 8),
         if (!_loading && _error == null) ...[
           const SizedBox(height: 14),
           Card(
