@@ -513,15 +513,6 @@ class _AuthPageState extends State<AuthPage> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    if (widget.onBack != null)
-                      Align(
-                        alignment: Alignment.centerLeft,
-                        child: IconButton(
-                          tooltip: 'Xizmat turini almashtirish',
-                          onPressed: _busy ? null : widget.onBack,
-                          icon: const Icon(Icons.arrow_back_rounded),
-                        ),
-                      ),
                     SvgPicture.asset('assets/nazar_logo.svg', width: 120, height: 75),
                     const SizedBox(height: 12),
                     Text(
@@ -613,6 +604,17 @@ class _AuthPageState extends State<AuthPage> {
                           ? 'Hisobingiz bormi? Kirish'
                           : 'Hisobingiz yo‘qmi? Ro‘yxatdan o‘tish'),
                     ),
+                    if (widget.onBack != null && !_isAdminBuild) ...[
+                      const SizedBox(height: 8),
+                      TextButton(
+                        onPressed: _busy ? null : widget.onBack,
+                        child: Text(
+                          widget.courierEntry
+                              ? 'Mijoz sifatida kirish'
+                              : 'Kuryermisiz? Kuryer sifatida kirish',
+                        ),
+                      ),
+                    ],
                     if (_message != null) ...[
                       const SizedBox(height: 10),
                       Container(
@@ -774,43 +776,6 @@ class _HomePageState extends State<HomePage> {
       ),
       body: Column(
         children: [
-          if (_hasCourier)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 10, 16, 4),
-              child: Card(
-                margin: EdgeInsets.zero,
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: ValueListenableBuilder<bool>(
-                          valueListenable: _courierMode,
-                          builder: (context, isCourier, _) => SegmentedButton<bool>(
-                            showSelectedIcon: false,
-                            segments: const [
-                              ButtonSegment<bool>(
-                                value: false,
-                                icon: Icon(Icons.shopping_bag_outlined),
-                                label: Text('Mijoz'),
-                              ),
-                              ButtonSegment<bool>(
-                                value: true,
-                                icon: Icon(Icons.delivery_dining),
-                                label: Text('Kuryer'),
-                              ),
-                            ],
-                            selected: {isCourier},
-                            onSelectionChanged: (selection) =>
-                                _setAppMode(selection.first),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
           Expanded(
             child: IndexedStack(
               index: _tab,
