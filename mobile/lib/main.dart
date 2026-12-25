@@ -3144,7 +3144,9 @@ class _AdminPageState extends State<AdminPage> with WidgetsBindingObserver {
                       ? Row(mainAxisSize: MainAxisSize.min, children: [
                           Switch(
                             value: courier['is_available'] == true,
-                            onChanged: (value) => _setCourierAvailability(courier, value),
+                            onChanged: courier['courier_review'] == 'rejected'
+                                ? null
+                                : (value) => _setCourierAvailability(courier, value),
                           ),
                           PopupMenuButton<String>(
                             tooltip: 'Kuryer vakolatini boshqarish',
