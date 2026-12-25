@@ -151,7 +151,9 @@ async function handleOrderStep(chatId: number, userId: string, current: any, raw
 }
 async function handleText(chatId: number, rawText: string) {
   const text = rawText.trim();
-  const command = text.split(/\s+/, 1)[0].split("@")[0].toLowerCase();
+  const menuCommands: Record<string, string> = { "📦 buyurtma yaratish": "/new", "📋 buyurtmalarim": "/orders", "🚚 ochiq yuklar": "/open", "❌ bekor qilish": "/cancel" };
+  const normalizedText = menuCommands[text.toLowerCase()] ?? text;
+  const command = normalizedText.split(/\s+/, 1)[0].split("@")[0].toLowerCase();
   if (command === "/start") {
     const payload = text.match(/^\/start(?:@\w+)?\s+([a-f0-9]{64})$/i)?.[1];
     if (payload) {
