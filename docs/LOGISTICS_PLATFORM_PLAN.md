@@ -15,6 +15,10 @@ Add the 14 top-level service areas from the authenticated Admin catalog screen's
 - Region and city catalog writes are audited and require an authenticated administrator context. The mobile Admin catalog screen now includes an idempotent "load Uzbekistan regions" action; it inserts missing entries only and leaves existing rows untouched. Do not bypass the audit trigger with a service-role SQL insert.
 - The live `create_order` function had drifted back to an eight-character alphanumeric delivery code, while the courier confirmation validator still expected eight characters even though the separate request function generated four digits. Both ends are now aligned: four-digit numeric codes are generated from cryptographically secure random bytes, only hashes are stored, the existing expiry and five-attempt limit remain, and anonymous execution is denied. Applied migrations: `20261225143650_restore_four_digit_delivery_code` and `20261225143838_align_four_digit_confirmation_validation`. A 1,000-sample format check returned 1,000 valid four-digit numeric codes.
 
+## Temporary delivery-code disable — 2026-12-25
+
+Courier confirmation codes are temporarily disabled in the live Supabase project. New customer orders no longer generate or return a receiver code; the request/confirm RPCs are revoked from authenticated and anonymous clients. An assigned, approved courier can complete an in-transit order directly. The server still checks authentication, approved courier status and order assignment, and records the completion event and customer notification. A compatibility mapping lets older app builds that request `awaiting_confirmation` complete the order directly. The Flutter branch removes the code prompt and code display. This is a temporary operational mode; restore code generation and confirmation only after the full end-to-end flow is retested.
+
 ## Reference analysis
 The supplied Universal Logist screenshots demonstrate useful patterns:
 - Vehicle-class filters (small, medium, heavy truck).
