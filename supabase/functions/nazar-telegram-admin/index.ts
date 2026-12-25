@@ -98,6 +98,24 @@ Deno.serve(async (req: Request) => {
       }));
       return json({ ok: true, settings: data, logs: logs ?? [], queue: Object.fromEntries(queueEntries) });
     }
+    if (action === "retry_failed") {
+      const { data: retried, error } = await admin
+        .from("telegram_notification_outbox")
+        .update({
+          status: "pending",
+          attempts: 0,
+          next_attempt_at: new Date().toISOString(),
+          locked_at: null,
+          sent_at: null,
+          last_error: null,
+        })
+        .eq("status", "failed")
+        .select("id");
+      if (error) throw error;
+      const count = retried?.length ?? 0;
+      await log(true, { action, count });
+      return json({ ok: true, message: `${count} ta xabar qayta yuborish navbatiga qo‘shildi.` });
+    }
     if (action === "save_settings") {
       const patch = {
         id: true,
