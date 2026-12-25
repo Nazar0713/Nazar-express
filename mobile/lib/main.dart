@@ -671,6 +671,10 @@ class _HomePageState extends State<HomePage> {
   late final ValueNotifier<bool> _courierMode =
       ValueNotifier<bool>(widget.initialCourierMode);
   bool _hasCourier = false;
+  int _unreadNotifications = 0;
+  bool _loadingUnread = false;
+  bool _unreadReloadQueued = false;
+  RealtimeChannel? _notificationBadgeChannel;
 
   SupabaseClient get _client => Supabase.instance.client;
 
@@ -716,8 +720,81 @@ class _HomePageState extends State<HomePage> {
 
   @override
   void dispose() {
+    final channel = _notificationBadgeChannel;
+    if (channel != null) {
+      _client.removeChannel(channel);
+      _notificationBadgeChannel = null;
+    }
     _courierMode.dispose();
     super.dispose();
+  }
+
+  Future<void> _loadUnreadNotifications() async {
+    if (_loadingUnread) {
+      _unreadReloadQueued = true;
+      return;
+    }
+    final uid = _client.auth.currentUser?.id;
+    if (uid == null) return;
+    _loadingUnread = true;
+    try {
+      final rows = await _client.from('notifications')
+          .select('id')
+          .eq('recipient_id', uid)
+          .eq('is_read', false)
+          .limit(1000);
+      if (mounted) setState(() => _unreadNotifications = rows.length);
+    } catch (_) {
+      // The notification page remains available for manual refresh.
+    } finally {
+      _loadingUnread = false;
+      if (mounted && _unreadReloadQueued) {
+        _unreadReloadQueued = false;
+        Future<void>.delayed(Duration.zero, _loadUnreadNotifications);
+      }
+    }
+  }
+
+  void _subscribeToUnreadNotifications() {
+    final uid = _client.auth.currentUser?.id;
+    if (uid == null) return;
+    _notificationBadgeChannel = _client
+        .channel('notification-badge-$uid')
+        .onPostgresChanges(
+          event: PostgresChangeEvent.all,
+          schema: 'public',
+          table: 'notifications',
+          callback: (_) => _loadUnreadNotifications(),
+        )
+        .subscribe();
+  }
+
+  Widget _notificationNavigationIcon(bool selected) {
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        Icon(selected ? Icons.notifications : Icons.notifications_none),
+        if (_unreadNotifications > 0)
+          Positioned(
+            right: -9,
+            top: -7,
+            child: Container(
+              constraints: const BoxConstraints(minWidth: 17, minHeight: 17),
+              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+              decoration: BoxDecoration(
+                color: Theme.of(context).colorScheme.error,
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Text(
+                _unreadNotifications > 99 ? '99+' : '$_unreadNotifications',
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  color: Colors.white, fontSize: 9, fontWeight: FontWeight.w800),
+              ),
+            ),
+          ),
+      ],
+    );
   }
 
   Future<void> _checkConnection() async {
@@ -754,6 +831,8 @@ class _HomePageState extends State<HomePage> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _checkConnection();
       _loadAccountMode();
+      _loadUnreadNotifications();
+      _subscribeToUnreadNotifications();
     });
   }
 
@@ -835,7 +914,9 @@ class _HomePageState extends State<HomePage> {
                   onCreateOrder: _openCreateOrder,
                 ),
                 OrdersPage(courierMode: _courierMode),
-                const NotificationsPage(),
+                NotificationsPage(
+                  onOpenOrder: () => setState(() => _tab = 1),
+                ),
                 ProfilePage(courierMode: _courierMode),
                 const MapPage(),
               ],
@@ -855,10 +936,11 @@ class _HomePageState extends State<HomePage> {
               icon: Icon(Icons.inventory_2_outlined),
               selectedIcon: Icon(Icons.inventory_2),
               label: 'Buyurtmalar'),
-          const NavigationDestination(
-              icon: Icon(Icons.notifications_none),
-              selectedIcon: Icon(Icons.notifications),
-              label: 'Xabarlar'),
+          NavigationDestination(
+            icon: _notificationNavigationIcon(false),
+            selectedIcon: _notificationNavigationIcon(true),
+            label: 'Xabarlar',
+          ),
           const NavigationDestination(
               icon: Icon(Icons.person_outline),
               selectedIcon: Icon(Icons.person),
@@ -1411,7 +1493,8 @@ class _OrderText extends StatelessWidget {
 }
 
 class NotificationsPage extends StatefulWidget {
-  const NotificationsPage({super.key});
+  const NotificationsPage({super.key, required this.onOpenOrder});
+  final VoidCallback onOpenOrder;
 
   @override
   State<NotificationsPage> createState() => _NotificationsPageState();
@@ -1423,6 +1506,7 @@ class _NotificationsPageState extends State<NotificationsPage> {
   String? _error;
   List<Map<String, dynamic>> _items = [];
   bool _loadingRequest = false;
+  bool _refreshQueued = false;
   RealtimeChannel? _notificationsChannel;
   SupabaseClient get _db => Supabase.instance.client;
 
@@ -1439,12 +1523,10 @@ class _NotificationsPageState extends State<NotificationsPage> {
     _notificationsChannel = _db
         .channel('notifications-feed-$uid')
         .onPostgresChanges(
-          event: PostgresChangeEvent.insert,
+          event: PostgresChangeEvent.all,
           schema: 'public',
           table: 'notifications',
-          callback: (_) {
-            if (mounted) _load();
-          },
+          callback: (_) => _queueReload(),
         )
         .subscribe();
   }
@@ -1459,15 +1541,34 @@ class _NotificationsPageState extends State<NotificationsPage> {
     super.dispose();
   }
 
+  void _queueReload() {
+    if (!mounted) return;
+    if (_busy || _loadingRequest) {
+      _refreshQueued = true;
+      return;
+    }
+    _load();
+  }
+
+  void _flushQueuedReload() {
+    if (!mounted || !_refreshQueued || _busy || _loadingRequest) return;
+    _refreshQueued = false;
+    Future<void>.delayed(Duration.zero, _load);
+  }
+
   Future<void> _load() async {
-    if (!mounted || _busy || _loadingRequest) return;
+    if (!mounted) return;
+    if (_busy || _loadingRequest) {
+      _refreshQueued = true;
+      return;
+    }
     _loadingRequest = true;
     setState(() { _loading = true; _error = null; });
     try {
       final user = _db.auth.currentUser;
       if (user == null) throw Exception('Avval tizimga kiring.');
       final rows = await _db.from('notifications')
-          .select('id, order_id, title, body, is_read, created_at')
+          .select('id, order_id, support_thread_id, notification_type, title, body, is_read, created_at')
           .eq('recipient_id', user.id)
           .order('created_at', ascending: false)
           .limit(100);
@@ -1480,6 +1581,7 @@ class _NotificationsPageState extends State<NotificationsPage> {
     } finally {
       _loadingRequest = false;
       if (mounted) setState(() => _loading = false);
+      _flushQueuedReload();
     }
   }
 
@@ -1504,6 +1606,7 @@ class _NotificationsPageState extends State<NotificationsPage> {
         SnackBar(content: Text('Xabarni yangilash xatosi: $e')));
     } finally {
       if (mounted) setState(() => _busy = false);
+      _flushQueuedReload();
     }
   }
 
@@ -1525,6 +1628,7 @@ class _NotificationsPageState extends State<NotificationsPage> {
         SnackBar(content: Text('Xabarlarni yangilash xatosi: $e')));
     } finally {
       if (mounted) setState(() => _busy = false);
+      _flushQueuedReload();
     }
   }
 
@@ -1620,7 +1724,18 @@ class _NotificationsPageState extends State<NotificationsPage> {
                           ),
                           trailing: read ? null : const Icon(
                             Icons.circle, size: 10, color: Color(0xFF1769D2)),
-                          onTap: read ? null : () => _markRead(item['id'].toString()),
+                          onTap: () async {
+                            if (!read) await _markRead(item['id'].toString());
+                            if (!context.mounted) return;
+                            final supportId = item['support_thread_id']?.toString();
+                            if (supportId != null && supportId.isNotEmpty) {
+                              await Navigator.push<void>(context,
+                                MaterialPageRoute(builder: (_) =>
+                                  SupportConversationPage(threadId: supportId)));
+                            } else if (item['order_id'] != null) {
+                              widget.onOpenOrder();
+                            }
+                          },
                         ),
                       );
                     },
@@ -2016,6 +2131,412 @@ class _CreateOrderPageState extends State<CreateOrderPage> {
   );
 }
 
+class SupportHomePage extends StatefulWidget {
+  const SupportHomePage({super.key});
+  @override
+  State<SupportHomePage> createState() => _SupportHomePageState();
+}
+
+class _SupportHomePageState extends State<SupportHomePage> {
+  SupabaseClient get _db => Supabase.instance.client;
+  bool _loading = true;
+  String? _error;
+  List<Map<String, dynamic>> _threads = [];
+  RealtimeChannel? _channel;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+    final uid = _db.auth.currentUser?.id;
+    if (uid != null) {
+      _channel = _db.channel('my-support-threads-$uid')
+        .onPostgresChanges(
+          event: PostgresChangeEvent.all,
+          schema: 'public',
+          table: 'support_threads',
+          callback: (_) => _load(),
+        ).subscribe();
+    }
+  }
+
+  @override
+  void dispose() {
+    final channel = _channel;
+    if (channel != null) _db.removeChannel(channel);
+    super.dispose();
+  }
+
+  Future<void> _load() async {
+    if (!mounted) return;
+    setState(() { _loading = true; _error = null; });
+    try {
+      final uid = _db.auth.currentUser?.id;
+      if (uid == null) throw Exception('Avval tizimga kiring.');
+      final rows = await _db.from('support_threads')
+        .select('id, subject, status, created_at, updated_at')
+        .eq('user_id', uid)
+        .order('updated_at', ascending: false)
+        .limit(50);
+      if (mounted) setState(() => _threads = List<Map<String, dynamic>>.from(rows));
+    } catch (e) {
+      if (mounted) setState(() => _error = e.toString());
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  Future<void> _createThread() async {
+    final subject = TextEditingController();
+    final message = TextEditingController();
+    final created = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Yangi murojaat'),
+        content: SingleChildScrollView(child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(controller: subject, maxLength: 120,
+              decoration: const InputDecoration(labelText: 'Mavzu')),
+            TextField(controller: message, maxLength: 2000, minLines: 3, maxLines: 6,
+              decoration: const InputDecoration(labelText: 'Xabaringiz')),
+          ],
+        )),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Bekor qilish')),
+          FilledButton(onPressed: () {
+            if (subject.text.trim().length < 3 || message.text.trim().isEmpty) {
+              ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+                content: Text('Mavzu va xabarni to‘ldiring.')));
+              return;
+            }
+            Navigator.pop(dialogContext, true);
+          }, child: const Text('Yuborish')),
+        ],
+      ),
+    );
+    if (created != true || !mounted) {
+      subject.dispose(); message.dispose(); return;
+    }
+    try {
+      final result = await _db.rpc('create_support_thread', params: {
+        'p_subject': subject.text.trim(),
+        'p_message': message.text.trim(),
+      });
+      final threadId = result.toString();
+      if (!mounted) return;
+      await _load();
+      if (mounted) {
+        await Navigator.push<void>(context, MaterialPageRoute(
+          builder: (_) => SupportConversationPage(threadId: threadId)));
+      }
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Murojaat yuborilmadi: $e')));
+    } finally {
+      subject.dispose(); message.dispose();
+    }
+  }
+
+  String _date(dynamic value) {
+    final date = DateTime.tryParse(value?.toString() ?? '');
+    if (date == null) return '';
+    final local = date.toLocal();
+    return '${local.day.toString().padLeft(2, '0')}.${local.month.toString().padLeft(2, '0')}.${local.year}';
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: const Text('Yordam va aloqa')),
+    floatingActionButton: FloatingActionButton.extended(
+      onPressed: _createThread,
+      icon: const Icon(Icons.add_comment),
+      label: const Text('Murojaat yuborish'),
+    ),
+    body: _loading
+      ? const Center(child: CircularProgressIndicator())
+      : _error != null
+        ? Center(child: Padding(padding: const EdgeInsets.all(20),
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              Text('Murojaatlarni yuklash xatosi: $_error'),
+              const SizedBox(height: 10),
+              OutlinedButton.icon(onPressed: _load,
+                icon: const Icon(Icons.refresh), label: const Text('Qayta urinish')),
+            ])))
+        : _threads.isEmpty
+          ? const Center(child: Padding(padding: EdgeInsets.all(24),
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
+                Icon(Icons.support_agent, size: 54),
+                SizedBox(height: 12),
+                Text('Hozircha murojaatlaringiz yo‘q.',
+                  style: TextStyle(fontWeight: FontWeight.w700)),
+                SizedBox(height: 5),
+                Text('Savol yoki muammo bo‘lsa, yangi murojaat yuboring.',
+                  textAlign: TextAlign.center),
+              ])))
+          : RefreshIndicator(
+              onRefresh: _load,
+              child: ListView.builder(
+                padding: const EdgeInsets.fromLTRB(12, 12, 12, 88),
+                itemCount: _threads.length,
+                itemBuilder: (context, index) {
+                  final thread = _threads[index];
+                  final open = thread['status'] == 'open';
+                  return Card(child: ListTile(
+                    leading: Icon(open ? Icons.chat_bubble_outline : Icons.task_alt,
+                      color: open ? Theme.of(context).colorScheme.primary : null),
+                    title: Text((thread['subject'] ?? 'Murojaat').toString()),
+                    subtitle: Text('${open ? 'Ochiq' : 'Yopilgan'} • ${_date(thread['updated_at'])}'),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: () => Navigator.push<void>(context, MaterialPageRoute(
+                      builder: (_) => SupportConversationPage(
+                        threadId: thread['id'].toString()))),
+                  ));
+                },
+              ),
+            ),
+  );
+}
+
+class SupportConversationPage extends StatefulWidget {
+  const SupportConversationPage({super.key, required this.threadId});
+  final String threadId;
+  @override
+  State<SupportConversationPage> createState() => _SupportConversationPageState();
+}
+
+class _SupportConversationPageState extends State<SupportConversationPage> {
+  SupabaseClient get _db => Supabase.instance.client;
+  final _message = TextEditingController();
+  List<Map<String, dynamic>> _messages = [];
+  bool _loading = true;
+  bool _sending = false;
+  bool _closed = false;
+  bool _loadingRequest = false;
+  bool _reloadQueued = false;
+  String? _error;
+  RealtimeChannel? _channel;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+    _channel = _db.channel('support-messages-${widget.threadId}')
+      .onPostgresChanges(
+        event: PostgresChangeEvent.insert,
+        schema: 'public',
+        table: 'support_messages',
+        callback: (_) => _queueReload(),
+      ).subscribe();
+  }
+
+  @override
+  void dispose() {
+    final channel = _channel;
+    if (channel != null) _db.removeChannel(channel);
+    _message.dispose();
+    super.dispose();
+  }
+
+  void _queueReload() {
+    if (!mounted) return;
+    if (_loadingRequest || _sending) {
+      _reloadQueued = true;
+      return;
+    }
+    _load();
+  }
+
+  Future<void> _load() async {
+    if (!mounted) return;
+    if (_loadingRequest || _sending) {
+      _reloadQueued = true;
+      return;
+    }
+    _loadingRequest = true;
+    setState(() { _loading = true; _error = null; });
+    try {
+      final thread = await _db.from('support_threads')
+        .select('status').eq('id', widget.threadId).single();
+      final rows = await _db.from('support_messages')
+        .select('id, sender_id, body, created_at, read_at')
+        .eq('thread_id', widget.threadId)
+        .order('created_at', ascending: true)
+        .limit(200);
+      if (!mounted) return;
+      setState(() {
+        _closed = thread['status'] == 'closed';
+        _messages = List<Map<String, dynamic>>.from(rows);
+      });
+      try {
+        await _db.rpc('mark_support_thread_read', params: {
+          'p_thread_id': widget.threadId,
+        });
+      } catch (_) {
+        // Reading the conversation should still work if read receipts fail.
+      }
+    } catch (e) {
+      if (mounted) setState(() => _error = e.toString());
+    } finally {
+      _loadingRequest = false;
+      if (mounted) setState(() => _loading = false);
+      if (mounted && _reloadQueued) {
+        _reloadQueued = false;
+        Future<void>.delayed(Duration.zero, _load);
+      }
+    }
+  }
+
+  Future<void> _send() async {
+    final text = _message.text.trim();
+    if (_sending || _closed || text.isEmpty) return;
+    if (text.length > 2000) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+        content: Text('Xabar 2000 belgidan oshmasligi kerak.')));
+      return;
+    }
+    setState(() => _sending = true);
+    try {
+      await _db.rpc('send_support_message', params: {
+        'p_thread_id': widget.threadId,
+        'p_message': text,
+      });
+      _message.clear();
+      await _load();
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Xabar yuborilmadi: $e')));
+    } finally {
+      if (mounted) setState(() => _sending = false);
+      if (mounted && _reloadQueued) {
+        _reloadQueued = false;
+        Future<void>.delayed(Duration.zero, _load);
+      }
+    }
+  }
+
+  Future<void> _closeThread() async {
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Murojaatni yopasizmi?'),
+        content: const Text('Yopilgandan keyin bu suhbatga yangi xabar yuborib bo‘lmaydi.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Bekor qilish')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Yopish')),
+        ],
+      ),
+    );
+    if (confirm != true) return;
+    try {
+      await _db.rpc('close_support_thread', params: {
+        'p_thread_id': widget.threadId,
+      });
+      await _load();
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Murojaat yopilmadi: $e')));
+    }
+  }
+
+  String _date(dynamic value) {
+    final date = DateTime.tryParse(value?.toString() ?? '');
+    if (date == null) return '';
+    final local = date.toLocal();
+    return '${local.day.toString().padLeft(2, '0')}.${local.month.toString().padLeft(2, '0')} '
+      '${local.hour.toString().padLeft(2, '0')}:${local.minute.toString().padLeft(2, '0')}';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final uid = _db.auth.currentUser?.id;
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Murojaat suhbati'),
+        actions: [
+          if (!_closed)
+            IconButton(tooltip: 'Murojaatni yopish',
+              onPressed: _closeThread, icon: const Icon(Icons.check_circle_outline)),
+        ],
+      ),
+      body: Column(children: [
+        if (_closed)
+          const MaterialBanner(
+            content: Text('Bu murojaat yopilgan. Yangi murojaat ochishingiz mumkin.'),
+            actions: [SizedBox.shrink()],
+          ),
+        Expanded(child: _loading
+          ? const Center(child: CircularProgressIndicator())
+          : _error != null
+            ? Center(child: Padding(padding: const EdgeInsets.all(20),
+                child: Text('Suhbatni yuklash xatosi: $_error')))
+            : _messages.isEmpty
+              ? const Center(child: Text('Hozircha xabarlar yo‘q.'))
+              : ListView.builder(
+                  padding: const EdgeInsets.all(12),
+                  itemCount: _messages.length,
+                  itemBuilder: (context, index) {
+                    final item = _messages[index];
+                    final mine = item['sender_id']?.toString() == uid;
+                    return Align(
+                      alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
+                      child: Container(
+                        constraints: BoxConstraints(
+                          maxWidth: MediaQuery.of(context).size.width * .82),
+                        margin: const EdgeInsets.only(bottom: 9),
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: mine
+                            ? Theme.of(context).colorScheme.primaryContainer
+                            : Theme.of(context).colorScheme.surfaceContainerHighest,
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text((item['body'] ?? '').toString()),
+                            const SizedBox(height: 5),
+                            Text(_date(item['created_at']),
+                              style: Theme.of(context).textTheme.labelSmall),
+                          ],
+                        ),
+                      ),
+                    );
+                  },
+                )),
+        if (!_closed)
+          SafeArea(top: false, child: Padding(
+            padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
+            child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+              Expanded(child: TextField(
+                controller: _message,
+                minLines: 1, maxLines: 4, maxLength: 2000,
+                textCapitalization: TextCapitalization.sentences,
+                decoration: const InputDecoration(
+                  hintText: 'Xabar yozing...',
+                  border: OutlineInputBorder(),
+                  counterText: '',
+                ),
+                onSubmitted: (_) => _send(),
+              )),
+              const SizedBox(width: 8),
+              IconButton.filled(
+                onPressed: _sending ? null : _send,
+                icon: _sending
+                  ? const SizedBox(width: 18, height: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2))
+                  : const Icon(Icons.send_rounded),
+              ),
+            ]),
+          )),
+      ]),
+    );
+  }
+}
+
 class ProfilePage extends StatefulWidget {
   const ProfilePage({super.key, required this.courierMode});
   final ValueNotifier<bool> courierMode;
@@ -2229,6 +2750,18 @@ class _ProfilePageState extends State<ProfilePage> {
             ),
           ),
         ),
+        Card(
+          child: ListTile(
+            leading: const Icon(Icons.support_agent),
+            title: const Text('Yordam va aloqa',
+              style: TextStyle(fontWeight: FontWeight.w700)),
+            subtitle: const Text('Savol yoki muammo bo‘yicha murojaat yuboring.'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => Navigator.push<void>(context,
+              MaterialPageRoute(builder: (_) => const SupportHomePage())),
+          ),
+        ),
+        const SizedBox(height: 8),
         if (!_loading && _error == null) ...[
           const SizedBox(height: 14),
           Card(
@@ -2365,6 +2898,8 @@ class _AdminPageState extends State<AdminPage> with WidgetsBindingObserver {
   SupabaseClient get _db => Supabase.instance.client;
   bool _loading = true;
   bool _loadingRequest = false;
+  bool _adminReloadQueued = false;
+  RealtimeChannel? _adminRealtimeChannel;
   bool _authorized = false;
   String? _error;
   List<Map<String, dynamic>> _couriers = [];
@@ -2381,6 +2916,8 @@ class _AdminPageState extends State<AdminPage> with WidgetsBindingObserver {
   List<Map<String, dynamic>> _allProfiles = [];
   List<Map<String, dynamic>> _auditLogs = [];
   List<Map<String, dynamic>> _deletedOrders = [];
+  List<Map<String, dynamic>> _supportThreads = [];
+  List<Map<String, dynamic>> _adminNotifications = [];
   Map<String, dynamic> _summary = {};
 
   bool get _canManageOrders => const ['super_admin', 'admin', 'operator'].contains(_staffRole);
@@ -2402,13 +2939,53 @@ class _AdminPageState extends State<AdminPage> with WidgetsBindingObserver {
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    final channel = _adminRealtimeChannel;
+    if (channel != null) {
+      _db.removeChannel(channel);
+      _adminRealtimeChannel = null;
+    }
     super.dispose();
+  }
+
+  void _subscribeToAdminEvents() {
+    if (_adminRealtimeChannel != null) return;
+    final uid = _db.auth.currentUser?.id;
+    if (uid == null) return;
+    _adminRealtimeChannel = _db.channel('admin-center-$uid')
+      .onPostgresChanges(
+        event: PostgresChangeEvent.all,
+        schema: 'public',
+        table: 'notifications',
+        callback: (_) => _queueAdminReload(),
+      )
+      .onPostgresChanges(
+        event: PostgresChangeEvent.all,
+        schema: 'public',
+        table: 'support_threads',
+        callback: (_) => _queueAdminReload(),
+      )
+      .onPostgresChanges(
+        event: PostgresChangeEvent.insert,
+        schema: 'public',
+        table: 'support_messages',
+        callback: (_) => _queueAdminReload(),
+      )
+      .subscribe();
+  }
+
+  void _queueAdminReload() {
+    if (!mounted) return;
+    if (_loadingRequest) {
+      _adminReloadQueued = true;
+      return;
+    }
+    _load();
   }
 
   Future<void> _load() async {
     if (!mounted || _loadingRequest) return;
     _loadingRequest = true;
-    setState(() { _loading = true; _authorized = false; _error = null; _couriers = []; _orders = []; _regions = []; _cities = []; _tariffs = []; _staff = []; _allProfiles = []; _auditLogs = []; _deletedOrders = []; _summary = {}; });
+    setState(() { _loading = true; _authorized = false; _error = null; _couriers = []; _orders = []; _regions = []; _cities = []; _tariffs = []; _staff = []; _allProfiles = []; _auditLogs = []; _deletedOrders = []; _supportThreads = []; _adminNotifications = []; _summary = {}; });
     try {
       // Himoya ikki qatlamli: tab mijoz/kuryerga ko‘rinmaydi,
       // sahifaning o‘zi ham serverdagi rolni qayta tekshiradi.
@@ -2440,6 +3017,8 @@ class _AdminPageState extends State<AdminPage> with WidgetsBindingObserver {
             _allProfiles = [];
             _auditLogs = [];
             _deletedOrders = [];
+            _supportThreads = [];
+            _adminNotifications = [];
             _summary = {};
           });
         }
@@ -2449,6 +3028,7 @@ class _AdminPageState extends State<AdminPage> with WidgetsBindingObserver {
         _authorized = true;
         _staffRole = role;
       });
+      _subscribeToAdminEvents();
       final results = await Future.wait<dynamic>([
         _db.from('profiles')
           .select('id, full_name, phone, city, courier_review, is_available, created_at')
@@ -2475,6 +3055,15 @@ class _AdminPageState extends State<AdminPage> with WidgetsBindingObserver {
             : Future.value(<Map<String, dynamic>>[]),
         _db.rpc('admin_dashboard_summary'),
         _db.from('service_cities').select('id, region_id, name_uz, name_ru, is_active').order('name_uz'),
+        _db.from('support_threads')
+          .select('id, user_id, subject, status, created_at, updated_at')
+          .order('updated_at', ascending: false)
+          .limit(50),
+        _db.from('notifications')
+          .select('id, order_id, support_thread_id, notification_type, title, body, is_read, created_at')
+          .eq('recipient_id', uid)
+          .order('created_at', ascending: false)
+          .limit(50),
       ]);
       List<Map<String, dynamic>> auditRows = [];
       List<Map<String, dynamic>> deletedRows = [];
@@ -2498,6 +3087,8 @@ class _AdminPageState extends State<AdminPage> with WidgetsBindingObserver {
         _allProfiles = List<Map<String, dynamic>>.from(results[5] as List);
         _summary = Map<String, dynamic>.from(results[6] as Map);
         _cities = List<Map<String, dynamic>>.from(results[7] as List);
+        _supportThreads = List<Map<String, dynamic>>.from(results[8] as List);
+        _adminNotifications = List<Map<String, dynamic>>.from(results[9] as List);
         _auditLogs = auditRows;
         _deletedOrders = deletedRows;
       });
@@ -2506,6 +3097,45 @@ class _AdminPageState extends State<AdminPage> with WidgetsBindingObserver {
     } finally {
       _loadingRequest = false;
       if (mounted) setState(() => _loading = false);
+      if (mounted && _adminReloadQueued) {
+        _adminReloadQueued = false;
+        Future<void>.delayed(Duration.zero, _load);
+      }
+    }
+  }
+
+  Future<void> _markAdminNotificationRead(String id) async {
+    final uid = _db.auth.currentUser?.id;
+    if (uid == null) return;
+    try {
+      await _db.from('notifications')
+        .update({'is_read': true})
+        .eq('id', id)
+        .eq('recipient_id', uid);
+      if (mounted) setState(() {
+        final index = _adminNotifications.indexWhere((item) => item['id']?.toString() == id);
+        if (index >= 0) _adminNotifications[index]['is_read'] = true;
+      });
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Administrator xabarini o‘qilgan qilish xatosi: $e')));
+    }
+  }
+
+  Future<void> _markAllAdminNotificationsRead() async {
+    final uid = _db.auth.currentUser?.id;
+    if (uid == null) return;
+    try {
+      await _db.from('notifications')
+        .update({'is_read': true})
+        .eq('recipient_id', uid)
+        .eq('is_read', false);
+      if (mounted) setState(() {
+        for (final item in _adminNotifications) { item['is_read'] = true; }
+      });
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Administrator xabarlarini yangilash xatosi: $e')));
     }
   }
 
@@ -3310,6 +3940,73 @@ class _AdminPageState extends State<AdminPage> with WidgetsBindingObserver {
                 '${_money(_summary['month_completed_order_value_uzs'])} so‘m',
                 Icons.calendar_month_outlined,
               ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          ExpansionTile(
+            leading: const Icon(Icons.notifications_active_outlined),
+            title: Text('Administrator xabarlari (${_adminNotifications.where((item) => item['is_read'] != true).length} ta yangi)'),
+            subtitle: const Text('Yangi buyurtmalar va murojaatlarga javoblar'),
+            children: [
+              if (_adminNotifications.any((item) => item['is_read'] != true))
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: TextButton(
+                    onPressed: _markAllAdminNotificationsRead,
+                    child: const Text('Barchasini o‘qilgan qilish'),
+                  ),
+                ),
+              if (_adminNotifications.isEmpty)
+                const ListTile(title: Text('Hozircha administrator xabarlari yo‘q.')),
+              for (final item in _adminNotifications)
+                ListTile(
+                  leading: Icon(
+                    item['is_read'] == true ? Icons.notifications_none : Icons.notifications_active,
+                    color: item['is_read'] == true ? null : Theme.of(context).colorScheme.primary,
+                  ),
+                  title: Text((item['title'] ?? 'Xabar').toString(),
+                    style: TextStyle(fontWeight: item['is_read'] == true
+                      ? FontWeight.normal : FontWeight.w800)),
+                  subtitle: Text((item['body'] ?? '').toString()),
+                  onTap: () async {
+                    if (item['is_read'] != true) {
+                      await _markAdminNotificationRead(item['id'].toString());
+                    }
+                    final supportId = item['support_thread_id']?.toString();
+                    if (supportId != null && supportId.isNotEmpty && mounted) {
+                      await Navigator.push<void>(context, MaterialPageRoute(
+                        builder: (_) => SupportConversationPage(threadId: supportId)));
+                      if (mounted) await _load();
+                    } else {
+                      final orderId = item['order_id']?.toString();
+                      final matches = _orders.where((order) => order['id']?.toString() == orderId);
+                      if (matches.isNotEmpty) _manageOrder(matches.first);
+                    }
+                  },
+                ),
+            ],
+          ),
+          ExpansionTile(
+            leading: const Icon(Icons.support_agent),
+            title: Text('Mijozlar murojaatlari (${_supportThreads.length})'),
+            subtitle: const Text('Mijoz va kuryerlar bilan ilova ichida yozishmalar'),
+            children: [
+              if (_supportThreads.isEmpty)
+                const ListTile(title: Text('Yangi murojaatlar yo‘q.')),
+              for (final thread in _supportThreads)
+                ListTile(
+                  leading: Icon(thread['status'] == 'open'
+                    ? Icons.chat_bubble_outline : Icons.task_alt),
+                  title: Text((thread['subject'] ?? 'Murojaat').toString()),
+                  subtitle: Text(thread['status'] == 'open' ? 'Ochiq' : 'Yopilgan'),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () async {
+                    await Navigator.push<void>(context, MaterialPageRoute(
+                      builder: (_) => SupportConversationPage(
+                        threadId: thread['id'].toString())));
+                    if (mounted) await _load();
+                  },
+                ),
             ],
           ),
           const SizedBox(height: 12),
