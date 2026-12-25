@@ -5,7 +5,7 @@ create table if not exists public.courier_locations (
   latitude double precision not null check (latitude between -90 and 90),
   longitude double precision not null check (longitude between -180 and 180),
   accuracy_m double precision check (accuracy_m is null or accuracy_m between 0 and 10000),
-  recorded_at timestamptz not null default now()
+  recorded_at timestamptz not null default pg_catalog.now()
 );
 create index if not exists courier_locations_courier_id_idx on public.courier_locations(courier_id);
 alter table public.courier_locations enable row level security;
@@ -17,27 +17,30 @@ using (
   exists (
     select 1 from public.orders o
     where o.id = courier_locations.order_id
-      and o.courier_id = auth.uid()
+      and o.courier_id = (select auth.uid())
       and o.deleted_at is null
-      and o.status in ('assigned','picked_up','in_transit','awaiting_confirmation')
+      and o.status in ('assigned','picked_up','in_transit')
   )
   or exists (
     select 1 from public.orders o
     where o.id = courier_locations.order_id
-      and o.customer_id = auth.uid()
+      and o.customer_id = (select auth.uid())
       and o.deleted_at is null
-      and o.status in ('assigned','picked_up','in_transit','awaiting_confirmation')
+      and o.status in ('assigned','picked_up','in_transit')
   )
   or exists (
     select 1 from public.orders o
     where o.id = courier_locations.order_id
       and o.deleted_at is null
+      and o.status in ('assigned','picked_up','in_transit')
       and public.has_staff_role(array['super_admin','admin','operator','supervisor'])
   )
 );
 
-revoke insert, update, delete on public.courier_locations from anon, authenticated;
-grant select on public.courier_locations to authenticated;
+-- Authenticated users may read only rows allowed by RLS; all writes go through
+-- the scoped SECURITY DEFINER RPC. Do not leave inherited table write grants.
+revoke all on table public.courier_locations from public, anon, authenticated;
+grant select on table public.courier_locations to authenticated;
 
 create or replace function public.update_my_courier_location(
   p_order_id uuid,
@@ -48,11 +51,13 @@ create or replace function public.update_my_courier_location(
 language plpgsql
 security definer
 set search_path = ''
-as $$
+as $function$
 declare
   v_uid uuid := (select auth.uid());
 begin
-  if v_uid is null then raise exception 'Authentication required'; end if;
+  if v_uid is null then
+    raise exception 'Authentication required';
+  end if;
   if p_latitude is null or p_longitude is null
      or p_latitude < -90 or p_latitude > 90
      or p_longitude < -180 or p_longitude > 180 then
@@ -62,18 +67,27 @@ begin
     raise exception 'Invalid accuracy';
   end if;
 
+  -- Verify both the live assignment and the courier's current eligibility.
+  -- A courier rejected after assignment must no longer send location updates.
   if not exists (
-    select 1 from public.orders o
+    select 1
+    from public.orders o
+    join public.profiles p on p.id = o.courier_id
     where o.id = p_order_id
       and o.courier_id = v_uid
       and o.deleted_at is null
       and o.status in ('assigned','picked_up','in_transit')
+      and (p.role = 'courier'::public.app_role or p.courier_enabled = true)
+      and p.courier_review in (
+        'pending'::public.courier_review_status,
+        'approved'::public.courier_review_status
+      )
   ) then
-    raise exception 'No active assigned delivery';
+    raise exception 'No eligible active assigned delivery';
   end if;
 
   insert into public.courier_locations(order_id,courier_id,latitude,longitude,accuracy_m,recorded_at)
-  values (p_order_id,v_uid,p_latitude,p_longitude,p_accuracy_m,now())
+  values (p_order_id,v_uid,p_latitude,p_longitude,p_accuracy_m,pg_catalog.now())
   on conflict (order_id) do update
     set courier_id = excluded.courier_id,
         latitude = excluded.latitude,
@@ -82,12 +96,13 @@ begin
         recorded_at = excluded.recorded_at;
   return true;
 end;
-$$;
+$function$;
+
 revoke all on function public.update_my_courier_location(uuid,double precision,double precision,double precision) from public, anon;
 grant execute on function public.update_my_courier_location(uuid,double precision,double precision,double precision) to authenticated;
 
 -- Realtime is used only for the current order's latest location.
-do $$
+do $function$
 begin
   if not exists (
     select 1 from pg_publication_tables
@@ -97,4 +112,5 @@ begin
   ) then
     alter publication supabase_realtime add table public.courier_locations;
   end if;
-end $$;
+end
+$function$;
