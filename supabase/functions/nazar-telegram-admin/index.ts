@@ -84,10 +84,19 @@ Deno.serve(async (req: Request) => {
       return json({ ok: true, message: "Sinov xabari yuborildi." });
     }
     if (action === "get_settings") {
-      const { data, error } = await admin.from("telegram_bot_settings").select("notify_new_order,notify_courier_assigned,notify_order_completed,updated_at").eq("id", true).single();
+      const { data, error } = await admin.from("telegram_bot_settings").select("notify_new_order,notify_courier_assigned,notify_order_completed,notify_order_progress,updated_at").eq("id", true).single();
       if (error) throw error;
       const { data: logs } = await admin.from("telegram_bot_admin_logs").select("action,success,detail,created_at").order("created_at", { ascending: false }).limit(20);
-      return json({ ok: true, settings: data, logs: logs ?? [] });
+      const queueStatuses = ["pending", "processing", "sent", "failed", "skipped"];
+      const queueEntries = await Promise.all(queueStatuses.map(async (status) => {
+        const { count, error: countError } = await admin
+          .from("telegram_notification_outbox")
+          .select("id", { count: "exact", head: true })
+          .eq("status", status);
+        if (countError) throw countError;
+        return [status, count ?? 0] as const;
+      }));
+      return json({ ok: true, settings: data, logs: logs ?? [], queue: Object.fromEntries(queueEntries) });
     }
     if (action === "save_settings") {
       const patch = {
@@ -95,6 +104,7 @@ Deno.serve(async (req: Request) => {
         notify_new_order: input.notify_new_order === true,
         notify_courier_assigned: input.notify_courier_assigned === true,
         notify_order_completed: input.notify_order_completed === true,
+        notify_order_progress: input.notify_order_progress === true,
         updated_at: new Date().toISOString(),
         updated_by: userData.user.id,
       };
