@@ -37,3 +37,7 @@
 ## Operational note
 
 The database schema and application code must be deployed together. Until the migration is applied and approved route tariffs are configured, customer order creation for these routes will be blocked with a clear missing-tariff error. No production migration is applied by this QA document.
+
+## Migration dependency
+
+Apply this migration only after the security and administrator migrations from PR #18, PR #19, and PR #21 have been merged in the documented order. Do not execute it against production before those prerequisites.
