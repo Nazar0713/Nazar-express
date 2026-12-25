@@ -4,6 +4,7 @@ on:
   pull_request:
     branches:
       - main
+      - feature/phase5-pricing-service-areas
     paths:
       - 'mobile/**'
       - '.github/workflows/flutter-checks.yml'

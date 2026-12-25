@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'map_page.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -671,6 +672,7 @@ class _HomePageState extends State<HomePage> {
   late final ValueNotifier<bool> _courierMode =
       ValueNotifier<bool>(widget.initialCourierMode);
   bool _hasCourier = false;
+  int _unreadNotificationCount = 0;
 
   SupabaseClient get _client => Supabase.instance.client;
 
@@ -691,6 +693,12 @@ class _HomePageState extends State<HomePage> {
       _courierMode.value = widget.initialCourierMode && _hasCourier;
     } catch (_) {
       // Profil yuklanmasa, mijoz ko‘rinishi saqlanadi.
+    }
+  }
+
+  void _updateUnreadNotificationCount(int count) {
+    if (mounted && _unreadNotificationCount != count) {
+      setState(() => _unreadNotificationCount = count);
     }
   }
 
@@ -835,7 +843,10 @@ class _HomePageState extends State<HomePage> {
                   onCreateOrder: _openCreateOrder,
                 ),
                 OrdersPage(courierMode: _courierMode),
-                const NotificationsPage(),
+                NotificationsPage(
+                  onUnreadCountChanged: _updateUnreadNotificationCount,
+                  onOpenOrders: () => setState(() => _tab = 1),
+                ),
                 ProfilePage(courierMode: _courierMode),
                 const MapPage(),
               ],
@@ -855,9 +866,17 @@ class _HomePageState extends State<HomePage> {
               icon: Icon(Icons.inventory_2_outlined),
               selectedIcon: Icon(Icons.inventory_2),
               label: 'Buyurtmalar'),
-          const NavigationDestination(
-              icon: Icon(Icons.notifications_none),
-              selectedIcon: Icon(Icons.notifications),
+          NavigationDestination(
+              icon: Badge(
+                isLabelVisible: _unreadNotificationCount > 0,
+                label: Text(_unreadNotificationCount > 99 ? '99+' : '$_unreadNotificationCount'),
+                child: const Icon(Icons.notifications_none),
+              ),
+              selectedIcon: Badge(
+                isLabelVisible: _unreadNotificationCount > 0,
+                label: Text(_unreadNotificationCount > 99 ? '99+' : '$_unreadNotificationCount'),
+                child: const Icon(Icons.notifications),
+              ),
               label: 'Xabarlar'),
           const NavigationDestination(
               icon: Icon(Icons.person_outline),
@@ -1189,52 +1208,6 @@ class _OrdersPageState extends State<OrdersPage> {
     }
   }
 
-  Future<void> confirmDelivery(String id) async {
-    if (busy) return;
-    final codeController = TextEditingController();
-    final code = await showDialog<String>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Yetkazib berishni tasdiqlash'),
-        content: TextField(
-          controller: codeController,
-          autofocus: true,
-          textCapitalization: TextCapitalization.characters,
-          maxLength: 8,
-          decoration: const InputDecoration(
-            labelText: 'Qabul qiluvchining 8 belgili kodi',
-            hintText: 'Masalan: 1A2B3C4D',
-          ),
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Bekor qilish')),
-          FilledButton(onPressed: () => Navigator.pop(ctx, codeController.text.trim()), child: const Text('Tasdiqlash')),
-        ],
-      ),
-    );
-    codeController.dispose();
-    if (code == null || code.trim().isEmpty || !mounted) return;
-    setState(() => busy = true);
-    try {
-      final result = await db.rpc('confirm_delivery_code', params: {
-        'p_order_id': id,
-        'p_code': code.trim().toUpperCase(),
-      });
-      final data = Map<String, dynamic>.from(result as Map);
-      if (data['success'] != true) {
-        throw Exception((data['message'] ?? 'Tasdiqlash amalga oshmadi').toString());
-      }
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Yetkazib berish tasdiqlandi.')));
-      await load();
-    } catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Tasdiqlash xatosi: $e')));
-    } finally {
-      if (mounted) setState(() => busy = false);
-    }
-  }
-
   Future<void> cancelCustomerOrder(String id) async {
     if (busy) return;
     final confirmed = await showDialog<bool>(
@@ -1291,7 +1264,7 @@ class _OrdersPageState extends State<OrdersPage> {
   String statusText(String s) => const {
     'pending':'Yangi buyurtma','assigned':'Kuryer biriktirilgan',
     'picked_up':'Jo‘natma olindi','in_transit':'Yo‘lda',
-    'awaiting_confirmation':'Yetkazish tasdig‘i kutilmoqda',
+    'awaiting_confirmation':'Yetkazish yakunlanishi kutilmoqda',
     'completed':'Yakunlangan','cancelled':'Bekor qilingan','failed':'Yetkazilmadi'
   }[s] ?? s;
 
@@ -1384,16 +1357,13 @@ class _OrdersPageState extends State<OrdersPage> {
                 onPressed: busy ? null : () => advanceStatus(id, 'in_transit'),
                 icon: const Icon(Icons.local_shipping_outlined),
                 label: const Text('Yo‘lga chiqdi'))),
-            if (isCourier && o['courier_id'] == db.auth.currentUser?.id && s == 'in_transit')
+            if (isCourier &&
+                o['courier_id'] == db.auth.currentUser?.id &&
+                (s == 'in_transit' || s == 'awaiting_confirmation'))
               SizedBox(width: double.infinity, child: FilledButton.icon(
-                onPressed: busy ? null : () => advanceStatus(id, 'awaiting_confirmation'),
+                onPressed: busy ? null : () => advanceStatus(id, 'completed'),
                 icon: const Icon(Icons.check_circle_outline),
-                label: const Text('Qabul qiluvchiga topshirildi'))),
-            if (isCourier && o['courier_id'] == db.auth.currentUser?.id && s == 'awaiting_confirmation')
-              SizedBox(width: double.infinity, child: FilledButton.icon(
-                onPressed: busy ? null : () => confirmDelivery(id),
-                icon: const Icon(Icons.password_outlined),
-                label: const Text('Tasdiqlash kodini kiritish'))),
+                label: const Text('Yetkazib berildi'))),
           ])));
         },
       )),
@@ -1411,26 +1381,39 @@ class _OrderText extends StatelessWidget {
 }
 
 class NotificationsPage extends StatefulWidget {
-  const NotificationsPage({super.key});
+  const NotificationsPage({
+    super.key,
+    this.onUnreadCountChanged,
+    this.onOpenOrders,
+  });
+  final ValueChanged<int>? onUnreadCountChanged;
+  final VoidCallback? onOpenOrders;
 
   @override
   State<NotificationsPage> createState() => _NotificationsPageState();
 }
 
-class _NotificationsPageState extends State<NotificationsPage> {
+class _NotificationsPageState extends State<NotificationsPage> with WidgetsBindingObserver {
   bool _loading = true;
   bool _busy = false;
   String? _error;
   List<Map<String, dynamic>> _items = [];
   bool _loadingRequest = false;
+  bool _reloadPending = false;
   RealtimeChannel? _notificationsChannel;
   SupabaseClient get _db => Supabase.instance.client;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _load();
     _subscribeToNotifications();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _load();
   }
 
   void _subscribeToNotifications() {
@@ -1451,6 +1434,7 @@ class _NotificationsPageState extends State<NotificationsPage> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     final channel = _notificationsChannel;
     if (channel != null) {
       _db.removeChannel(channel);
@@ -1460,7 +1444,11 @@ class _NotificationsPageState extends State<NotificationsPage> {
   }
 
   Future<void> _load() async {
-    if (!mounted || _busy || _loadingRequest) return;
+    if (!mounted) return;
+    if (_busy || _loadingRequest) {
+      _reloadPending = true;
+      return;
+    }
     _loadingRequest = true;
     setState(() { _loading = true; _error = null; });
     try {
@@ -1475,11 +1463,18 @@ class _NotificationsPageState extends State<NotificationsPage> {
       setState(() {
         _items = List<Map<String, dynamic>>.from(rows);
       });
+      widget.onUnreadCountChanged?.call(
+        _items.where((item) => item['is_read'] != true).length,
+      );
     } catch (e) {
       if (mounted) setState(() => _error = e.toString());
     } finally {
       _loadingRequest = false;
       if (mounted) setState(() => _loading = false);
+      if (mounted && _reloadPending) {
+        _reloadPending = false;
+        Future<void>.microtask(_load);
+      }
     }
   }
 
@@ -1498,12 +1493,19 @@ class _NotificationsPageState extends State<NotificationsPage> {
           final i = _items.indexWhere((item) => item['id'] == id);
           if (i >= 0) _items[i]['is_read'] = true;
         });
+        widget.onUnreadCountChanged?.call(
+          _items.where((item) => item['is_read'] != true).length,
+        );
       }
     } catch (e) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('Xabarni yangilash xatosi: $e')));
     } finally {
       if (mounted) setState(() => _busy = false);
+      if (mounted && _reloadPending) {
+        _reloadPending = false;
+        await _load();
+      }
     }
   }
 
@@ -1517,14 +1519,21 @@ class _NotificationsPageState extends State<NotificationsPage> {
           .update({'is_read': true})
           .eq('recipient_id', user.id)
           .eq('is_read', false);
-      if (mounted) setState(() {
-        for (final item in _items) { item['is_read'] = true; }
-      });
+      if (mounted) {
+        setState(() {
+          for (final item in _items) { item['is_read'] = true; }
+        });
+        widget.onUnreadCountChanged?.call(0);
+      }
     } catch (e) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('Xabarlarni yangilash xatosi: $e')));
     } finally {
       if (mounted) setState(() => _busy = false);
+      if (mounted && _reloadPending) {
+        _reloadPending = false;
+        await _load();
+      }
     }
   }
 
@@ -1620,7 +1629,10 @@ class _NotificationsPageState extends State<NotificationsPage> {
                           ),
                           trailing: read ? null : const Icon(
                             Icons.circle, size: 10, color: Color(0xFF1769D2)),
-                          onTap: read ? null : () => _markRead(item['id'].toString()),
+                          onTap: () async {
+                            if (!read) await _markRead(item['id'].toString());
+                            if (mounted) widget.onOpenOrders?.call();
+                          },
                         ),
                       );
                     },
@@ -2032,6 +2044,8 @@ class _ProfilePageState extends State<ProfilePage> {
   bool _busy = false;
   bool _available = false;
   bool _hasCourier = false;
+  bool _telegramBusy = false;
+  bool _telegramLinked = false;
   String _role = 'customer';
   String _review = 'pending';
   String? _error;
@@ -2069,10 +2083,121 @@ class _ProfilePageState extends State<ProfilePage> {
         _phone.text = (p['phone'] ?? '').toString();
         _city.text = (p['city'] ?? '').toString();
       });
+      await _refreshTelegramStatus();
     } catch (e) {
       if (mounted) setState(() => _error = e.toString());
     } finally {
       if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  Future<void> _refreshTelegramStatus() async {
+    try {
+      final response = await _db.functions.invoke(
+        'telegram-link',
+        body: {'action': 'status'},
+      );
+      final data = Map<String, dynamic>.from(response.data as Map);
+      if (mounted && response.status >= 200 && response.status < 300 && data['ok'] == true) {
+        setState(() => _telegramLinked = data['linked'] == true);
+      }
+    } catch (_) {
+      // Telegram is optional; profile access must continue if its function is not configured.
+    }
+  }
+
+  Future<void> _createTelegramLink() async {
+    if (_telegramBusy) return;
+    setState(() => _telegramBusy = true);
+    try {
+      final response = await _db.functions.invoke(
+        'telegram-link',
+        body: {'action': 'create_link'},
+      );
+      final data = Map<String, dynamic>.from(response.data as Map);
+      final link = data['deep_link']?.toString() ?? '';
+      if (response.status < 200 || response.status >= 300 ||
+          data['ok'] != true || !link.startsWith('https://t.me/')) {
+        throw Exception(data['error'] ?? 'Telegram havolasini yaratib bo‘lmadi.');
+      }
+      if (!mounted) return;
+      await showDialog<void>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: const Text('Telegram’ni bog‘lash'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text('Havola 10 daqiqa amal qiladi. Uni Telegram’da ochib, botdagi Start tugmasini bosing.'),
+              const SizedBox(height: 12),
+              SelectableText(link),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const Text('Yopish'),
+            ),
+            FilledButton.icon(
+              onPressed: () async {
+                await Clipboard.setData(ClipboardData(text: link));
+                if (dialogContext.mounted) Navigator.pop(dialogContext);
+                if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(content: Text('Telegram havolasi nusxalandi.')),
+                );
+              },
+              icon: const Icon(Icons.copy),
+              label: const Text('Havolani nusxalash'),
+            ),
+          ],
+        ),
+      );
+    } catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Telegram bog‘lash xatosi: $error')),
+      );
+    } finally {
+      if (mounted) setState(() => _telegramBusy = false);
+    }
+  }
+
+  Future<void> _unlinkTelegram() async {
+    if (_telegramBusy) return;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Telegramni uzish'),
+        content: const Text('Telegram orqali buyurtma xabarlari kelishi to‘xtaydi. Davom etasizmi?'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Bekor qilish')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Uzish')),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+    setState(() => _telegramBusy = true);
+    try {
+      final response = await _db.functions.invoke(
+        'telegram-link',
+        body: {'action': 'unlink'},
+      );
+      final data = Map<String, dynamic>.from(response.data as Map);
+      if (response.status < 200 || response.status >= 300 || data['ok'] != true) {
+        throw Exception(data['error'] ?? 'Telegram akkauntini uzib bo‘lmadi.');
+      }
+      if (mounted) {
+        setState(() => _telegramLinked = false);
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Telegram akkaunti uzildi.')),
+        );
+      }
+    } catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Telegramni uzish xatosi: $error')),
+      );
+    } finally {
+      if (mounted) setState(() => _telegramBusy = false);
     }
   }
 
@@ -2231,6 +2356,35 @@ class _ProfilePageState extends State<ProfilePage> {
         ),
         if (!_loading && _error == null) ...[
           const SizedBox(height: 14),
+          Card(
+            child: ListTile(
+              leading: const Icon(Icons.telegram, color: Color(0xFF229ED9), size: 30),
+              title: Text(_telegramLinked ? 'Telegram akkaunti ulangan' : 'Telegram akkauntini bog‘lash',
+                style: const TextStyle(fontWeight: FontWeight.w800)),
+              subtitle: Text(_telegramLinked
+                ? 'Buyurtma bildirishnomalari Telegram’ga yuboriladi.'
+                : 'Buyurtma bildirishnomalarini Telegram orqali olish uchun.'),
+              trailing: _telegramBusy
+                ? const SizedBox(width: 22, height: 22,
+                    child: CircularProgressIndicator(strokeWidth: 2))
+                : Row(mainAxisSize: MainAxisSize.min, children: [
+                    IconButton(
+                      tooltip: 'Ulanish holatini tekshirish',
+                      onPressed: _refreshTelegramStatus,
+                      icon: const Icon(Icons.refresh),
+                    ),
+                    if (_telegramLinked)
+                      IconButton(
+                        tooltip: 'Telegramni uzish',
+                        onPressed: _unlinkTelegram,
+                        icon: const Icon(Icons.link_off),
+                      )
+                    else
+                      const Icon(Icons.link),
+                  ]),
+              onTap: _telegramBusy || _telegramLinked ? null : _createTelegramLink,
+            ),
+          ),
           Card(
             child: Padding(
               padding: const EdgeInsets.all(14),
@@ -3196,7 +3350,7 @@ class _AdminPageState extends State<AdminPage> with WidgetsBindingObserver {
       'assigned': 'Kuryer biriktirilgan',
       'picked_up': 'Olib ketildi',
       'in_transit': 'Yo‘lda',
-      'awaiting_confirmation': 'Tasdiq kutilmoqda',
+      'awaiting_confirmation': 'Yakunlash kutilmoqda',
       'completed': 'Yakunlangan',
       'cancelled': 'Bekor qilingan',
       'failed': 'Muvaffaqiyatsiz',
@@ -3266,6 +3420,8 @@ class _AdminPageState extends State<AdminPage> with WidgetsBindingObserver {
               icon: const Icon(Icons.refresh), tooltip: 'Yangilash'),
           ]),
           const Text('Nazar Express boshqaruv markazi'),
+          if (_staffRole == 'super_admin' || _staffRole == 'admin')
+            const TelegramAdminCard(),
           const Padding(
             padding: EdgeInsets.only(top: 4),
             child: Text(
@@ -3415,7 +3571,7 @@ class _AdminPageState extends State<AdminPage> with WidgetsBindingObserver {
               DropdownMenuItem(value: 'assigned', child: Text('Kuryer biriktirilgan')),
               DropdownMenuItem(value: 'picked_up', child: Text('Olib ketildi')),
               DropdownMenuItem(value: 'in_transit', child: Text('Yo‘lda')),
-              DropdownMenuItem(value: 'awaiting_confirmation', child: Text('Tasdiq kutilmoqda')),
+              DropdownMenuItem(value: 'awaiting_confirmation', child: Text('Yakunlash kutilmoqda')),
               DropdownMenuItem(value: 'completed', child: Text('Yakunlangan')),
               DropdownMenuItem(value: 'cancelled', child: Text('Bekor qilingan')),
               DropdownMenuItem(value: 'failed', child: Text('Muvaffaqiyatsiz')),
@@ -3587,6 +3743,177 @@ class _AdminPageState extends State<AdminPage> with WidgetsBindingObserver {
               ) : null,
             )),
         ],
+      ),
+    );
+  }
+}
+
+
+class TelegramAdminCard extends StatefulWidget {
+  const TelegramAdminCard({super.key});
+  @override
+  State<TelegramAdminCard> createState() => _TelegramAdminCardState();
+}
+
+class _TelegramAdminCardState extends State<TelegramAdminCard> {
+  final _chatId = TextEditingController();
+  bool _busy = false;
+  String? _error;
+  Map<String, dynamic>? _status;
+  Map<String, dynamic> _settings = {
+    'notify_new_order': true,
+    'notify_courier_assigned': true,
+    'notify_order_completed': true,
+    'notify_order_progress': true,
+  };
+  Map<String, dynamic> _queue = {};
+  List<dynamic> _logs = [];
+
+  @override
+  void initState() {
+    super.initState();
+    _refresh();
+  }
+
+  @override
+  void dispose() {
+    _chatId.dispose();
+    super.dispose();
+  }
+
+  Future<Map<String, dynamic>> _call(String action, [Map<String, dynamic> extra = const {}]) async {
+    final response = await Supabase.instance.client.functions.invoke(
+      'nazar-telegram-admin',
+      body: {'action': action, ...extra},
+    );
+    final data = Map<String, dynamic>.from(response.data as Map);
+    if (response.status < 200 || response.status >= 300 || data['ok'] != true) {
+      throw Exception(data['error'] ?? 'Telegram so‘rovi bajarilmadi.');
+    }
+    return data;
+  }
+
+  Future<void> _refresh() async {
+    if (_busy) return;
+    setState(() { _busy = true; _error = null; });
+    try {
+      final results = await Future.wait([_call('status'), _call('get_settings')]);
+      if (!mounted) return;
+      setState(() {
+        _status = results[0];
+        _settings = Map<String, dynamic>.from(results[1]['settings'] as Map);
+        _queue = Map<String, dynamic>.from(results[1]['queue'] as Map? ?? {});
+        _logs = List<dynamic>.from(results[1]['logs'] as List? ?? []);
+      });
+    } catch (error) {
+      if (mounted) setState(() => _error = error.toString());
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _run(String action, [Map<String, dynamic> extra = const {}]) async {
+    if (_busy) return;
+    setState(() { _busy = true; _error = null; });
+    try {
+      final result = await _call(action, extra);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(result['message']?.toString() ?? 'Bajarildi.')),
+        );
+      }
+    } catch (error) {
+      if (mounted) setState(() => _error = error.toString());
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+    if (mounted) await _refresh();
+  }
+
+  Future<void> _saveSettings() async => _run('save_settings', _settings);
+
+  @override
+  Widget build(BuildContext context) {
+    final bot = _status?['bot'] as Map?;
+    final webhook = _status?['webhook'] as Map?;
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [
+            const Icon(Icons.telegram, size: 28, color: Color(0xFF229ED9)),
+            const SizedBox(width: 10),
+            const Expanded(child: Text('Telegram bot boshqaruvi',
+              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800))),
+            IconButton(onPressed: _busy ? null : _refresh,
+              tooltip: 'Holatni yangilash', icon: const Icon(Icons.refresh)),
+          ]),
+          if (_busy) const LinearProgressIndicator(),
+          if (bot != null) ...[
+            Text('Bot: @${bot['username'] ?? 'noma’lum'}'),
+            Text('Webhook: ${webhook?['configured'] == true ? 'Ulangan' : 'Ulanmagan'}'),
+            Text('Kutilayotgan Telegram yangilanishlari: ${webhook?['pending_updates'] ?? 0}'),
+            if (webhook?['last_error_message'] != null)
+              Text('Oxirgi xato: ${webhook?['last_error_message']}',
+                style: TextStyle(color: Theme.of(context).colorScheme.error)),
+          ] else const Text('Bot holati hali tekshirilmagan.'),
+          if (_error != null) Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
+          ),
+          const SizedBox(height: 8),
+          OutlinedButton.icon(
+            onPressed: _busy ? null : () => _run('register_webhook'),
+            icon: const Icon(Icons.link), label: const Text('Webhookni qayta ulash')),
+          const Divider(),
+          const Text('Sinov xabari', style: TextStyle(fontWeight: FontWeight.w700)),
+          TextField(controller: _chatId, keyboardType: TextInputType.number,
+            decoration: const InputDecoration(labelText: 'Telegram chat ID')),
+          const SizedBox(height: 8),
+          FilledButton.tonalIcon(
+            onPressed: _busy ? null : () => _run('test_message', {'chat_id': _chatId.text.trim()}),
+            icon: const Icon(Icons.send), label: const Text('Sinov xabarini yuborish')),
+          const Divider(),
+          const Text('Bildirishnoma sozlamalari', style: TextStyle(fontWeight: FontWeight.w700)),
+          for (final item in const [
+            ('notify_new_order', 'Yangi buyurtma — kuryerlarga'),
+            ('notify_courier_assigned', 'Kuryer biriktirildi — mijozga'),
+            ('notify_order_progress', 'Buyurtma holati o‘zgardi — mijozga'),
+            ('notify_order_completed', 'Buyurtma yakunlandi — mijozga'),
+          ])
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: Text(item.$2),
+              value: _settings[item.$1] == true,
+              onChanged: _busy ? null : (value) => setState(() => _settings[item.$1] = value),
+            ),
+          Align(alignment: Alignment.centerRight,
+            child: FilledButton(onPressed: _busy ? null : _saveSettings,
+              child: const Text('Sozlamalarni saqlash'))),
+          if (_queue.isNotEmpty) ...[
+            const Divider(),
+            const Text('Telegram yetkazish navbati', style: TextStyle(fontWeight: FontWeight.w700)),
+            Text('Navbatda: ${_queue['pending'] ?? 0} • Jarayonda: ${_queue['processing'] ?? 0}'),
+            Text('Yuborildi: ${_queue['sent'] ?? 0} • Xatolik: ${_queue['failed'] ?? 0} • O‘tkazib yuborildi: ${_queue['skipped'] ?? 0}'),
+            OutlinedButton.icon(
+              onPressed: _busy || (_queue['failed'] ?? 0) == 0
+                ? null : () => _run('retry_failed'),
+              icon: const Icon(Icons.replay),
+              label: const Text('Xatolikdagi xabarlarni qayta yuborish'),
+            ),
+          ],
+          const Divider(),
+          const Text('Oxirgi boshqaruv amallari', style: TextStyle(fontWeight: FontWeight.w700)),
+          if (_logs.isEmpty) const Text('Hozircha jurnal yozuvlari yo‘q.'),
+          for (final entry in _logs.take(8))
+            ListTile(
+              dense: true,
+              contentPadding: EdgeInsets.zero,
+              leading: Icon(entry['success'] == true ? Icons.check_circle_outline : Icons.error_outline),
+              title: Text(entry['action']?.toString() ?? 'Amal'),
+              subtitle: Text(entry['created_at']?.toString() ?? ''),
+            ),
+        ]),
       ),
     );
   }
