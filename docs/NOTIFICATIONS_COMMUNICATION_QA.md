@@ -5,6 +5,8 @@
 2. Confirm only the notification recipient can read or mark their notification as read.
 3. Confirm the notification list updates while the app is open without manual refresh.
 4. Confirm the unread badge increments for new notifications and decrements after marking one or all as read.
+5. Confirm tapping a notification marks it read when needed and opens the user's order list.
+6. Confirm the feed refreshes after the app returns from the background.
 5. Confirm customer notifications appear after courier assignment, pickup, in-transit and completion.
 6. Confirm notification text never includes phone numbers, exact addresses, or GPS coordinates.
 
