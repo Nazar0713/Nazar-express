@@ -2341,7 +2341,7 @@ class _AdminPageState extends State<AdminPage> with WidgetsBindingObserver {
       final results = await Future.wait<dynamic>([
         _db.from('profiles')
           .select('id, full_name, phone, city, courier_review, is_available, created_at')
-          .eq('courier_enabled', true)
+          .or('role.eq.courier,courier_enabled.eq.true')
           .order('created_at', ascending: false)
           .limit(50),
         _db.from('orders')
