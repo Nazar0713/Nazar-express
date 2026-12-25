@@ -80,7 +80,7 @@ begin
   if p_weight_grams is null or p_weight_grams < 1 or p_weight_grams > 100000 then
     raise exception 'Og‘irlik 1–100000 gramm oralig‘ida bo‘lishi kerak';
   end if;
-  if p_transport_mode not in ('car', 'scooter', 'foot') then
+  if p_transport_mode is null or p_transport_mode not in ('car', 'scooter', 'foot') then
     raise exception 'Transport turi noto‘g‘ri';
   end if;
 
