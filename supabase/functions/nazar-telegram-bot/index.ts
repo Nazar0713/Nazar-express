@@ -17,6 +17,17 @@ async function sendMessage(chatId: number, message: string) {
   const result = await telegram("sendMessage", { chat_id: chatId, text: message });
   if (!result.httpOk || !result.data?.ok) console.error("Telegram sendMessage failed", result.data?.description ?? "Unknown error");
 }
+
+async function claimWebhookUpdate(updateId: number) {
+  const response = await fetch(`${SUPABASE_URL}/rest/v1/rpc/claim_telegram_update`, {
+    method: "POST",
+    headers: { "content-type": "application/json", apikey: SERVICE_ROLE_KEY, Authorization: `Bearer ${SERVICE_ROLE_KEY}` },
+    body: JSON.stringify({ p_update_id: updateId }),
+  });
+  if (!response.ok) throw new Error("Telegram update idempotency RPC failed");
+  return response.json() === true;
+}
+
 async function redeemLinkToken(token: string, chatId: number) {
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(token));
   const tokenHash = Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, "0")).join("");
@@ -49,6 +60,18 @@ Deno.serve(async (req: Request) => {
   if (req.headers.get("x-telegram-bot-api-secret-token") !== WEBHOOK_SECRET) return new Response("Unauthorized", { status: 401 });
   let update: any;
   try { update = await req.json(); } catch { return new Response("Invalid JSON", { status: 400 }); }
+  const updateId = update?.update_id;
+  if (!Number.isSafeInteger(updateId) || updateId <= 0) {
+    return new Response("Invalid update id", { status: 400 });
+  }
+  try {
+    const claimed = await claimWebhookUpdate(updateId);
+    if (!claimed) return new Response("ok", { status: 200 });
+  } catch {
+    // Fail closed: Telegram will retry when the idempotency store is unavailable.
+    return new Response("Temporary processing error", { status: 503 });
+  }
+
   const message = update?.message;
   const chatId = message?.chat?.id;
   const rawText = (message?.text ?? "").trim();
