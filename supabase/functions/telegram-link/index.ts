@@ -21,7 +21,7 @@ Deno.serve(async (req: Request) => {
     return json({ ok: false, error: "Server configuration is incomplete." }, 503);
   }
 
-  const jwt = (req.headers.get("Authorization") ?? "").replace(/^Bearer\\s+/i, "");
+  const jwt = (req.headers.get("Authorization") ?? "").replace(/^Bearer\s+/i, "");
   if (!jwt) return json({ ok: false, error: "Authentication required." }, 401);
   const authClient = createClient(url, anonKey, { global: { headers: { Authorization: `Bearer ${jwt}` } } });
   const { data, error } = await authClient.auth.getUser(jwt);
@@ -32,7 +32,9 @@ Deno.serve(async (req: Request) => {
   const token = Array.from(tokenBytes, (b) => b.toString(16).padStart(2, "0")).join("");
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(token));
   const tokenHash = Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, "0")).join("");
-  const { error: cleanupError } = await admin.from("telegram_link_tokens").delete().eq("user_id", data.user.id).is("consumed_at", null);\n  if (cleanupError) return json({ ok: false, error: "Could not prepare a secure link. Try again." }, 500);\n  const { error: insertError } = await admin.from("telegram_link_tokens").insert({
+  const { error: cleanupError } = await admin.from("telegram_link_tokens").delete().eq("user_id", data.user.id).is("consumed_at", null);
+  if (cleanupError) return json({ ok: false, error: "Could not prepare a secure link. Try again." }, 500);
+  const { error: insertError } = await admin.from("telegram_link_tokens").insert({
     token_hash: tokenHash,
     user_id: data.user.id,
     expires_at: new Date(Date.now() + 10 * 60 * 1000).toISOString(),
