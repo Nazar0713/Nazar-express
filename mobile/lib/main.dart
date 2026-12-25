@@ -1964,7 +1964,6 @@ class _CreateOrderPageState extends State<CreateOrderPage> {
                 ),
               ),
           ]),
-        ),
         _section('Jo‘natuvchi', 'Jo‘natmani topshiradigan shaxs',
           Icons.person_outline, [
             field(sender, 'Ism-familiya', Icons.badge_outlined, maxLength: 100,
