@@ -5,6 +5,7 @@ on:
     branches:
       - main
       - feature/phase5-pricing-service-areas
+      - feature/phase6-notifications-telegram
     paths:
       - 'mobile/**'
       - '.github/workflows/flutter-checks.yml'
