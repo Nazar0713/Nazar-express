@@ -843,7 +843,10 @@ class _HomePageState extends State<HomePage> {
                   onCreateOrder: _openCreateOrder,
                 ),
                 OrdersPage(courierMode: _courierMode),
-                NotificationsPage(onUnreadCountChanged: _updateUnreadNotificationCount),
+                NotificationsPage(
+                  onUnreadCountChanged: _updateUnreadNotificationCount,
+                  onOpenOrders: () => setState(() => _tab = 1),
+                ),
                 ProfilePage(courierMode: _courierMode),
                 const MapPage(),
               ],
@@ -1427,8 +1430,13 @@ class _OrderText extends StatelessWidget {
 }
 
 class NotificationsPage extends StatefulWidget {
-  const NotificationsPage({super.key, this.onUnreadCountChanged});
+  const NotificationsPage({
+    super.key,
+    this.onUnreadCountChanged,
+    this.onOpenOrders,
+  });
   final ValueChanged<int>? onUnreadCountChanged;
+  final VoidCallback? onOpenOrders;
 
   @override
   State<NotificationsPage> createState() => _NotificationsPageState();
@@ -1670,7 +1678,10 @@ class _NotificationsPageState extends State<NotificationsPage> with WidgetsBindi
                           ),
                           trailing: read ? null : const Icon(
                             Icons.circle, size: 10, color: Color(0xFF1769D2)),
-                          onTap: read ? null : () => _markRead(item['id'].toString()),
+                          onTap: () async {
+                            if (!read) await _markRead(item['id'].toString());
+                            if (mounted) widget.onOpenOrders?.call();
+                          },
                         ),
                       );
                     },
