@@ -2295,31 +2295,39 @@ class _AdminPageState extends State<AdminPage> with WidgetsBindingObserver {
       if (uid == null) {
         throw Exception('Admin panel uchun tizimga kiring.');
       }
-      final account = await _db.from('profiles')
-          .select('role')
-          .eq('id', uid)
-          .maybeSingle();
-      if (account == null || account['role'] != 'admin') {
+      // Serverdagi admin_memberships jadvali yagona vakolat manbai.
+      // profiles.role mijoz/kuryer profili bilan bog‘liq bo‘lishi mumkin;
+      // shu sababli uni administrator vakolatini aniqlashda ishlatmaymiz.
+      final membership = await _db.rpc('get_my_admin_membership');
+      final membershipRows = membership is List ? membership : [];
+      final myMembership = membershipRows.isEmpty
+          ? <String, dynamic>{}
+          : Map<String, dynamic>.from(membershipRows.first as Map);
+      final role = (myMembership['staff_role'] ?? '').toString();
+      const allowedRoles = ['super_admin', 'admin', 'operator', 'supervisor'];
+      if (myMembership['is_active'] != true || !allowedRoles.contains(role)) {
         if (mounted) {
           setState(() {
             _authorized = false;
-            _error = 'Bu bo‘lim faqat administrator uchun.';
+            _staffRole = '';
+            _error = 'Faol administrator vakolati topilmadi.';
             _couriers = [];
             _orders = [];
             _regions = [];
             _tariffs = [];
+            _staff = [];
+            _allProfiles = [];
+            _auditLogs = [];
+            _deletedOrders = [];
+            _summary = {};
           });
         }
         return;
       }
-      final membership = await _db.rpc('get_my_admin_membership');
-      final membershipRows = membership is List ? membership : [];
-      final myMembership = membershipRows.isEmpty ? <String, dynamic>{} : Map<String, dynamic>.from(membershipRows.first as Map);
-      if (myMembership['is_active'] != true) {
-        if (mounted) setState(() { _authorized = false; _error = 'Faol administrator vakolati topilmadi.'; _couriers = []; _orders = []; _regions = []; _tariffs = []; });
-        return;
-      }
-      if (mounted) setState(() { _authorized = true; _staffRole = (myMembership['staff_role'] ?? '').toString(); });
+      if (mounted) setState(() {
+        _authorized = true;
+        _staffRole = role;
+      });
       final results = await Future.wait<dynamic>([
         _db.from('profiles')
           .select('id, full_name, phone, city, courier_review, is_available, created_at')
@@ -3005,6 +3013,16 @@ class _AdminPageState extends State<AdminPage> with WidgetsBindingObserver {
   }
 
   @override
+  String _money(dynamic value) {
+    final amount = int.tryParse((value ?? 0).toString()) ?? 0;
+    final digits = amount.abs().toString();
+    final grouped = digits.replaceAllMapped(
+      RegExp(r'\B(?=(\d{3})+(?!\d))'),
+      (match) => ' ',
+    );
+    return amount < 0 ? '-$grouped' : grouped;
+  }
+
   Widget build(BuildContext context) {
     final pending = _couriers.where((c) => c['courier_review'] == 'pending').toList();
     final visibleOrders = _orders.where((order) {
@@ -3056,6 +3074,14 @@ class _AdminPageState extends State<AdminPage> with WidgetsBindingObserver {
               icon: const Icon(Icons.refresh), tooltip: 'Yangilash'),
           ]),
           const Text('Nazar Express boshqaruv markazi'),
+          const Padding(
+            padding: EdgeInsets.only(top: 4),
+            child: Text(
+              'Qiymatlar yakunlangan buyurtmalardagi narxlar yig‘indisi. '
+              'Haqiqiy to‘lov qabul qilinganini bu ko‘rsatkich tasdiqlamaydi.',
+              style: TextStyle(fontSize: 12),
+            ),
+          ),
           Padding(padding: const EdgeInsets.only(top: 6), child: Text('Vakolat: ${{'super_admin': 'Super Admin', 'admin': 'Administrator', 'operator': 'Operator', 'supervisor': 'Nazoratchi'}[_staffRole] ?? 'Noma’lum'}', style: const TextStyle(fontWeight: FontWeight.w700))),
           if (_error != null) Card(
             color: Theme.of(context).colorScheme.errorContainer,
@@ -3076,6 +3102,22 @@ class _AdminPageState extends State<AdminPage> with WidgetsBindingObserver {
               _metric('Jami buyurtma', '${_summary['total_orders'] ?? _orders.length}', Icons.inventory_2_outlined),
               _metric('Yangi buyurtma', '${_summary['new_orders'] ?? 0}', Icons.fiber_new_outlined),
               _metric('Faol buyurtma', '${_summary['active_orders'] ?? 0}', Icons.local_shipping_outlined),
+              _metric('Yakunlangan buyurtma', '${_summary['completed_orders'] ?? 0}', Icons.task_alt),
+              _metric(
+                'Yakunlangan qiymat',
+                '${_money(_summary['completed_order_value_uzs'])} so‘m',
+                Icons.payments_outlined,
+              ),
+              _metric(
+                'Bugungi yakunlangan qiymat',
+                '${_money(_summary['today_completed_order_value_uzs'])} so‘m',
+                Icons.today_outlined,
+              ),
+              _metric(
+                'Oylik yakunlangan qiymat',
+                '${_money(_summary['month_completed_order_value_uzs'])} so‘m',
+                Icons.calendar_month_outlined,
+              ),
             ],
           ),
           const SizedBox(height: 12),
@@ -3089,7 +3131,33 @@ class _AdminPageState extends State<AdminPage> with WidgetsBindingObserver {
                   title: Text((courier['full_name'] ?? 'Ismsiz kuryer').toString()),
                   subtitle: Text('${courier['city'] ?? 'Shahar yo‘q'} • ${courier['phone'] ?? 'Telefon yo‘q'} • ${{'pending': 'Tekshiruvda', 'approved': 'Tasdiqlangan', 'rejected': 'Rad etilgan'}[courier['courier_review']] ?? 'Noma’lum'}'),
                   trailing: _canReviewCouriers
-                      ? Switch(value: courier['is_available'] == true, onChanged: (value) => _setCourierAvailability(courier, value))
+                      ? Row(mainAxisSize: MainAxisSize.min, children: [
+                          Switch(
+                            value: courier['is_available'] == true,
+                            onChanged: (value) => _setCourierAvailability(courier, value),
+                          ),
+                          PopupMenuButton<String>(
+                            tooltip: 'Kuryer vakolatini boshqarish',
+                            onSelected: (value) => _reviewCourier(
+                              courier['id'].toString(),
+                              value,
+                            ),
+                            itemBuilder: (context) => const [
+                              PopupMenuItem(
+                                value: 'approved',
+                                child: Text('Tasdiqlash / ruxsatni tiklash'),
+                              ),
+                              PopupMenuItem(
+                                value: 'pending',
+                                child: Text('Tekshiruvga qaytarish'),
+                              ),
+                              PopupMenuItem(
+                                value: 'rejected',
+                                child: Text('Rad etish / bloklash'),
+                              ),
+                            ],
+                          ),
+                        ])
                       : Text(courier['is_available'] == true ? 'Onlayn' : 'Oflayn'),
                 ),
               ],
