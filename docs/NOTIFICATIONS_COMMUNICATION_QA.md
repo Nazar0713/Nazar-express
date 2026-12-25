@@ -26,6 +26,7 @@
 6. Confirm duplicate notification inserts do not create duplicate outbox jobs.
 7. Confirm expired worker locks are recoverable after ten minutes.
 8. Confirm the administrator can inspect bot health, settings, recent admin actions and queued/failed delivery counts.
+9. Confirm an administrator can retry failed deliveries after correcting the underlying configuration.
 
 ## Telegram bot commands
 - /help explains linking and supported commands.
