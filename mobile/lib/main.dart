@@ -1850,7 +1850,7 @@ class _CreateOrderPageState extends State<CreateOrderPage> {
               style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 18)),
             const SizedBox(height: 14),
             const Text('Hisoblangan yetkazish narxi:'),
-            Text('\${_money(finalPrice)} so‘m',
+            Text('${_money(finalPrice)} so‘m',
               style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 20)),
           ]),
         actions: [TextButton(onPressed: () => Navigator.pop(ctx),
@@ -1947,7 +1947,7 @@ class _CreateOrderPageState extends State<CreateOrderPage> {
               child: ListTile(
                 leading: const Icon(Icons.payments_outlined, color: Color(0xFF1769D2)),
                 title: const Text('Yetkazish narxi'),
-                trailing: Text('\${_money(_quotedPrice!)} so‘m',
+                trailing: Text('${_money(_quotedPrice!)} so‘m',
                   style: const TextStyle(fontWeight: FontWeight.w800)))),
             if (_quoteError != null) Padding(
               padding: const EdgeInsets.only(top: 8),
@@ -3044,7 +3044,7 @@ class _AdminPageState extends State<AdminPage> with WidgetsBindingObserver {
               decoration: const InputDecoration(labelText: 'Jo‘natish shahri'),
               items: activeCities.map((city) => DropdownMenuItem<String>(
                 value: city['id'].toString(),
-                child: Text('\${city['name_uz']} — \${_regionNameForId(city['region_id'])}'),
+                child: Text('${city['name_uz']} — ${_regionNameForId(city['region_id'])}'),
               )).toList(),
               onChanged: (value) => setDialogState(() => originCityId = value),
             ),
@@ -3100,7 +3100,7 @@ class _AdminPageState extends State<AdminPage> with WidgetsBindingObserver {
         (city) => city['id'].toString() == originCityId);
       final destinationRegion = activeRegions.firstWhere(
         (region) => region['id'].toString() == destinationRegionId);
-      final generatedName = '\${originCity['name_uz']} → \${destinationRegion['name_uz']}';
+      final generatedName = '${originCity['name_uz']} → ${destinationRegion['name_uz']}';
       final values = {
         'name': name.text.trim().isEmpty ? generatedName : name.text.trim(),
         'route_type': 'inter_city',
