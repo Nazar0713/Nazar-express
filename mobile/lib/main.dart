@@ -2230,7 +2230,7 @@ class _SupportHomePageState extends State<SupportHomePage> {
     final date = DateTime.tryParse(value?.toString() ?? '');
     if (date == null) return '';
     final local = date.toLocal();
-    return '\${local.day.toString().padLeft(2, '0')}.\${local.month.toString().padLeft(2, '0')}.\${local.year}';
+    return '${local.day.toString().padLeft(2, '0')}.${local.month.toString().padLeft(2, '0')}.${local.year}';
   }
 
   @override
@@ -2274,7 +2274,7 @@ class _SupportHomePageState extends State<SupportHomePage> {
                     leading: Icon(open ? Icons.mark_unread_chat_alt : Icons.task_alt,
                       color: open ? Theme.of(context).colorScheme.primary : null),
                     title: Text((thread['subject'] ?? 'Murojaat').toString()),
-                    subtitle: Text('\${open ? 'Ochiq' : 'Yopilgan'} • \${_date(thread['updated_at'])}'),
+                    subtitle: Text('${open ? 'Ochiq' : 'Yopilgan'} • ${_date(thread['updated_at'])}'),
                     trailing: const Icon(Icons.chevron_right),
                     onTap: () => Navigator.push<void>(context, MaterialPageRoute(
                       builder: (_) => SupportConversationPage(
@@ -2309,7 +2309,7 @@ class _SupportConversationPageState extends State<SupportConversationPage> {
   void initState() {
     super.initState();
     _load();
-    _channel = _db.channel('support-messages-\${widget.threadId}')
+    _channel = _db.channel('support-messages-${widget.threadId}')
       .onPostgresChanges(
         event: PostgresChangeEvent.insert,
         schema: 'public',
@@ -2433,8 +2433,8 @@ class _SupportConversationPageState extends State<SupportConversationPage> {
     final date = DateTime.tryParse(value?.toString() ?? '');
     if (date == null) return '';
     final local = date.toLocal();
-    return '\${local.day.toString().padLeft(2, '0')}.\${local.month.toString().padLeft(2, '0')} '
-      '\${local.hour.toString().padLeft(2, '0')}:\${local.minute.toString().padLeft(2, '0')}';
+    return '${local.day.toString().padLeft(2, '0')}.${local.month.toString().padLeft(2, '0')} '
+      '${local.hour.toString().padLeft(2, '0')}:${local.minute.toString().padLeft(2, '0')}';
   }
 
   @override
