@@ -12,3 +12,26 @@ void main() {
     );
   });
 }
+
+  testWidgets('customer and courier entry choices are separate and selectable',
+      (WidgetTester tester) async {
+    bool? selectedCourierMode;
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: RoleSelectionPage(
+          onSelect: (courier) => selectedCourierMode = courier,
+        ),
+      ),
+    );
+
+    expect(find.text('Mijoz'), findsOneWidget);
+    expect(find.text('Kuryer'), findsOneWidget);
+
+    await tester.tap(find.text('Mijoz'));
+    expect(selectedCourierMode, isFalse);
+
+    await tester.tap(find.text('Kuryer'));
+    expect(selectedCourierMode, isTrue);
+  });
+}
