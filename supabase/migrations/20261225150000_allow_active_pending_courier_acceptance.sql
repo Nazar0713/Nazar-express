@@ -612,6 +612,27 @@ begin
       select count(*) from public.orders o
       where o.deleted_at is null
         and o.status='completed'::public.order_status
+    ),
+    -- These are order-price totals, not verified cash receipts.
+    'completed_order_value_uzs', (
+      select coalesce(sum(o.price_uzs), 0)::bigint
+      from public.orders o
+      where o.deleted_at is null
+        and o.status='completed'::public.order_status
+    ),
+    'today_completed_order_value_uzs', (
+      select coalesce(sum(o.price_uzs), 0)::bigint
+      from public.orders o
+      where o.deleted_at is null
+        and o.status='completed'::public.order_status
+        and o.updated_at >= pg_catalog.date_trunc('day', pg_catalog.now())
+    ),
+    'month_completed_order_value_uzs', (
+      select coalesce(sum(o.price_uzs), 0)::bigint
+      from public.orders o
+      where o.deleted_at is null
+        and o.status='completed'::public.order_status
+        and o.updated_at >= pg_catalog.date_trunc('month', pg_catalog.now())
     )
   ) into v_summary;
 
@@ -633,3 +654,9 @@ alter default privileges for role postgres in schema public
 -- Service-region catalogue is available only after sign-in; the existing anon
 -- SELECT grant had no matching anon RLS policy and served no valid use case.
 revoke all on table public.service_regions from anon;
+
+-- Index the completion timestamp for dashboard period totals.
+create index if not exists orders_completed_updated_at_idx
+  on public.orders (updated_at desc)
+  where deleted_at is null
+    and status = 'completed'::public.order_status;
