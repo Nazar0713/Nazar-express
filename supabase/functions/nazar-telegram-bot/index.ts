@@ -77,18 +77,31 @@ async function redeemLinkToken(token: string, chatId: number) {
   return await rpc("consume_telegram_link_token", { p_token_hash: tokenHash, p_chat_id: chatId });
 }
 async function registerTelegramUser(chatId: number, telegramUserId: number, phone: string, fullName: string) {
+  const normalizedPhone = phone.replace(/[\\s()-]/g, "");
+  if (!/^\\+?[1-9]\\d{7,14}$/.test(normalizedPhone)) {
+    throw new Error("Telegram contact phone number is invalid.");
+  }
   const email = `telegram-${chatId}@telegram.nazar.invalid`;
-  const passwordBytes = crypto.getRandomValues(new Uint8Array(32));
-  const password = Array.from(passwordBytes, b => b.toString(16).padStart(2, "0")).join("") + "aA1!";
-  const response = await fetch(`${SUPABASE_URL}/auth/v1/admin/users`, {
-    method: "POST",
-    headers: HEADERS,
-    body: JSON.stringify({ email, password, email_confirm: true, user_metadata: { full_name: fullName, phone, preferred_language: "uz", registration_source: "telegram" } }),
+  const usersResponse = await fetch(`${SUPABASE_URL}/auth/v1/admin/users?page=1&per_page=1000`, {
+    method: "GET", headers: HEADERS,
   });
-  const result = await response.json().catch(() => ({}));
-  if (!response.ok || !result.id) throw new Error("Telegram registration failed: " + String(result.msg ?? result.message ?? response.status));
-  await rpc("telegram_bot_link_chat", { p_chat_id: chatId, p_user_id: result.id });
-  return result.id as string;
+  const usersPayload = await usersResponse.json().catch(() => ({}));
+  if (!usersResponse.ok) throw new Error("Could not check existing Telegram account.");
+  let user = (usersPayload.users ?? []).find((item: any) => item.email === email);
+  if (!user) {
+    const passwordBytes = crypto.getRandomValues(new Uint8Array(32));
+    const password = Array.from(passwordBytes, b => b.toString(16).padStart(2, "0")).join("") + "aA1!";
+    const response = await fetch(`${SUPABASE_URL}/auth/v1/admin/users`, {
+      method: "POST",
+      headers: HEADERS,
+      body: JSON.stringify({ email, password, email_confirm: true, user_metadata: { full_name: fullName, phone: normalizedPhone, telegram_user_id: telegramUserId, preferred_language: "uz", registration_source: "telegram" } }),
+    });
+    const result = await response.json().catch(() => ({}));
+    if (!response.ok || !result.id) throw new Error("Telegram registration failed: " + String(result.msg ?? result.message ?? response.status));
+    user = result;
+  }
+  await rpc("telegram_bot_link_chat", { p_chat_id: chatId, p_user_id: user.id });
+  return user.id as string;
 }
 async function linkedUser(chatId: number) {
   const rows = await rest(`telegram_chat_links?telegram_chat_id=eq.${chatId}&select=user_id`);
@@ -325,7 +338,11 @@ Deno.serve(async (req: Request) => {
       if (typeof chatId === "number" && message?.contact) {
         const contact = message.contact;
         const senderId = message.from?.id;
-        if (contact.user_id !== senderId) {
+        if (message.chat?.type !== "private" || chatId !== senderId) {
+          await sendMessage(chatId, "Ro‘yxatdan o‘tish uchun bot bilan shaxsiy chatdan foydalaning.");
+        } else if (await linkedUser(chatId)) {
+          await sendMessage(chatId, "Siz allaqachon ro‘yxatdan o‘tgansiz.", { reply_markup: MAIN_KEYBOARD });
+        } else if (contact.user_id !== senderId) {
           await sendMessage(chatId, "Iltimos, faqat o‘zingizning telefon raqamingizni tugma orqali yuboring.", { reply_markup: REGISTER_KEYBOARD });
         } else {
           try {
@@ -344,6 +361,10 @@ Deno.serve(async (req: Request) => {
     }
   } catch (error) {
     console.error("Telegram update processing failed", error);
+    try { await rpc("release_telegram_update", { p_update_id: updateId }); } catch (releaseError) {
+      console.error("Could not release failed Telegram update", releaseError);
+    }
+    return new Response("Temporary processing error", { status: 503 });
   }
   return new Response("ok", { status: 200 });
 });
