@@ -19,7 +19,7 @@ async function telegram(method: string, body: unknown) {
   const data = await r.json().catch(() => ({}));
   return { httpOk: r.ok, data };
 }
-const MAIN_KEYBOARD = { keyboard: [[{ text: "📦 Buyurtma yaratish" }, { text: "📋 Buyurtmalarim" }], [{ text: "🚚 Ochiq yuklar" }, { text: "👤 Kuryer bo‘lish" }], [{ text: "❌ Bekor qilish" }]], resize_keyboard: true, is_persistent: true };
+const MAIN_KEYBOARD = { keyboard: [[{ text: "📦 Buyurtma yaratish" }, { text: "📋 Buyurtmalarim" }], [{ text: "🚚 Ochiq yuklar" }, { text: "👤 Kuryer bo‘lish" }], [{ text: "🟢 Ishga chiqish" }, { text: "⚪ Dam olish" }], [{ text: "❌ Bekor qilish" }]], resize_keyboard: true, is_persistent: true };
 const REGISTER_KEYBOARD = { keyboard: [[{ text: "📱 Telefon raqamimni yuborish", request_contact: true }]], resize_keyboard: true, one_time_keyboard: true };
 
 async function sendMessage(chatId: number, message: string, extra: Record<string, unknown> = {}) {
@@ -195,10 +195,10 @@ async function handleOrderStep(chatId: number, userId: string, current: any, raw
 }
 async function handleText(chatId: number, rawText: string) {
   const text = rawText.trim();
-  const menuCommands: Record<string, string> = { "📦 buyurtma yaratish": "/new", "📋 buyurtmalarim": "/orders", "🚚 ochiq yuklar": "/open", "❌ bekor qilish": "/cancel" };
+  const menuCommands: Record<string, string> = { "📦 buyurtma yaratish": "/new", "📋 buyurtmalarim": "/orders", "🚚 ochiq yuklar": "/open", "👤 kuryer bo‘lish": "/courier", "🟢 ishga chiqish": "/available", "⚪ dam olish": "/offline", "❌ bekor qilish": "/cancel" };
   const normalizedText = menuCommands[text.toLowerCase()] ?? text;
   const command = normalizedText.split(/\s+/, 1)[0].split("@")[0].toLowerCase();
-  if (command === "/courier" || text.toLowerCase() === "👤 kuryer bo‘lish") {
+  if (command === "/courier") {
     const uid = await linkedUser(chatId);
     if (!uid) return sendMessage(chatId, "Avval ro‘yxatdan o‘ting: /start buyrug‘ini yuboring.", { reply_markup: REGISTER_KEYBOARD });
     try { await rpc("telegram_bot_request_courier", { p_chat_id: chatId }); return sendMessage(chatId, "Kuryerlik arizangiz qabul qilindi. Administrator tasdiqlagach, ochiq yuklarni ko‘ra olasiz.", { reply_markup: MAIN_KEYBOARD }); }
@@ -228,6 +228,14 @@ async function handleText(chatId: number, rawText: string) {
 
   const userId = await linkedUser(chatId);
   if (!userId) return sendMessage(chatId, "Avval /start yuborib, telefon raqamingizni ulashing.", { reply_markup: REGISTER_KEYBOARD });
+  if (command === "/available" || command === "/offline") {
+    try {
+      const result = await rpc("telegram_bot_set_availability", { p_chat_id: chatId, p_available: command === "/available" });
+      return sendMessage(chatId, result.is_available ? "Siz ishga chiqdingiz. Endi ochiq yuklarni ko‘rishingiz mumkin." : "Siz dam olish holatiga o‘tdingiz. Yangi buyurtmalar kelmaydi.", { reply_markup: MAIN_KEYBOARD });
+    } catch {
+      return sendMessage(chatId, "Bu amal faqat administrator tasdiqlagan kuryerlar uchun. Avval «Kuryer bo‘lish» orqali ariza yuboring.");
+    }
+  }
   if (command === "/new") return beginOrder(chatId, userId);
   if (command === "/orders") return showMyOrders(chatId, userId);
   if (command === "/open") return showOpenOrders(chatId, userId);
