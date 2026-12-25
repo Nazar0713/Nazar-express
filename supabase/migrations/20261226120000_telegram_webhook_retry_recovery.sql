@@ -23,3 +23,7 @@ $function$;
 
 revoke all on function public.release_telegram_update(bigint) from public, anon, authenticated;
 grant execute on function public.release_telegram_update(bigint) to service_role;
+
+-- Trigger functions are invoked by PostgreSQL triggers, not by PostgREST clients.
+-- Remove direct API execution to close the exposed SECURITY DEFINER surface.
+revoke all on function public.enqueue_order_telegram_events() from public, anon, authenticated;
