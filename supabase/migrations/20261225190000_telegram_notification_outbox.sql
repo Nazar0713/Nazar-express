@@ -1,6 +1,7 @@
 -- Phase 6: private Telegram account links and a retryable notification outbox.
 -- No bot token or dispatch secret is stored in this migration.
 
+create schema if not exists extensions;
 create extension if not exists pg_cron;
 create extension if not exists pg_net with schema extensions;
 
@@ -25,6 +26,15 @@ create table if not exists public.telegram_notification_outbox (
 create index if not exists telegram_notification_outbox_due_idx
   on public.telegram_notification_outbox(next_attempt_at, created_at)
   where status in ('pending','processing');
+
+-- A single wake-up row coalesces bursts of many courier notifications into one HTTP call.
+create table if not exists public.telegram_dispatch_wakeups (
+  id boolean primary key default true check (id = true),
+  requested_at timestamptz not null default now()
+);
+alter table public.telegram_dispatch_wakeups enable row level security;
+revoke all on public.telegram_dispatch_wakeups from public, anon, authenticated;
+grant select, insert, update, delete on public.telegram_dispatch_wakeups to service_role;
 
 alter table public.telegram_notification_outbox enable row level security;
 revoke all on public.telegram_notification_outbox from public, anon, authenticated;
@@ -193,6 +203,13 @@ as $$
 declare
   v_secret text;
 begin
+  insert into public.telegram_dispatch_wakeups(id, requested_at)
+  values (true, pg_catalog.now())
+  on conflict (id) do nothing;
+
+  -- Only the transaction that creates the wake-up row sends the HTTP request.
+  if not found then return new; end if;
+
   select decrypted_secret into v_secret
   from vault.decrypted_secrets
   where name = 'telegram_dispatch_secret'
