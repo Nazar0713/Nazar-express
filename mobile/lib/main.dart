@@ -2932,6 +2932,65 @@ class _AdminPageState extends State<AdminPage> with WidgetsBindingObserver {
     }
   }
 
+  Future<void> _seedUzbekistanRegions() async {
+    if (!_canManageCatalog) return;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('O‘zbekiston hududlarini yuklash'),
+        content: const Text(
+          '12 ta viloyat, Qoraqalpog‘iston Respublikasi va Toshkent shahri '
+          'ro‘yxatga qo‘shiladi. Mavjud hududlar o‘zgartirilmaydi.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Bekor qilish'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Yuklash'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    try {
+      final rows = <Map<String, dynamic>>[
+        {'name_uz': 'Andijon viloyati', 'name_ru': 'Андижанская область', 'code': 'ANDIJAN', 'is_active': true},
+        {'name_uz': 'Buxoro viloyati', 'name_ru': 'Бухарская область', 'code': 'BUKHARA', 'is_active': true},
+        {'name_uz': 'Farg‘ona viloyati', 'name_ru': 'Ферганская область', 'code': 'FERGANA', 'is_active': true},
+        {'name_uz': 'Jizzax viloyati', 'name_ru': 'Джизакская область', 'code': 'JIZZAKH', 'is_active': true},
+        {'name_uz': 'Namangan viloyati', 'name_ru': 'Наманганская область', 'code': 'NAMANGAN', 'is_active': true},
+        {'name_uz': 'Navoiy viloyati', 'name_ru': 'Навоийская область', 'code': 'NAVOIY', 'is_active': true},
+        {'name_uz': 'Qashqadaryo viloyati', 'name_ru': 'Кашкадарьинская область', 'code': 'KASHKADARYA', 'is_active': true},
+        {'name_uz': 'Qoraqalpog‘iston Respublikasi', 'name_ru': 'Республика Каракалпакстан', 'code': 'KARAKALPAKSTAN', 'is_active': true},
+        {'name_uz': 'Samarqand viloyati', 'name_ru': 'Самаркандская область', 'code': 'SAMARKAND', 'is_active': true},
+        {'name_uz': 'Sirdaryo viloyati', 'name_ru': 'Сырдарьинская область', 'code': 'SIRDARYA', 'is_active': true},
+        {'name_uz': 'Surxondaryo viloyati', 'name_ru': 'Сурхандарьинская область', 'code': 'SURKHANDARYA', 'is_active': true},
+        {'name_uz': 'Toshkent viloyati', 'name_ru': 'Ташкентская область', 'code': 'TASHKENT_REGION', 'is_active': true},
+        {'name_uz': 'Xorazm viloyati', 'name_ru': 'Хорезмская область', 'code': 'KHOREZM', 'is_active': true},
+        {'name_uz': 'Toshkent shahri', 'name_ru': 'город Ташкент', 'code': 'TASHKENT_CITY', 'is_active': true},
+      ];
+      await _db.from('service_regions').upsert(
+        rows,
+        onConflict: 'code',
+        ignoreDuplicates: true,
+      );
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('O‘zbekistonning 14 ta xizmat hududi tekshirildi va qo‘shildi.')),
+      );
+      await _load();
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Hududlarni yuklab bo‘lmadi: $e')),
+        );
+      }
+    }
+  }
+
   Future<void> _setRegionActive(Map<String, dynamic> region, bool active) async {
     if (!_canManageCatalog) return;
     try {
@@ -3254,6 +3313,15 @@ class _AdminPageState extends State<AdminPage> with WidgetsBindingObserver {
             if (_canManageCatalog) FilledButton.tonalIcon(onPressed: () => _editRegion(),
               icon: const Icon(Icons.add), label: const Text('Qo‘shish')), 
           ]),
+          if (_canManageCatalog && _regions.length < 14)
+            Align(
+              alignment: Alignment.centerRight,
+              child: TextButton.icon(
+                onPressed: _seedUzbekistanRegions,
+                icon: const Icon(Icons.public),
+                label: const Text('O‘zbekiston hududlarini yuklash'),
+              ),
+            ),
           if (_regions.isEmpty)
             const Card(child: ListTile(title: Text('Hozircha xizmat hududlari kiritilmagan.'))),
           for (final region in _regions)
