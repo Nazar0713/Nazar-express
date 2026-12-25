@@ -755,9 +755,14 @@ class _HomePageState extends State<HomePage> {
   void _setAppMode(bool courier) {
     if (!_hasCourier) return;
     _courierMode.value = courier;
-    SharedPreferences.getInstance().then(
-      (preferences) => preferences.setBool('nazar_courier_mode', courier),
-    ).catchError((_) {});
+    () async {
+      try {
+        final preferences = await SharedPreferences.getInstance();
+        await preferences.setBool('nazar_courier_mode', courier);
+      } catch (_) {
+        // Keep the selected mode in memory if local storage is unavailable.
+      }
+    }();
   }
 
   Future<void> _openCreateOrder() async {
@@ -1537,7 +1542,10 @@ class _NotificationsPageState extends State<NotificationsPage> with WidgetsBindi
         _items.where((item) => item['is_read'] != true).length,
       );
     } catch (e) {
-      if (mounted) setState(() => _error = e.toString());
+      if (mounted) setState(() => _error = _friendlyError(
+        e,
+        fallback: 'Ma’lumotlarni yuklab bo‘lmadi. Sahifani yangilang.',
+      ));
     } finally {
       _loadingRequest = false;
       if (mounted) setState(() => _loading = false);
@@ -1569,7 +1577,10 @@ class _NotificationsPageState extends State<NotificationsPage> with WidgetsBindi
       }
     } catch (e) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Xabarni yangilash xatosi: $e')));
+        SnackBar(content: Text(_friendlyError(
+          e,
+          fallback: 'Xabar holatini yangilab bo‘lmadi. Qayta urinib ko‘ring.',
+        ))));
     } finally {
       if (mounted) setState(() => _busy = false);
       if (mounted && _reloadPending) {
@@ -1597,7 +1608,10 @@ class _NotificationsPageState extends State<NotificationsPage> with WidgetsBindi
       }
     } catch (e) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Xabarlarni yangilash xatosi: $e')));
+        SnackBar(content: Text(_friendlyError(
+          e,
+          fallback: 'Xabarlarni yangilab bo‘lmadi. Qayta urinib ko‘ring.',
+        ))));
     } finally {
       if (mounted) setState(() => _busy = false);
       if (mounted && _reloadPending) {
@@ -1786,7 +1800,13 @@ class _CreateOrderPageState extends State<CreateOrderPage> {
       });
     } catch (e) {
       if (!mounted) return;
-      setState(() { _loadingAreas = false; _areaError = e.toString(); });
+      setState(() {
+        _loadingAreas = false;
+        _areaError = _friendlyError(
+          e,
+          fallback: 'Xizmat hududlarini yuklab bo‘lmadi. Keyinroq urinib ko‘ring.',
+        );
+      });
     }
   }
 
@@ -1812,12 +1832,13 @@ class _CreateOrderPageState extends State<CreateOrderPage> {
         (v) => (v?.trim().isNotEmpty ?? false) ? null : 'Bu maydonni to‘ldiring'),
       decoration: InputDecoration(
         labelText: label, hintText: hint,
-        prefixIcon: Icon(icon, color: const Color(0xFF1769D2)),
-        filled: true, fillColor: const Color(0xFFF8FAFE),
+        prefixIcon: Icon(icon, color: Theme.of(context).colorScheme.primary),
+        filled: true,
+        fillColor: Theme.of(context).colorScheme.surfaceContainerHighest,
         border: OutlineInputBorder(borderRadius: BorderRadius.circular(14),
-          borderSide: const BorderSide(color: Color(0xFFE2E8F0))),
+          borderSide: BorderSide(color: Theme.of(context).colorScheme.outlineVariant)),
         enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14),
-          borderSide: const BorderSide(color: Color(0xFFE2E8F0))),
+          borderSide: BorderSide(color: Theme.of(context).colorScheme.outlineVariant)),
       ),
     ),
   );
@@ -1830,15 +1851,17 @@ class _CreateOrderPageState extends State<CreateOrderPage> {
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
           Container(width: 40, height: 40,
-            decoration: BoxDecoration(color: const Color(0xFFEAF2FF),
+            decoration: BoxDecoration(
+              color: Theme.of(context).colorScheme.primaryContainer,
               borderRadius: BorderRadius.circular(12)),
-            child: Icon(icon, color: const Color(0xFF1769D2))),
+            child: Icon(icon, color: Theme.of(context).colorScheme.onPrimaryContainer)),
           const SizedBox(width: 12),
           Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(title, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
               const SizedBox(height: 2),
-              Text(subtitle, style: const TextStyle(color: Colors.black54, fontSize: 12)),
+              Text(subtitle, style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                color: Theme.of(context).colorScheme.onSurfaceVariant)),
             ])),
         ]),
         const SizedBox(height: 16),
@@ -1885,7 +1908,13 @@ class _CreateOrderPageState extends State<CreateOrderPage> {
       setState(() { _quotedPrice = amount; _quoteError = null; });
     } catch (e) {
       if (!mounted) return;
-      setState(() { _quoteError = e.toString(); _quotedPrice = null; });
+      setState(() {
+        _quoteError = _friendlyError(
+          e,
+          fallback: 'Yetkazish narxini hisoblab bo‘lmadi. Hudud va vaznni tekshiring.',
+        );
+        _quotedPrice = null;
+      });
     } finally {
       if (mounted) setState(() => _quoting = false);
     }
@@ -1941,7 +1970,10 @@ class _CreateOrderPageState extends State<CreateOrderPage> {
       if (mounted) Navigator.pop(context, true);
     } catch (e) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Xatolik: $e')));
+        SnackBar(content: Text(_friendlyError(
+          e,
+          fallback: 'Buyurtma yaratilmadi. Ma’lumotlarni tekshirib qayta urinib ko‘ring.',
+        ))));
     } finally {
       if (mounted) setState(() => saving = false);
     }
@@ -2155,7 +2187,10 @@ class _ProfilePageState extends State<ProfilePage> {
       });
       await _refreshTelegramStatus();
     } catch (e) {
-      if (mounted) setState(() => _error = e.toString());
+      if (mounted) setState(() => _error = _friendlyError(
+        e,
+        fallback: 'Ma’lumotlarni yuklab bo‘lmadi. Sahifani yangilang.',
+      ));
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -2225,7 +2260,10 @@ class _ProfilePageState extends State<ProfilePage> {
       );
     } catch (error) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Telegram bog‘lash xatosi: $error')),
+        SnackBar(content: Text(_friendlyError(
+          error,
+          fallback: 'Telegram akkauntini bog‘lab bo‘lmadi. Qayta urinib ko‘ring.',
+        ))),
       );
     } finally {
       if (mounted) setState(() => _telegramBusy = false);
@@ -2264,7 +2302,10 @@ class _ProfilePageState extends State<ProfilePage> {
       }
     } catch (error) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Telegramni uzish xatosi: $error')),
+        SnackBar(content: Text(_friendlyError(
+          error,
+          fallback: 'Telegram akkauntini uzib bo‘lmadi. Qayta urinib ko‘ring.',
+        ))),
       );
     } finally {
       if (mounted) setState(() => _telegramBusy = false);
@@ -2313,7 +2354,10 @@ class _ProfilePageState extends State<ProfilePage> {
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Profilni saqlash xatosi: $e')),
+          SnackBar(content: Text(_friendlyError(
+            e,
+            fallback: 'Profil ma’lumotlarini saqlab bo‘lmadi. Qayta urinib ko‘ring.',
+          ))),
         );
       }
     } finally {
@@ -2349,7 +2393,10 @@ class _ProfilePageState extends State<ProfilePage> {
       await _loadProfile();
     } catch (e) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Ro‘yxatdan o‘tish xatosi: $e')));
+        SnackBar(content: Text(_friendlyError(
+          e,
+          fallback: 'Kuryer profilini yaratib bo‘lmadi. Ma’lumotlarni tekshiring.',
+        ))));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -2367,7 +2414,10 @@ class _ProfilePageState extends State<ProfilePage> {
           : 'Kuryer faoliyati vaqtincha to‘xtatildi.')));
     } catch (e) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Holatni o‘zgartirish xatosi: $e')));
+        SnackBar(content: Text(_friendlyError(
+          e,
+          fallback: 'Kuryer holatini o‘zgartirib bo‘lmadi. Qayta urinib ko‘ring.',
+        ))));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -2726,7 +2776,10 @@ class _AdminPageState extends State<AdminPage> with WidgetsBindingObserver {
         _deletedOrders = deletedRows;
       });
     } catch (e) {
-      if (mounted) setState(() => _error = e.toString());
+      if (mounted) setState(() => _error = _friendlyError(
+        e,
+        fallback: 'Ma’lumotlarni yuklab bo‘lmadi. Sahifani yangilang.',
+      ));
     } finally {
       _loadingRequest = false;
       if (mounted) setState(() => _loading = false);
@@ -2753,7 +2806,10 @@ class _AdminPageState extends State<AdminPage> with WidgetsBindingObserver {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Buyurtma tarixi tiklandi.')));
       await _load();
     } catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Tiklash amalga oshmadi: $e')));
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(_friendlyError(
+        e,
+        fallback: 'Buyurtma tarixini tiklab bo‘lmadi. Qayta urinib ko‘ring.',
+      ))));
     }
   }
 
@@ -2798,7 +2854,10 @@ class _AdminPageState extends State<AdminPage> with WidgetsBindingObserver {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Xodim vakolati saqlandi.')));
       await _load();
-    } catch (e) { if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Xodimni saqlab bo‘lmadi: $e'))); }
+    } catch (e) { if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(_friendlyError(
+      e,
+      fallback: 'Xodim vakolatini saqlab bo‘lmadi. Qayta urinib ko‘ring.',
+    )))); }
   }
   Future<void> _loadMoreOrders() async {
     if (!_authorized || _loadingMoreOrders || !_hasMoreOrders || !mounted) return;
@@ -2821,7 +2880,10 @@ class _AdminPageState extends State<AdminPage> with WidgetsBindingObserver {
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Keyingi buyurtmalar yuklanmadi: $e')),
+          SnackBar(content: Text(_friendlyError(
+            e,
+            fallback: 'Keyingi buyurtmalarni yuklab bo‘lmadi. Qayta urinib ko‘ring.',
+          ))),
         );
       }
     } finally {
@@ -3036,7 +3098,10 @@ class _AdminPageState extends State<AdminPage> with WidgetsBindingObserver {
       await _load();
     } catch (e) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Buyurtmani yangilab bo‘lmadi: $e')));
+        SnackBar(content: Text(_friendlyError(
+          e,
+          fallback: 'Buyurtmani yangilab bo‘lmadi. Qayta urinib ko‘ring.',
+        ))));
     } finally {
       note.dispose();
     }
@@ -3057,7 +3122,10 @@ class _AdminPageState extends State<AdminPage> with WidgetsBindingObserver {
       await _load();
     } catch (e) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Kuryer holatini o‘zgartirib bo‘lmadi: $e')));
+        SnackBar(content: Text(_friendlyError(
+          e,
+          fallback: 'Kuryer holatini o‘zgartirib bo‘lmadi. Qayta urinib ko‘ring.',
+        ))));
     }
   }
 
@@ -3077,7 +3145,10 @@ class _AdminPageState extends State<AdminPage> with WidgetsBindingObserver {
       await _load();
     } catch (e) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Amal bajarilmadi: $e')));
+        SnackBar(content: Text(_friendlyError(
+          e,
+          fallback: 'Amal bajarilmadi. Ruxsat va internet aloqasini tekshiring.',
+        ))));
     }
   }
 
@@ -3134,7 +3205,10 @@ class _AdminPageState extends State<AdminPage> with WidgetsBindingObserver {
         await _load();
       }
     } catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Hududni saqlab bo‘lmadi: $e')));
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(_friendlyError(
+        e,
+        fallback: 'Xizmat hududini saqlab bo‘lmadi. Ma’lumotlarni tekshiring.',
+      ))));
     } finally {
       nameUz.dispose(); nameRu.dispose(); code.dispose();
     }
@@ -3208,7 +3282,10 @@ class _AdminPageState extends State<AdminPage> with WidgetsBindingObserver {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Shahar saqlandi.')));
       await _load();
     } catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Shaharni saqlab bo‘lmadi: $e')));
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(_friendlyError(
+        e,
+        fallback: 'Shaharni saqlab bo‘lmadi. Ma’lumotlarni tekshiring.',
+      ))));
     } finally {
       nameUz.dispose(); nameRu.dispose();
     }
@@ -3220,7 +3297,10 @@ class _AdminPageState extends State<AdminPage> with WidgetsBindingObserver {
       await _db.from('service_cities').update({'is_active': active}).eq('id', city['id']);
       await _load();
     } catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Shahar holatini o‘zgartirib bo‘lmadi: $e')));
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(_friendlyError(
+          e,
+          fallback: 'Shahar holatini o‘zgartirib bo‘lmadi. Qayta urinib ko‘ring.',
+        ))));
     }
   }
 
@@ -3357,7 +3437,10 @@ class _AdminPageState extends State<AdminPage> with WidgetsBindingObserver {
       }
     } catch (e) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Tarifni saqlab bo‘lmadi: $e')));
+        SnackBar(content: Text(_friendlyError(
+          e,
+          fallback: 'Tarifni saqlab bo‘lmadi. Narx va vazn qiymatlarini tekshiring.',
+        ))));
     } finally {
       name.dispose(); price.dispose(); included.dispose(); extra.dispose();
     }
@@ -3369,7 +3452,10 @@ class _AdminPageState extends State<AdminPage> with WidgetsBindingObserver {
       await _db.from('service_regions').update({'is_active': active}).eq('id', region['id']);
       await _load();
     } catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Hudud holatini o‘zgartirib bo‘lmadi: $e')));
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(_friendlyError(
+          e,
+          fallback: 'Hudud holatini o‘zgartirib bo‘lmadi. Qayta urinib ko‘ring.',
+        ))));
     }
   }
 
@@ -3379,7 +3465,10 @@ class _AdminPageState extends State<AdminPage> with WidgetsBindingObserver {
       await _db.from('tariffs').update({'is_active': active}).eq('id', tariff['id']);
       await _load();
     } catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Tarif holatini o‘zgartirib bo‘lmadi: $e')));
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(_friendlyError(
+          e,
+          fallback: 'Tarif holatini o‘zgartirib bo‘lmadi. Qayta urinib ko‘ring.',
+        ))));
     }
   }
 
