@@ -2,6 +2,7 @@ import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 
 const BOT_TOKEN = Deno.env.get("TELEGRAM_BOT_TOKEN") ?? "";
 const WEBHOOK_SECRET = Deno.env.get("TELEGRAM_WEBHOOK_SECRET") ?? "";
+const WORKER_SECRET = Deno.env.get("TELEGRAM_WORKER_SECRET") ?? "";
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL") ?? "";
 const SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
 const WEBHOOK_URL = "https://gngzbkqmgmouelsvtjqo.supabase.co/functions/v1/nazar-telegram-bot";
@@ -37,6 +38,31 @@ async function rest(path: string, init: RequestInit = {}) {
   });
   if (!response.ok) throw new Error(`Supabase request failed: ${response.status}`);
   return response.status === 204 ? null : response.json();
+}
+async function deliverOutboxBatch() {
+  const rows = await rpc("claim_telegram_outbox", { p_limit: 20 });
+  let sent = 0;
+  let retried = 0;
+  for (const row of rows ?? []) {
+    try {
+      const result = await telegram("sendMessage", { chat_id: row.telegram_chat_id, text: row.message_text });
+      if (result.httpOk && result.data?.ok) {
+        await rpc("complete_telegram_outbox", { p_id: row.id });
+        sent++;
+      } else {
+        const description = String(result.data?.description ?? "Telegram API rejected the message");
+        await rpc("fail_telegram_outbox", { p_id: row.id, p_error: description });
+        retried++;
+      }
+    } catch (error) {
+      const description = error instanceof Error ? error.message : "Network error";
+      try { await rpc("fail_telegram_outbox", { p_id: row.id, p_error: description }); } catch (markError) {
+        console.error("Could not reschedule Telegram outbox item", row.id, markError);
+      }
+      retried++;
+    }
+  }
+  return { claimed: rows?.length ?? 0, sent, retried };
 }
 async function claimWebhookUpdate(updateId: number) {
   return await rpc("claim_telegram_update", { p_update_id: updateId }) === true;
@@ -207,6 +233,18 @@ Deno.serve(async (req: Request) => {
   }
   const url = new URL(req.url);
   if (req.method === "GET") return new Response("Nazar Express Telegram bot is ready.", { status: 200 });
+  if (url.searchParams.get("worker") === "1") {
+    if (!WORKER_SECRET || req.headers.get("x-worker-secret") !== WORKER_SECRET) {
+      return Response.json({ ok: false, error: "Unauthorized" }, { status: 401 });
+    }
+    try {
+      const result = await deliverOutboxBatch();
+      return Response.json({ ok: true, ...result });
+    } catch (error) {
+      console.error("Telegram outbox worker failed", error);
+      return Response.json({ ok: false, error: "Outbox processing failed." }, { status: 503 });
+    }
+  }
   if (req.method !== "POST") return new Response("Method not allowed", { status: 405 });
   if (url.searchParams.get("register") === "1") {
     if (req.headers.get("x-admin-secret") !== WEBHOOK_SECRET) return Response.json({ ok: false, error: "Unauthorized" }, { status: 401 });
