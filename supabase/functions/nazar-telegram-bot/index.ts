@@ -84,7 +84,7 @@ function orderReply(order: Record<string, unknown> | null): string {
 
 function safeText(value: unknown, maxLength: number): string {
   return typeof value === "string"
-    ? value.replace(/[\\r\\n\\t]+/g, " ").slice(0, maxLength)
+    ? value.replace(/[\r\n\t]+/g, " ").slice(0, maxLength)
     : "";
 }
 
@@ -123,7 +123,7 @@ Deno.serve(async (req: Request) => {
     return new Response("ok", { status: 200 });
   }
 
-  const parts = rawText.split(/\\s+/);
+  const parts = rawText.split(/\s+/);
   const command = (parts[0] ?? "").split("@")[0].toLowerCase();
   if (command === "/start") {
     const payload = parts[1] ?? "";
