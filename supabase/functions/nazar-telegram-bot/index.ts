@@ -161,7 +161,7 @@ async function handleText(chatId: number, rawText: string) {
         const linked = await redeemLinkToken(payload, chatId);
         await sendMessage(chatId, linked === true
           ? "Telegram akkauntingiz Nazar Express hisobiga bog‘landi."
-          : "Havola yaroqsiz yoki muddati tugagan. Ilovadan yangi havola oling.");
+          : "Havola yaroqsiz yoki muddati tugagan. Ilovadan yangi havola oling.", { reply_markup: MAIN_KEYBOARD });
       } catch { await sendMessage(chatId, "Ulanishda xatolik. Keyinroq qayta urinib ko‘ring."); }
     } else {
       await sendMessage(chatId, "Assalomu alaykum! Nazar Express botiga xush kelibsiz.\n\nYuk egasi buyurtma yaratishi, kuryer esa ochiq yuklarni ko‘rishi mumkin. Avval ilovadagi Profil bo‘limidan Telegram akkauntingizni bog‘lang.", { reply_markup: MAIN_KEYBOARD });
