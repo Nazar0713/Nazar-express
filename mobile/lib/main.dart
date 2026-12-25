@@ -3831,16 +3831,17 @@ class _TelegramAdminCardState extends State<TelegramAdminCard> {
     setState(() { _busy = true; _error = null; });
     try {
       final result = await _call(action, extra);
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(result['message']?.toString() ?? 'Bajarildi.')),
-      );
-      await _refresh();
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(result['message']?.toString() ?? 'Bajarildi.')),
+        );
+      }
     } catch (error) {
       if (mounted) setState(() => _error = error.toString());
     } finally {
       if (mounted) setState(() => _busy = false);
     }
+    if (mounted) await _refresh();
   }
 
   Future<void> _saveSettings() async => _run('save_settings', _settings);
