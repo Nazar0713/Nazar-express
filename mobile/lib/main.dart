@@ -2398,13 +2398,21 @@ class _ProfilePageState extends State<ProfilePage> {
               trailing: _telegramBusy
                 ? const SizedBox(width: 22, height: 22,
                     child: CircularProgressIndicator(strokeWidth: 2))
-                : _telegramLinked
-                  ? IconButton(
-                      tooltip: 'Telegramni uzish',
-                      onPressed: _unlinkTelegram,
-                      icon: const Icon(Icons.link_off),
-                    )
-                  : const Icon(Icons.link),
+                : Row(mainAxisSize: MainAxisSize.min, children: [
+                    IconButton(
+                      tooltip: 'Ulanish holatini tekshirish',
+                      onPressed: _refreshTelegramStatus,
+                      icon: const Icon(Icons.refresh),
+                    ),
+                    if (_telegramLinked)
+                      IconButton(
+                        tooltip: 'Telegramni uzish',
+                        onPressed: _unlinkTelegram,
+                        icon: const Icon(Icons.link_off),
+                      )
+                    else
+                      const Icon(Icons.link),
+                  ]),
               onTap: _telegramBusy || _telegramLinked ? null : _createTelegramLink,
             ),
           ),
