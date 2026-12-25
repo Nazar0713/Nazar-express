@@ -1485,7 +1485,8 @@ class _OrderText extends StatelessWidget {
 }
 
 class NotificationsPage extends StatefulWidget {
-  const NotificationsPage({super.key});
+  const NotificationsPage({super.key, required this.onOpenOrder});
+  final VoidCallback onOpenOrder;
 
   @override
   State<NotificationsPage> createState() => _NotificationsPageState();
@@ -1497,6 +1498,7 @@ class _NotificationsPageState extends State<NotificationsPage> {
   String? _error;
   List<Map<String, dynamic>> _items = [];
   bool _loadingRequest = false;
+  bool _refreshQueued = false;
   RealtimeChannel? _notificationsChannel;
   SupabaseClient get _db => Supabase.instance.client;
 
@@ -1516,9 +1518,7 @@ class _NotificationsPageState extends State<NotificationsPage> {
           event: PostgresChangeEvent.insert,
           schema: 'public',
           table: 'notifications',
-          callback: (_) {
-            if (mounted) _load();
-          },
+          callback: (_) => _queueReload(),
         )
         .subscribe();
   }
@@ -1533,15 +1533,28 @@ class _NotificationsPageState extends State<NotificationsPage> {
     super.dispose();
   }
 
+  void _queueReload() {
+    if (!mounted) return;
+    if (_busy || _loadingRequest) {
+      _refreshQueued = true;
+      return;
+    }
+    _load();
+  }
+
   Future<void> _load() async {
-    if (!mounted || _busy || _loadingRequest) return;
+    if (!mounted) return;
+    if (_busy || _loadingRequest) {
+      _refreshQueued = true;
+      return;
+    }
     _loadingRequest = true;
     setState(() { _loading = true; _error = null; });
     try {
       final user = _db.auth.currentUser;
       if (user == null) throw Exception('Avval tizimga kiring.');
       final rows = await _db.from('notifications')
-          .select('id, order_id, title, body, is_read, created_at')
+          .select('id, order_id, support_thread_id, notification_type, title, body, is_read, created_at')
           .eq('recipient_id', user.id)
           .order('created_at', ascending: false)
           .limit(100);
@@ -1554,6 +1567,10 @@ class _NotificationsPageState extends State<NotificationsPage> {
     } finally {
       _loadingRequest = false;
       if (mounted) setState(() => _loading = false);
+      if (mounted && _refreshQueued) {
+        _refreshQueued = false;
+        Future<void>.delayed(Duration.zero, _load);
+      }
     }
   }
 
@@ -1694,7 +1711,18 @@ class _NotificationsPageState extends State<NotificationsPage> {
                           ),
                           trailing: read ? null : const Icon(
                             Icons.circle, size: 10, color: Color(0xFF1769D2)),
-                          onTap: read ? null : () => _markRead(item['id'].toString()),
+                          onTap: () async {
+                            if (!read) await _markRead(item['id'].toString());
+                            if (!context.mounted) return;
+                            final supportId = item['support_thread_id']?.toString();
+                            if (supportId != null && supportId.isNotEmpty) {
+                              await Navigator.push<void>(context,
+                                MaterialPageRoute(builder: (_) =>
+                                  SupportConversationPage(threadId: supportId)));
+                            } else if (item['order_id'] != null) {
+                              widget.onOpenOrder();
+                            }
+                          },
                         ),
                       );
                     },
