@@ -77,8 +77,8 @@ async function redeemLinkToken(token: string, chatId: number) {
   return await rpc("consume_telegram_link_token", { p_token_hash: tokenHash, p_chat_id: chatId });
 }
 async function registerTelegramUser(chatId: number, telegramUserId: number, phone: string, fullName: string) {
-  const normalizedPhone = phone.replace(/[\\s()-]/g, "");
-  if (!/^\\+?[1-9]\\d{7,14}$/.test(normalizedPhone)) {
+  const normalizedPhone = phone.replace(/[\s()-]/g, "");
+  if (!/^\+?[1-9]\d{7,14}$/.test(normalizedPhone)) {
     throw new Error("Telegram contact phone number is invalid.");
   }
   const email = `telegram-${chatId}@telegram.nazar.invalid`;
