@@ -32,7 +32,7 @@ security definer
 set search_path = ''
 as $function$
 begin
-  if p_chat_id is null or p_chat_id <= 0 or p_message_text is null or length(p_message_text) = 0 then
+  if p_chat_id is null or p_chat_id <= 0 or p_message_text is null or pg_catalog.length(p_message_text) = 0 then
     return;
   end if;
   insert into public.telegram_message_outbox(
