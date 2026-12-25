@@ -2,8 +2,6 @@ name: Flutter checks
 
 on:
   pull_request:
-    branches:
-      - main
     paths:
       - 'mobile/**'
       - 'supabase/**'
