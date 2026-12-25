@@ -13,14 +13,16 @@
 1. Pending + available courier can see an open order.
 2. Pending + available courier can accept the order.
 3. Pending + unavailable courier cannot accept.
-4. Rejected courier cannot accept, even if an old profile row has availability ON.
-5. Pending courier assigned to an order can move assigned -> picked_up -> in_transit -> completed.
-6. A different courier cannot update the assigned order.
-7. Two couriers racing to accept the same pending order: exactly one succeeds.
-8. Approved + available courier behavior remains unchanged.
-9. Admin manual assignment remains limited to approved couriers.
-10. Customer and courier receive no raw phone numbers.
-11. New-order notifications reach registered couriers, including inactive and pending couriers.
-12. Completion works without requesting or entering a delivery code.
+4. Rejected courier cannot see or accept open orders, even if an old profile row has availability ON.
+5. Rejected courier cannot turn availability ON through set_courier_availability; turning it OFF remains allowed.
+6. Pending courier assigned to an order can move assigned -> picked_up -> in_transit -> completed.
+7. A different courier cannot update the assigned order.
+8. Two couriers racing to accept the same pending order: exactly one succeeds.
+9. Approved + available courier behavior remains unchanged.
+10. Admin manual assignment remains limited to approved couriers.
+11. Customer and courier receive no raw phone numbers.
+12. New-order notifications reach registered couriers, including inactive and pending couriers.
+13. Completion works without requesting or entering a delivery code.
+14. A soft-deleted order cannot be accepted or progressed by a courier.
 
 Do not apply this migration to production until all staging tests pass.
