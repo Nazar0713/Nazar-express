@@ -2336,8 +2336,14 @@ class _AdminPageState extends State<AdminPage> with WidgetsBindingObserver {
         _db.from('tariffs')
           .select('id, name, route_type, base_price_uzs, included_weight_grams, extra_kg_price_uzs, is_active')
           .order('name'),
-        _db.from('admin_memberships').select('user_id, staff_role, is_active, created_at').order('created_at', ascending: false),
-        _db.from('profiles').select('id, full_name, phone, city, role').order('full_name'),
+        // Staff directory is Super Admin-only. Do not let a denied staff query
+        // block the entire dashboard for regular admins/operators.
+        _staffRole == 'super_admin'
+            ? _db.from('admin_memberships').select('user_id, staff_role, is_active, created_at').order('created_at', ascending: false)
+            : Future.value(<Map<String, dynamic>>[]),
+        _staffRole == 'super_admin'
+            ? _db.from('profiles').select('id, full_name, phone, city, role').order('full_name')
+            : Future.value(<Map<String, dynamic>>[]),
         _db.rpc('admin_dashboard_summary'),
         _db.from('service_cities').select('id, region_id, name_uz, name_ru, is_active').order('name_uz'),
       ]);
@@ -2866,7 +2872,10 @@ class _AdminPageState extends State<AdminPage> with WidgetsBindingObserver {
   Future<void> _editTariff([Map<String, dynamic>? tariff]) async {
     if (!_canManageCatalog) return;
     final name = TextEditingController(text: (tariff?['name'] ?? '').toString());
-    final route = TextEditingController(text: (tariff?['route_type'] ?? '').toString());
+    String routeType = (tariff?['route_type'] ?? 'intra_city').toString();
+    if (!const ['intra_city', 'inter_city'].contains(routeType)) {
+      routeType = 'intra_city';
+    }
     final price = TextEditingController(text: (tariff?['base_price_uzs'] ?? '').toString());
     final included = TextEditingController(text: (tariff?['included_weight_grams'] ?? 1000).toString());
     final extra = TextEditingController(text: (tariff?['extra_kg_price_uzs'] ?? 0).toString());
@@ -2878,7 +2887,15 @@ class _AdminPageState extends State<AdminPage> with WidgetsBindingObserver {
           title: Text(tariff == null ? 'Tarif qo‘shish' : 'Tarifni tahrirlash'),
           content: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
             TextField(controller: name, decoration: const InputDecoration(labelText: 'Tarif nomi')),
-            TextField(controller: route, decoration: const InputDecoration(labelText: 'Yo‘nalish turi (masalan, city/intercity)')),
+            DropdownButtonFormField<String>(
+              value: routeType,
+              decoration: const InputDecoration(labelText: 'Yo‘nalish turi'),
+              items: const [
+                DropdownMenuItem(value: 'intra_city', child: Text('Shahar ichida')),
+                DropdownMenuItem(value: 'inter_city', child: Text('Shaharlararo')),
+              ],
+              onChanged: (value) => setDialogState(() => routeType = value ?? 'intra_city'),
+            ),
             TextField(controller: price, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Boshlang‘ich narx (so‘m)')),
             TextField(controller: included, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Narx ichidagi vazn (gramm)')),
             TextField(controller: extra, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Qo‘shimcha 1 kg narxi (so‘m)')),
@@ -2892,7 +2909,7 @@ class _AdminPageState extends State<AdminPage> with WidgetsBindingObserver {
               final p = int.tryParse(price.text.trim());
               final w = int.tryParse(included.text.trim());
               final x = int.tryParse(extra.text.trim());
-              if (name.text.trim().isEmpty || route.text.trim().isEmpty ||
+              if (name.text.trim().isEmpty ||
                   p == null || p < 0 || w == null || w <= 0 || x == null || x < 0) {
                 ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Ma’lumotlarni tekshiring. Narxlar manfiy bo‘lmasin, vazn 0 dan katta bo‘lsin.')));
                 return;
@@ -2904,13 +2921,13 @@ class _AdminPageState extends State<AdminPage> with WidgetsBindingObserver {
       ),
     );
     if (saved != true || !mounted) {
-      name.dispose(); route.dispose(); price.dispose(); included.dispose(); extra.dispose();
+      name.dispose(); price.dispose(); included.dispose(); extra.dispose();
       return;
     }
     try {
       final values = {
         'name': name.text.trim(),
-        'route_type': route.text.trim(),
+        'route_type': routeType,
         'base_price_uzs': int.parse(price.text.trim()),
         'included_weight_grams': int.parse(included.text.trim()),
         'extra_kg_price_uzs': int.parse(extra.text.trim()),
