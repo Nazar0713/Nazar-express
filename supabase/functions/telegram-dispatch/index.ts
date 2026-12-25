@@ -21,6 +21,11 @@ Deno.serve(async (req: Request) => {
   }
 
   const admin = createClient(url, serviceKey);
+  const { error: wakeError } = await admin
+    .from("telegram_dispatch_wakeups").delete().eq("id", true);
+  if (wakeError) {
+    console.error("Could not clear Telegram dispatcher wake-up", wakeError.message);
+  }
   const { data: jobs, error: claimError } = await admin.rpc(
     "claim_telegram_notification_batch",
     { p_limit: 50 },
