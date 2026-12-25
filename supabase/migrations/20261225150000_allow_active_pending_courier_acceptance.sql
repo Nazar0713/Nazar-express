@@ -618,3 +618,14 @@ begin
   return v_summary;
 end;
 $function$;
+
+
+-- Harden future public-schema objects created by the migration owner.
+-- Existing tables/functions are not changed by ALTER DEFAULT PRIVILEGES.
+-- Each future API object must receive only the explicit grants it needs.
+alter default privileges for role postgres in schema public
+  revoke all on tables from public, anon, authenticated;
+alter default privileges for role postgres in schema public
+  revoke all on sequences from public, anon, authenticated;
+alter default privileges for role postgres in schema public
+  revoke execute on functions from public, anon, authenticated;
