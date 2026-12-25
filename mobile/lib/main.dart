@@ -2898,6 +2898,8 @@ class _AdminPageState extends State<AdminPage> with WidgetsBindingObserver {
   SupabaseClient get _db => Supabase.instance.client;
   bool _loading = true;
   bool _loadingRequest = false;
+  bool _adminReloadQueued = false;
+  RealtimeChannel? _adminRealtimeChannel;
   bool _authorized = false;
   String? _error;
   List<Map<String, dynamic>> _couriers = [];
@@ -2937,7 +2939,47 @@ class _AdminPageState extends State<AdminPage> with WidgetsBindingObserver {
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    final channel = _adminRealtimeChannel;
+    if (channel != null) {
+      _db.removeChannel(channel);
+      _adminRealtimeChannel = null;
+    }
     super.dispose();
+  }
+
+  void _subscribeToAdminEvents() {
+    if (_adminRealtimeChannel != null) return;
+    final uid = _db.auth.currentUser?.id;
+    if (uid == null) return;
+    _adminRealtimeChannel = _db.channel('admin-center-$uid')
+      .onPostgresChanges(
+        event: PostgresChangeEvent.all,
+        schema: 'public',
+        table: 'notifications',
+        callback: (_) => _queueAdminReload(),
+      )
+      .onPostgresChanges(
+        event: PostgresChangeEvent.all,
+        schema: 'public',
+        table: 'support_threads',
+        callback: (_) => _queueAdminReload(),
+      )
+      .onPostgresChanges(
+        event: PostgresChangeEvent.insert,
+        schema: 'public',
+        table: 'support_messages',
+        callback: (_) => _queueAdminReload(),
+      )
+      .subscribe();
+  }
+
+  void _queueAdminReload() {
+    if (!mounted) return;
+    if (_loadingRequest) {
+      _adminReloadQueued = true;
+      return;
+    }
+    _load();
   }
 
   Future<void> _load() async {
@@ -2986,6 +3028,7 @@ class _AdminPageState extends State<AdminPage> with WidgetsBindingObserver {
         _authorized = true;
         _staffRole = role;
       });
+      _subscribeToAdminEvents();
       final results = await Future.wait<dynamic>([
         _db.from('profiles')
           .select('id, full_name, phone, city, courier_review, is_available, created_at')
@@ -3054,6 +3097,10 @@ class _AdminPageState extends State<AdminPage> with WidgetsBindingObserver {
     } finally {
       _loadingRequest = false;
       if (mounted) setState(() => _loading = false);
+      if (mounted && _adminReloadQueued) {
+        _adminReloadQueued = false;
+        Future<void>.delayed(Duration.zero, _load);
+      }
     }
   }
 
