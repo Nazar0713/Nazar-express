@@ -2999,8 +2999,20 @@ class _AdminPageState extends State<AdminPage> with WidgetsBindingObserver {
           Expanded(child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(value, style: const TextStyle(fontSize: 21, fontWeight: FontWeight.w900)),
-              Text(title, style: const TextStyle(fontSize: 12)),
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  value,
+                  style: const TextStyle(fontSize: 21, fontWeight: FontWeight.w900),
+                ),
+              ),
+              Text(
+                title,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontSize: 12),
+              ),
             ],
           )),
         ]),
