@@ -12,6 +12,7 @@ on:
   push:
     branches:
       - main
+      - feature/phase7-ui-ux
     paths:
       - 'mobile/**'
       - '.github/workflows/flutter-checks.yml'
