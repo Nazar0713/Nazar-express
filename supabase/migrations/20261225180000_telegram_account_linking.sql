@@ -31,7 +31,7 @@ begin
   if coalesce(auth.role(), '') <> 'service_role' then
     raise exception 'service role required' using errcode = '42501';
   end if;
-  if p_token_hash is null or length(p_token_hash) <> 64 or p_chat_id is null or p_chat_id = 0 then
+  if p_token_hash is null or length(p_token_hash) <> 64 or p_chat_id is null or p_chat_id <= 0 then
     return false;
   end if;
 
@@ -66,8 +66,12 @@ begin
   where user_id = v_token.user_id and token_hash <> p_token_hash;
 
   return true;
+exception
+  when unique_violation then
+    -- Concurrent attempts to claim the same Telegram chat must fail closed.
+    return false;
 end;
-$$;
+$;
 
 revoke all on function public.consume_telegram_link_token(text, bigint) from public, anon, authenticated;
 grant execute on function public.consume_telegram_link_token(text, bigint) to service_role;
