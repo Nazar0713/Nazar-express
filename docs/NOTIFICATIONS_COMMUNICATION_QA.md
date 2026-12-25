@@ -8,7 +8,7 @@
 5. Confirm tapping a notification marks it read when needed and opens the user's order list.
 6. Confirm the feed refreshes after the app returns from the background.
 5. Confirm customer notifications appear after courier assignment, pickup, in-transit and completion.
-6. Confirm notification text never includes phone numbers, exact addresses, or GPS coordinates.
+8. Confirm notification text never includes phone numbers, exact addresses, or GPS coordinates.
 
 ## Telegram account linking
 1. Request a Telegram link from the signed-in app.
@@ -40,3 +40,10 @@
 
 ## Android push notification limitation
 The current Flutter app does not include Firebase Messaging or a Firebase Android configuration. In-app Realtime and Telegram delivery are covered by this phase; background Android push notifications require a Firebase project and its Android app configuration before they can be enabled and verified.
+
+## Delivery completion without a code
+
+1. Confirm the courier can mark an assigned order as picked up, in transit and completed without entering a customer confirmation code.
+2. Confirm no customer or courier screen asks for a delivery confirmation code.
+3. Confirm completion updates the order status and creates the customer's completion notification.
+4. Confirm older orders left in awaiting_confirmation can be completed through the same no-code action.
