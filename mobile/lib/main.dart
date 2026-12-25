@@ -2118,6 +2118,412 @@ class _CreateOrderPageState extends State<CreateOrderPage> {
   );
 }
 
+class SupportHomePage extends StatefulWidget {
+  const SupportHomePage({super.key});
+  @override
+  State<SupportHomePage> createState() => _SupportHomePageState();
+}
+
+class _SupportHomePageState extends State<SupportHomePage> {
+  SupabaseClient get _db => Supabase.instance.client;
+  bool _loading = true;
+  String? _error;
+  List<Map<String, dynamic>> _threads = [];
+  RealtimeChannel? _channel;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+    final uid = _db.auth.currentUser?.id;
+    if (uid != null) {
+      _channel = _db.channel('my-support-threads-$uid')
+        .onPostgresChanges(
+          event: PostgresChangeEvent.all,
+          schema: 'public',
+          table: 'support_threads',
+          callback: (_) => _load(),
+        ).subscribe();
+    }
+  }
+
+  @override
+  void dispose() {
+    final channel = _channel;
+    if (channel != null) _db.removeChannel(channel);
+    super.dispose();
+  }
+
+  Future<void> _load() async {
+    if (!mounted) return;
+    setState(() { _loading = true; _error = null; });
+    try {
+      final uid = _db.auth.currentUser?.id;
+      if (uid == null) throw Exception('Avval tizimga kiring.');
+      final rows = await _db.from('support_threads')
+        .select('id, subject, status, created_at, updated_at')
+        .eq('user_id', uid)
+        .order('updated_at', ascending: false)
+        .limit(50);
+      if (mounted) setState(() => _threads = List<Map<String, dynamic>>.from(rows));
+    } catch (e) {
+      if (mounted) setState(() => _error = e.toString());
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  Future<void> _createThread() async {
+    final subject = TextEditingController();
+    final message = TextEditingController();
+    final created = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Yangi murojaat'),
+        content: SingleChildScrollView(child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(controller: subject, maxLength: 120,
+              decoration: const InputDecoration(labelText: 'Mavzu')),
+            TextField(controller: message, maxLength: 2000, minLines: 3, maxLines: 6,
+              decoration: const InputDecoration(labelText: 'Xabaringiz')),
+          ],
+        )),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Bekor qilish')),
+          FilledButton(onPressed: () {
+            if (subject.text.trim().length < 3 || message.text.trim().isEmpty) {
+              ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+                content: Text('Mavzu va xabarni to‘ldiring.')));
+              return;
+            }
+            Navigator.pop(dialogContext, true);
+          }, child: const Text('Yuborish')),
+        ],
+      ),
+    );
+    if (created != true || !mounted) {
+      subject.dispose(); message.dispose(); return;
+    }
+    try {
+      final result = await _db.rpc('create_support_thread', params: {
+        'p_subject': subject.text.trim(),
+        'p_message': message.text.trim(),
+      });
+      final threadId = result.toString();
+      if (!mounted) return;
+      await _load();
+      if (mounted) {
+        await Navigator.push<void>(context, MaterialPageRoute(
+          builder: (_) => SupportConversationPage(threadId: threadId)));
+      }
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Murojaat yuborilmadi: $e')));
+    } finally {
+      subject.dispose(); message.dispose();
+    }
+  }
+
+  String _date(dynamic value) {
+    final date = DateTime.tryParse(value?.toString() ?? '');
+    if (date == null) return '';
+    final local = date.toLocal();
+    return '\${local.day.toString().padLeft(2, '0')}.\${local.month.toString().padLeft(2, '0')}.\${local.year}';
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: const Text('Yordam va aloqa')),
+    floatingActionButton: FloatingActionButton.extended(
+      onPressed: _createThread,
+      icon: const Icon(Icons.add_comment_outlined),
+      label: const Text('Murojaat yuborish'),
+    ),
+    body: _loading
+      ? const Center(child: CircularProgressIndicator())
+      : _error != null
+        ? Center(child: Padding(padding: const EdgeInsets.all(20),
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              Text('Murojaatlarni yuklash xatosi: $_error'),
+              const SizedBox(height: 10),
+              OutlinedButton.icon(onPressed: _load,
+                icon: const Icon(Icons.refresh), label: const Text('Qayta urinish')),
+            ])))
+        : _threads.isEmpty
+          ? const Center(child: Padding(padding: EdgeInsets.all(24),
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
+                Icon(Icons.support_agent_outlined, size: 54),
+                SizedBox(height: 12),
+                Text('Hozircha murojaatlaringiz yo‘q.',
+                  style: TextStyle(fontWeight: FontWeight.w700)),
+                SizedBox(height: 5),
+                Text('Savol yoki muammo bo‘lsa, yangi murojaat yuboring.',
+                  textAlign: TextAlign.center),
+              ])))
+          : RefreshIndicator(
+              onRefresh: _load,
+              child: ListView.builder(
+                padding: const EdgeInsets.fromLTRB(12, 12, 12, 88),
+                itemCount: _threads.length,
+                itemBuilder: (context, index) {
+                  final thread = _threads[index];
+                  final open = thread['status'] == 'open';
+                  return Card(child: ListTile(
+                    leading: Icon(open ? Icons.mark_unread_chat_alt : Icons.task_alt,
+                      color: open ? Theme.of(context).colorScheme.primary : null),
+                    title: Text((thread['subject'] ?? 'Murojaat').toString()),
+                    subtitle: Text('\${open ? 'Ochiq' : 'Yopilgan'} • \${_date(thread['updated_at'])}'),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: () => Navigator.push<void>(context, MaterialPageRoute(
+                      builder: (_) => SupportConversationPage(
+                        threadId: thread['id'].toString()))),
+                  ));
+                },
+              ),
+            ),
+  );
+}
+
+class SupportConversationPage extends StatefulWidget {
+  const SupportConversationPage({super.key, required this.threadId});
+  final String threadId;
+  @override
+  State<SupportConversationPage> createState() => _SupportConversationPageState();
+}
+
+class _SupportConversationPageState extends State<SupportConversationPage> {
+  SupabaseClient get _db => Supabase.instance.client;
+  final _message = TextEditingController();
+  List<Map<String, dynamic>> _messages = [];
+  bool _loading = true;
+  bool _sending = false;
+  bool _closed = false;
+  bool _loadingRequest = false;
+  bool _reloadQueued = false;
+  String? _error;
+  RealtimeChannel? _channel;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+    _channel = _db.channel('support-messages-\${widget.threadId}')
+      .onPostgresChanges(
+        event: PostgresChangeEvent.insert,
+        schema: 'public',
+        table: 'support_messages',
+        callback: (_) => _queueReload(),
+      ).subscribe();
+  }
+
+  @override
+  void dispose() {
+    final channel = _channel;
+    if (channel != null) _db.removeChannel(channel);
+    _message.dispose();
+    super.dispose();
+  }
+
+  void _queueReload() {
+    if (!mounted) return;
+    if (_loadingRequest || _sending) {
+      _reloadQueued = true;
+      return;
+    }
+    _load();
+  }
+
+  Future<void> _load() async {
+    if (!mounted) return;
+    if (_loadingRequest || _sending) {
+      _reloadQueued = true;
+      return;
+    }
+    _loadingRequest = true;
+    setState(() { _loading = true; _error = null; });
+    try {
+      final thread = await _db.from('support_threads')
+        .select('status').eq('id', widget.threadId).single();
+      final rows = await _db.from('support_messages')
+        .select('id, sender_id, body, created_at, read_at')
+        .eq('thread_id', widget.threadId)
+        .order('created_at', ascending: true)
+        .limit(200);
+      if (!mounted) return;
+      setState(() {
+        _closed = thread['status'] == 'closed';
+        _messages = List<Map<String, dynamic>>.from(rows);
+      });
+      try {
+        await _db.rpc('mark_support_thread_read', params: {
+          'p_thread_id': widget.threadId,
+        });
+      } catch (_) {
+        // Reading the conversation should still work if read receipts fail.
+      }
+    } catch (e) {
+      if (mounted) setState(() => _error = e.toString());
+    } finally {
+      _loadingRequest = false;
+      if (mounted) setState(() => _loading = false);
+      if (mounted && _reloadQueued) {
+        _reloadQueued = false;
+        Future<void>.delayed(Duration.zero, _load);
+      }
+    }
+  }
+
+  Future<void> _send() async {
+    final text = _message.text.trim();
+    if (_sending || _closed || text.isEmpty) return;
+    if (text.length > 2000) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+        content: Text('Xabar 2000 belgidan oshmasligi kerak.')));
+      return;
+    }
+    setState(() => _sending = true);
+    try {
+      await _db.rpc('send_support_message', params: {
+        'p_thread_id': widget.threadId,
+        'p_message': text,
+      });
+      _message.clear();
+      await _load();
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Xabar yuborilmadi: $e')));
+    } finally {
+      if (mounted) setState(() => _sending = false);
+      if (mounted && _reloadQueued) {
+        _reloadQueued = false;
+        Future<void>.delayed(Duration.zero, _load);
+      }
+    }
+  }
+
+  Future<void> _closeThread() async {
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Murojaatni yopasizmi?'),
+        content: const Text('Yopilgandan keyin bu suhbatga yangi xabar yuborib bo‘lmaydi.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Bekor qilish')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Yopish')),
+        ],
+      ),
+    );
+    if (confirm != true) return;
+    try {
+      await _db.rpc('close_support_thread', params: {
+        'p_thread_id': widget.threadId,
+      });
+      await _load();
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Murojaat yopilmadi: $e')));
+    }
+  }
+
+  String _date(dynamic value) {
+    final date = DateTime.tryParse(value?.toString() ?? '');
+    if (date == null) return '';
+    final local = date.toLocal();
+    return '\${local.day.toString().padLeft(2, '0')}.\${local.month.toString().padLeft(2, '0')} '
+      '\${local.hour.toString().padLeft(2, '0')}:\${local.minute.toString().padLeft(2, '0')}';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final uid = _db.auth.currentUser?.id;
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Murojaat suhbati'),
+        actions: [
+          if (!_closed)
+            IconButton(tooltip: 'Murojaatni yopish',
+              onPressed: _closeThread, icon: const Icon(Icons.check_circle_outline)),
+        ],
+      ),
+      body: Column(children: [
+        if (_closed)
+          const MaterialBanner(
+            content: Text('Bu murojaat yopilgan. Yangi murojaat ochishingiz mumkin.'),
+            actions: [SizedBox.shrink()],
+          ),
+        Expanded(child: _loading
+          ? const Center(child: CircularProgressIndicator())
+          : _error != null
+            ? Center(child: Padding(padding: const EdgeInsets.all(20),
+                child: Text('Suhbatni yuklash xatosi: $_error')))
+            : _messages.isEmpty
+              ? const Center(child: Text('Hozircha xabarlar yo‘q.'))
+              : ListView.builder(
+                  padding: const EdgeInsets.all(12),
+                  itemCount: _messages.length,
+                  itemBuilder: (context, index) {
+                    final item = _messages[index];
+                    final mine = item['sender_id']?.toString() == uid;
+                    return Align(
+                      alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
+                      child: Container(
+                        constraints: BoxConstraints(
+                          maxWidth: MediaQuery.of(context).size.width * .82),
+                        margin: const EdgeInsets.only(bottom: 9),
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: mine
+                            ? Theme.of(context).colorScheme.primaryContainer
+                            : Theme.of(context).colorScheme.surfaceContainerHighest,
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text((item['body'] ?? '').toString()),
+                            const SizedBox(height: 5),
+                            Text(_date(item['created_at']),
+                              style: Theme.of(context).textTheme.labelSmall),
+                          ],
+                        ),
+                      ),
+                    );
+                  },
+                )),
+        if (!_closed)
+          SafeArea(top: false, child: Padding(
+            padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
+            child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+              Expanded(child: TextField(
+                controller: _message,
+                minLines: 1, maxLines: 4, maxLength: 2000,
+                textCapitalization: TextCapitalization.sentences,
+                decoration: const InputDecoration(
+                  hintText: 'Xabar yozing...',
+                  border: OutlineInputBorder(),
+                  counterText: '',
+                ),
+                onSubmitted: (_) => _send(),
+              )),
+              const SizedBox(width: 8),
+              IconButton.filled(
+                onPressed: _sending ? null : _send,
+                icon: _sending
+                  ? const SizedBox(width: 18, height: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2))
+                  : const Icon(Icons.send_rounded),
+              ),
+            ]),
+          )),
+      ]),
+    );
+  }
+}
+
 class ProfilePage extends StatefulWidget {
   const ProfilePage({super.key, required this.courierMode});
   final ValueNotifier<bool> courierMode;
