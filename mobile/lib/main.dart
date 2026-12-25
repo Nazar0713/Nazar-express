@@ -3022,7 +3022,6 @@ class _AdminPageState extends State<AdminPage> with WidgetsBindingObserver {
     return labels[value] ?? value;
   }
 
-  @override
   String _money(dynamic value) {
     final amount = int.tryParse((value ?? 0).toString()) ?? 0;
     final digits = amount.abs().toString();
@@ -3033,6 +3032,7 @@ class _AdminPageState extends State<AdminPage> with WidgetsBindingObserver {
     return amount < 0 ? '-$grouped' : grouped;
   }
 
+  @override
   Widget build(BuildContext context) {
     final pending = _couriers.where((c) => c['courier_review'] == 'pending').toList();
     final visibleOrders = _orders.where((order) {
