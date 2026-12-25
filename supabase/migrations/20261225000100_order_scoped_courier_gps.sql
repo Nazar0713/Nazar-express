@@ -26,13 +26,13 @@ using (
     where o.id = courier_locations.order_id
       and o.customer_id = (select auth.uid())
       and o.deleted_at is null
-      and o.status in ('assigned','picked_up','in_transit')
+      and o.status in ('assigned','picked_up','in_transit','awaiting_confirmation')
   )
   or exists (
     select 1 from public.orders o
     where o.id = courier_locations.order_id
       and o.deleted_at is null
-      and o.status in ('assigned','picked_up','in_transit')
+      and o.status in ('assigned','picked_up','in_transit','awaiting_confirmation')
       and public.has_staff_role(array['super_admin','admin','operator','supervisor'])
   )
 );
