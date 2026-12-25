@@ -671,6 +671,9 @@ class _HomePageState extends State<HomePage> {
   late final ValueNotifier<bool> _courierMode =
       ValueNotifier<bool>(widget.initialCourierMode);
   bool _hasCourier = false;
+  int _unreadNotifications = 0;
+  bool _loadingUnread = false;
+  RealtimeChannel? _notificationBadgeChannel;
 
   SupabaseClient get _client => Supabase.instance.client;
 
@@ -716,8 +719,74 @@ class _HomePageState extends State<HomePage> {
 
   @override
   void dispose() {
+    final channel = _notificationBadgeChannel;
+    if (channel != null) {
+      _client.removeChannel(channel);
+      _notificationBadgeChannel = null;
+    }
     _courierMode.dispose();
     super.dispose();
+  }
+
+  Future<void> _loadUnreadNotifications() async {
+    if (_loadingUnread) return;
+    final uid = _client.auth.currentUser?.id;
+    if (uid == null) return;
+    _loadingUnread = true;
+    try {
+      final rows = await _client.from('notifications')
+          .select('id')
+          .eq('recipient_id', uid)
+          .eq('is_read', false)
+          .limit(1000);
+      if (mounted) setState(() => _unreadNotifications = rows.length);
+    } catch (_) {
+      // The notification page remains available for manual refresh.
+    } finally {
+      _loadingUnread = false;
+    }
+  }
+
+  void _subscribeToUnreadNotifications() {
+    final uid = _client.auth.currentUser?.id;
+    if (uid == null) return;
+    _notificationBadgeChannel = _client
+        .channel('notification-badge-$uid')
+        .onPostgresChanges(
+          event: PostgresChangeEvent.all,
+          schema: 'public',
+          table: 'notifications',
+          callback: (_) => _loadUnreadNotifications(),
+        )
+        .subscribe();
+  }
+
+  Widget _notificationNavigationIcon(bool selected) {
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        Icon(selected ? Icons.notifications : Icons.notifications_none),
+        if (_unreadNotifications > 0)
+          Positioned(
+            right: -9,
+            top: -7,
+            child: Container(
+              constraints: const BoxConstraints(minWidth: 17, minHeight: 17),
+              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+              decoration: BoxDecoration(
+                color: Theme.of(context).colorScheme.error,
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Text(
+                _unreadNotifications > 99 ? '99+' : '$_unreadNotifications',
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  color: Colors.white, fontSize: 9, fontWeight: FontWeight.w800),
+              ),
+            ),
+          ),
+      ],
+    );
   }
 
   Future<void> _checkConnection() async {
@@ -754,6 +823,8 @@ class _HomePageState extends State<HomePage> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _checkConnection();
       _loadAccountMode();
+      _loadUnreadNotifications();
+      _subscribeToUnreadNotifications();
     });
   }
 
@@ -835,7 +906,9 @@ class _HomePageState extends State<HomePage> {
                   onCreateOrder: _openCreateOrder,
                 ),
                 OrdersPage(courierMode: _courierMode),
-                const NotificationsPage(),
+                NotificationsPage(
+                  onOpenOrder: () => setState(() => _tab = 1),
+                ),
                 ProfilePage(courierMode: _courierMode),
                 const MapPage(),
               ],
@@ -855,10 +928,11 @@ class _HomePageState extends State<HomePage> {
               icon: Icon(Icons.inventory_2_outlined),
               selectedIcon: Icon(Icons.inventory_2),
               label: 'Buyurtmalar'),
-          const NavigationDestination(
-              icon: Icon(Icons.notifications_none),
-              selectedIcon: Icon(Icons.notifications),
-              label: 'Xabarlar'),
+          NavigationDestination(
+            icon: _notificationNavigationIcon(false),
+            selectedIcon: _notificationNavigationIcon(true),
+            label: 'Xabarlar',
+          ),
           const NavigationDestination(
               icon: Icon(Icons.person_outline),
               selectedIcon: Icon(Icons.person),
