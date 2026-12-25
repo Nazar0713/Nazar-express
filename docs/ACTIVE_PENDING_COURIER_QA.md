@@ -37,3 +37,7 @@ Do not apply this migration to production until all staging tests pass.
 22. A user cannot use get_order_contacts to read another user's unrelated order contacts.
 23. Anonymous users cannot execute any application RPC that requires authentication.
 24. AI helper tables and delivery_codes remain inaccessible to anon/authenticated roles unless a narrowly scoped server-side workflow is introduced.
+
+25. After migration, default privileges for new public tables and sequences do not grant access to PUBLIC, anon, or authenticated.
+26. After migration, new public functions are not executable by PUBLIC, anon, or authenticated unless an explicit grant is added.
+27. Existing app RPCs still work for their intended authenticated roles after the explicit grants are reviewed.
