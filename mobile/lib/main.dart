@@ -525,16 +525,26 @@ class _AuthPageState extends State<AuthPage> {
                     SvgPicture.asset('assets/nazar_logo.svg', width: 120, height: 75),
                     const SizedBox(height: 12),
                     Text(
-                      widget.courierEntry ? 'KURYER KIRISHI' : 'NAZAR EXPRESS',
+                      _isAdminBuild
+                          ? 'NAZAR EXPRESS ADMIN'
+                          : widget.courierEntry
+                              ? 'KURYER KIRISHI'
+                              : 'NAZAR EXPRESS',
                       textAlign: TextAlign.center,
-                      style: TextStyle(
+                      style: const TextStyle(
                           fontSize: 25, fontWeight: FontWeight.w900),
                     ),
                     const SizedBox(height: 8),
                     Text(
-                      _isRegister
-                          ? (widget.courierEntry ? 'Kuryer hisobini yarating' : 'Mijoz hisobini yarating')
-                          : (widget.courierEntry ? 'Kuryer sifatida kiring' : 'Mijoz sifatida kiring'),
+                      _isAdminBuild
+                          ? 'Administrator akkaunti bilan kiring'
+                          : _isRegister
+                              ? (widget.courierEntry
+                                  ? 'Kuryer hisobini yarating'
+                                  : 'Mijoz hisobini yarating')
+                              : (widget.courierEntry
+                                  ? 'Kuryer sifatida kiring'
+                                  : 'Mijoz sifatida kiring'),
                       textAlign: TextAlign.center,
                       style: const TextStyle(fontSize: 19),
                     ),
