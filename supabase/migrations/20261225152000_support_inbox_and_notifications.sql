@@ -29,6 +29,39 @@ create index if not exists notifications_support_thread_idx
   on public.notifications(support_thread_id, recipient_id, created_at desc)
   where support_thread_id is not null;
 
+-- Give active staff an in-app alert for each newly created pending order.
+create or replace function public.notify_staff_new_order()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+set row_security = off
+as $function$
+begin
+  if new.status = 'pending'::public.order_status and new.deleted_at is null then
+    insert into public.notifications(
+      recipient_id, order_id, notification_type, title, body
+    )
+    select m.user_id, new.id, 'admin_new_order',
+           'Yangi buyurtma', 'Yangi yetkazib berish buyurtmasi yaratildi.'
+    from public.admin_memberships m
+    where m.is_active = true
+      and m.staff_role in ('super_admin','admin','operator','supervisor')
+    on conflict (recipient_id, order_id, notification_type) do nothing;
+  end if;
+  return new;
+end;
+$function$;
+
+revoke all on function public.notify_staff_new_order() from public, anon, authenticated;
+drop trigger if exists orders_notify_staff_new_order on public.orders;
+create trigger orders_notify_staff_new_order
+after insert on public.orders
+for each row
+when (new.status = 'pending'::public.order_status)
+execute function public.notify_staff_new_order();
+
+
 alter table public.support_threads enable row level security;
 alter table public.support_messages enable row level security;
 
