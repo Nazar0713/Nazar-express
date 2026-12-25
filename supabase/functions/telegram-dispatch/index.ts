@@ -50,9 +50,21 @@ Deno.serve(async (req: Request) => {
       continue;
     }
 
-    const title = safeText(job.title, 120);
-    const body = safeText(job.body, 500);
-    const message = ["Nazar Express", title, body].filter(Boolean).join("\n");
+    const type = String(job.notification_type ?? "");
+    const sourceTitle = String(job.title ?? "");
+    let title = "Buyurtma holati yangilandi";
+    let body = "Buyurtmangiz holatini Nazar Express ilovasida tekshiring.";
+    if (type === "new_order") {
+      title = "Yangi buyurtma";
+      body = "Yangi yetkazib berish buyurtmasi mavjud. Tafsilotlarni ilovada ko‘ring.";
+    } else if (type === "order_status" && sourceTitle === "Kuryer biriktirildi") {
+      title = "Kuryer biriktirildi";
+      body = "Buyurtmangizga kuryer biriktirildi.";
+    } else if (type === "order_status" && sourceTitle === "Buyurtma yetkazildi") {
+      title = "Buyurtma yetkazildi";
+      body = "Buyurtmangiz yetkazildi deb belgilandi.";
+    }
+    const message = ["Nazar Express", title, body].join("\n");
     try {
       const response = await fetch(
         `https://api.telegram.org/bot${botToken}/sendMessage`,
