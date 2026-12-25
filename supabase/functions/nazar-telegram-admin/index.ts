@@ -23,7 +23,7 @@ Deno.serve(async (req: Request) => {
   }
 
   const authHeader = req.headers.get("Authorization") ?? "";
-  const jwt = authHeader.replace(/^Bearer\\s+/i, "");
+  const jwt = authHeader.replace(/^Bearer\s+/i, "");
   if (!jwt) return json({ ok: false, error: "Authentication required." }, 401);
   const authClient = createClient(supabaseUrl, anonKey, { global: { headers: { Authorization: `Bearer ${jwt}` } } });
   const { data: userData, error: authError } = await authClient.auth.getUser(jwt);
@@ -77,7 +77,7 @@ Deno.serve(async (req: Request) => {
     }
     if (action === "test_message") {
       const chatId = String(input.chat_id ?? "").trim();
-      if (!/^-?\\d{5,20}$/.test(chatId)) return json({ ok: false, error: "Telegram chat ID noto‘g‘ri." }, 400);
+      if (!/^-?\d{5,20}$/.test(chatId)) return json({ ok: false, error: "Telegram chat ID noto‘g‘ri." }, 400);
       await api("sendMessage", { chat_id: chatId, text: "Nazar Express: Telegram bot sinov xabari muvaffaqiyatli yuborildi." });
       // Do not persist Telegram chat identifiers in the general admin audit log.
       await log(true, { action });
