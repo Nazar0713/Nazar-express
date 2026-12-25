@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'map_page.dart';
@@ -23,6 +25,15 @@ Future<void> main() async {
     preferences.getString('nazar_theme_mode'),
   );
   runApp(NazarExpressApp(configured: configured));
+}
+
+Future<void> _saveCourierModePreference(bool courier) async {
+  try {
+    final preferences = await SharedPreferences.getInstance();
+    await preferences.setBool('nazar_courier_mode', courier);
+  } catch (_) {
+    // The current selection still works in memory if storage is unavailable.
+  }
 }
 
 ThemeMode _themeModeFromString(String? value) {
@@ -201,10 +212,13 @@ class _AuthGateState extends State<AuthGate> {
         if (auth.currentSession == null) {
           if (_isAdminBuild) return const AuthPage();
           if (!_showLogin) {
-            return RoleSelectionPage(onSelect: (courier) => setState(() {
-              _courierEntry = courier;
-              _showLogin = true;
-            }));
+            return RoleSelectionPage(onSelect: (courier) {
+              unawaited(_saveCourierModePreference(courier));
+              setState(() {
+                _courierEntry = courier;
+                _showLogin = true;
+              });
+            });
           }
           return AuthPage(
             courierEntry: _courierEntry,
@@ -755,14 +769,7 @@ class _HomePageState extends State<HomePage> {
   void _setAppMode(bool courier) {
     if (!_hasCourier) return;
     _courierMode.value = courier;
-    () async {
-      try {
-        final preferences = await SharedPreferences.getInstance();
-        await preferences.setBool('nazar_courier_mode', courier);
-      } catch (_) {
-        // Keep the selected mode in memory if local storage is unavailable.
-      }
-    }();
+    unawaited(_saveCourierModePreference(courier));
   }
 
   Future<void> _openCreateOrder() async {
@@ -2388,6 +2395,7 @@ class _ProfilePageState extends State<ProfilePage> {
       if (data['success'] != true) throw Exception('Kuryer ro‘yxati yaratilmadi');
       _hasCourier = true;
       widget.courierMode.value = true;
+      unawaited(_saveCourierModePreference(true));
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Kuryer profili yaratildi. Endi faol holatni yoqing.')));
       await _loadProfile();
