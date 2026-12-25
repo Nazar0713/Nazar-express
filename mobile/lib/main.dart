@@ -1942,17 +1942,27 @@ class _CreateOrderPageState extends State<CreateOrderPage> {
                 child: CircularProgressIndicator(strokeWidth: 2))
                 : const Icon(Icons.calculate_outlined),
               label: Text(_quoting ? 'Narx hisoblanmoqda...' : 'Narxni hisoblash')),
-            if (_quotedPrice != null) Card(
-              color: const Color(0xFFEAF2FF),
-              child: ListTile(
-                leading: const Icon(Icons.payments_outlined, color: Color(0xFF1769D2)),
-                title: const Text('Yetkazish narxi'),
-                trailing: Text('${_money(_quotedPrice!)} so‘m',
-                  style: const TextStyle(fontWeight: FontWeight.w800)))),
-            if (_quoteError != null) Padding(
-              padding: const EdgeInsets.only(top: 8),
-              child: Text('Narx hisoblanmadi: $_quoteError',
-                style: const TextStyle(color: Colors.red))),
+            if (_quotedPrice != null)
+              Card(
+                color: const Color(0xFFEAF2FF),
+                child: ListTile(
+                  leading: const Icon(Icons.payments_outlined,
+                    color: Color(0xFF1769D2)),
+                  title: const Text('Yetkazish narxi'),
+                  trailing: Text(
+                    '${_money(_quotedPrice!)} so‘m',
+                    style: const TextStyle(fontWeight: FontWeight.w800),
+                  ),
+                ),
+              ),
+            if (_quoteError != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Text(
+                  'Narx hisoblanmadi: $_quoteError',
+                  style: const TextStyle(color: Colors.red),
+                ),
+              ),
           ]),
         ),
         _section('Jo‘natuvchi', 'Jo‘natmani topshiradigan shaxs',
