@@ -7,7 +7,7 @@
 4. Confirm the unread badge increments for new notifications and decrements after marking one or all as read.
 5. Confirm tapping a notification marks it read when needed and opens the user's order list.
 6. Confirm the feed refreshes after the app returns from the background.
-5. Confirm customer notifications appear after courier assignment, pickup, in-transit and completion.
+7. Confirm customer notifications appear after courier assignment, pickup, in-transit and completion.
 8. Confirm notification text never includes phone numbers, exact addresses, or GPS coordinates.
 
 ## Telegram account linking
