@@ -71,7 +71,7 @@ exception
     -- Concurrent attempts to claim the same Telegram chat must fail closed.
     return false;
 end;
-$;
+$$;
 
 revoke all on function public.consume_telegram_link_token(text, bigint) from public, anon, authenticated;
 grant execute on function public.consume_telegram_link_token(text, bigint) to service_role;
