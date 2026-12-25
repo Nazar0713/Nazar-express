@@ -34,4 +34,43 @@ void main() {
     await tester.tap(find.text('Kuryer'));
     expect(selectedCourierMode, isTrue);
   });
+  testWidgets('courier dashboard exposes separate courier tools',
+      (WidgetTester tester) async {
+    var openedOrders = false;
+    var openedMap = false;
+    var openedNotifications = false;
+    var openedProfile = false;
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: CourierDashboard(
+          connected: true,
+          message: 'Server bilan aloqa mavjud',
+          checking: false,
+          onCheck: () {},
+          onOpenOrders: () => openedOrders = true,
+          onOpenNotifications: () => openedNotifications = true,
+          onOpenProfile: () => openedProfile = true,
+          onOpenMap: () => openedMap = true,
+        ),
+      ),
+    );
+
+    expect(find.text('KURYER KABINETI'), findsOneWidget);
+    expect(find.text('Ochiq va mening buyurtmalarim'), findsOneWidget);
+    expect(find.text('Xarita'), findsOneWidget);
+    expect(find.text('Xabarlar'), findsOneWidget);
+    expect(find.text('Kuryer faolligi va profil'), findsOneWidget);
+
+    await tester.tap(find.text('Ochiq va mening buyurtmalarim'));
+    await tester.tap(find.text('Xarita'));
+    await tester.tap(find.text('Xabarlar'));
+    await tester.tap(find.text('Kuryer faolligi va profil'));
+
+    expect(openedOrders, isTrue);
+    expect(openedMap, isTrue);
+    expect(openedNotifications, isTrue);
+    expect(openedProfile, isTrue);
+  });
+
 }
