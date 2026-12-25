@@ -3926,6 +3926,12 @@ class _TelegramAdminCardState extends State<TelegramAdminCard> {
             const Text('Telegram yetkazish navbati', style: TextStyle(fontWeight: FontWeight.w700)),
             Text('Navbatda: ${_queue['pending'] ?? 0} • Jarayonda: ${_queue['processing'] ?? 0}'),
             Text('Yuborildi: ${_queue['sent'] ?? 0} • Xatolik: ${_queue['failed'] ?? 0} • O‘tkazib yuborildi: ${_queue['skipped'] ?? 0}'),
+            OutlinedButton.icon(
+              onPressed: _busy || (_queue['failed'] ?? 0) == 0
+                ? null : () => _run('retry_failed'),
+              icon: const Icon(Icons.replay),
+              label: const Text('Xatolikdagi xabarlarni qayta yuborish'),
+            ),
           ],
           const Divider(),
           const Text('Oxirgi boshqaruv amallari', style: TextStyle(fontWeight: FontWeight.w700)),
