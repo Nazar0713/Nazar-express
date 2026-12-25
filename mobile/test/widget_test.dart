@@ -12,7 +12,6 @@ void main() {
       findsOneWidget,
     );
   });
-}
 
   testWidgets('customer and courier entry choices are separate and selectable',
       (WidgetTester tester) async {
