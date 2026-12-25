@@ -74,3 +74,39 @@ revoke all on function public.telegram_bot_link_chat(bigint, uuid) from public, 
 grant execute on function public.telegram_bot_link_chat(bigint, uuid) to service_role;
 revoke all on function public.telegram_bot_request_courier(bigint) from public, anon, authenticated;
 grant execute on function public.telegram_bot_request_courier(bigint) to service_role;
+
+create or replace function public.telegram_bot_set_availability(p_chat_id bigint, p_available boolean)
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $function$
+declare
+  v_uid uuid;
+  v_review public.courier_review_status;
+begin
+  if coalesce(auth.role(), '') <> 'service_role' then
+    raise exception 'service role required' using errcode = '42501';
+  end if;
+  select l.user_id into v_uid
+  from public.telegram_chat_links l
+  where l.telegram_chat_id = p_chat_id;
+  if v_uid is null then raise exception 'Telegram user is not registered'; end if;
+
+  select courier_review into v_review
+  from public.profiles
+  where id = v_uid and role = 'courier'::public.app_role and courier_enabled = true
+  for update;
+  if not found or v_review <> 'approved'::public.courier_review_status then
+    raise exception 'Only approved couriers may change availability';
+  end if;
+
+  update public.profiles
+     set is_available = coalesce(p_available, false), updated_at = now()
+   where id = v_uid;
+  return pg_catalog.jsonb_build_object('success', true, 'is_available', coalesce(p_available, false));
+end;
+$function$;
+
+revoke all on function public.telegram_bot_set_availability(bigint, boolean) from public, anon, authenticated;
+grant execute on function public.telegram_bot_set_availability(bigint, boolean) to service_role;
