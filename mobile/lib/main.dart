@@ -939,14 +939,28 @@ class _HomePageState extends State<HomePage> {
             child: IndexedStack(
               index: _tab,
               children: [
-                Dashboard(
-                  connected: _connected,
-                  message: _connectionMessage,
-                  checking: _checking,
-                  onCheck: _checkConnection,
-                  courierMode: _courierMode,
-                  onOpenOrders: () => setState(() => _tab = 1),
-                  onCreateOrder: _openCreateOrder,
+                ValueListenableBuilder<bool>(
+                  valueListenable: _courierMode,
+                  builder: (context, isCourier, _) => isCourier
+                      ? CourierDashboard(
+                          connected: _connected,
+                          message: _connectionMessage,
+                          checking: _checking,
+                          onCheck: _checkConnection,
+                          onOpenOrders: () => setState(() => _tab = 1),
+                          onOpenNotifications: () => setState(() => _tab = 2),
+                          onOpenProfile: () => setState(() => _tab = 3),
+                          onOpenMap: () => setState(() => _tab = 4),
+                        )
+                      : Dashboard(
+                          connected: _connected,
+                          message: _connectionMessage,
+                          checking: _checking,
+                          onCheck: _checkConnection,
+                          courierMode: _courierMode,
+                          onOpenOrders: () => setState(() => _tab = 1),
+                          onCreateOrder: _openCreateOrder,
+                        ),
                 ),
                 OrdersPage(courierMode: _courierMode),
                 NotificationsPage(
@@ -1159,6 +1173,165 @@ class Dashboard extends StatelessWidget {
       ),
     );
   }
+}
+
+class CourierDashboard extends StatelessWidget {
+  const CourierDashboard({
+    super.key,
+    required this.connected,
+    required this.message,
+    required this.checking,
+    required this.onCheck,
+    required this.onOpenOrders,
+    required this.onOpenNotifications,
+    required this.onOpenProfile,
+    required this.onOpenMap,
+  });
+
+  final bool connected;
+  final String message;
+  final bool checking;
+  final VoidCallback onCheck;
+  final VoidCallback onOpenOrders;
+  final VoidCallback onOpenNotifications;
+  final VoidCallback onOpenProfile;
+  final VoidCallback onOpenMap;
+
+  Widget _toolCard(
+    BuildContext context, {
+    required IconData icon,
+    required String title,
+    required String subtitle,
+    required VoidCallback onTap,
+  }) {
+    return Card(
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Row(
+            children: [
+              Container(
+                width: 52,
+                height: 52,
+                decoration: BoxDecoration(
+                  color: Theme.of(context).colorScheme.primaryContainer,
+                  borderRadius: BorderRadius.circular(15),
+                ),
+                child: Icon(icon, size: 28,
+                    color: Theme.of(context).colorScheme.onPrimaryContainer),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(title, style: const TextStyle(
+                      fontWeight: FontWeight.w800, fontSize: 16)),
+                    const SizedBox(height: 4),
+                    Text(subtitle, style: Theme.of(context).textTheme.bodySmall),
+                  ],
+                ),
+              ),
+              const Icon(Icons.chevron_right_rounded),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) => ListView(
+    padding: const EdgeInsets.all(18),
+    children: [
+      Container(
+        padding: const EdgeInsets.all(20),
+        decoration: BoxDecoration(
+          gradient: const LinearGradient(
+            colors: [Color(0xFF0B2454), Color(0xFF1769D2)],
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+          ),
+          borderRadius: BorderRadius.circular(22),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            SvgPicture.asset('assets/nazar_logo.svg', width: 104, height: 58),
+            const SizedBox(height: 12),
+            const Text('KURYER KABINETI',
+              style: TextStyle(color: Colors.white,
+                fontSize: 22, fontWeight: FontWeight.w900)),
+            const SizedBox(height: 6),
+            const Text(
+              'Buyurtmalarni ko‘ring, qabul qiling va yetkazishni tasdiqlang.',
+              style: TextStyle(color: Color(0xFFE6ECF7), fontSize: 14)),
+            const SizedBox(height: 14),
+            FilledButton.icon(
+              onPressed: onOpenOrders,
+              icon: const Icon(Icons.inventory_2_outlined),
+              label: const Text('Buyurtmalarni ochish'),
+              style: FilledButton.styleFrom(
+                backgroundColor: Colors.white,
+                foregroundColor: const Color(0xFF0B2454),
+                minimumSize: const Size.fromHeight(48),
+              ),
+            ),
+          ],
+        ),
+      ),
+      const SizedBox(height: 14),
+      _toolCard(context,
+        icon: Icons.assignment_outlined,
+        title: 'Ochiq va mening buyurtmalarim',
+        subtitle: 'Yangi buyurtmalarni qabul qilish va jarayonni boshqarish',
+        onTap: onOpenOrders),
+      _toolCard(context,
+        icon: Icons.map_outlined,
+        title: 'Xarita',
+        subtitle: 'Yetkazish manzili va mavjud xarita vositalari',
+        onTap: onOpenMap),
+      _toolCard(context,
+        icon: Icons.notifications_outlined,
+        title: 'Xabarlar',
+        subtitle: 'Buyurtma va tizim bildirishnomalari',
+        onTap: onOpenNotifications),
+      _toolCard(context,
+        icon: Icons.toggle_on_outlined,
+        title: 'Kuryer faolligi va transport',
+        subtitle: 'Profil orqali faol holat va kuryer ma’lumotlarini boshqarish',
+        onTap: onOpenProfile),
+      const SizedBox(height: 8),
+      Card(
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(children: [
+                Icon(connected ? Icons.cloud_done_outlined : Icons.cloud_off,
+                  color: connected ? Colors.green : Colors.orange),
+                const SizedBox(width: 8),
+                const Expanded(child: Text('Tizim bilan aloqa',
+                  style: TextStyle(fontWeight: FontWeight.w800))),
+                Chip(label: Text(connected ? 'ONLINE' : 'TEKSHIRISH')),
+              ]),
+              const SizedBox(height: 8),
+              Text(message),
+              const SizedBox(height: 8),
+              OutlinedButton.icon(
+                onPressed: checking ? null : onCheck,
+                icon: const Icon(Icons.refresh),
+                label: Text(checking ? 'Tekshirilmoqda...' : 'Qayta tekshirish'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    ],
+  );
 }
 
 class OrdersPage extends StatefulWidget {
