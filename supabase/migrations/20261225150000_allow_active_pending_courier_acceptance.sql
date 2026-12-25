@@ -39,6 +39,7 @@ begin
    where id = p_order_id
      and status = 'pending'::public.order_status
      and courier_id is null
+     and deleted_at is null
   returning id, courier_id, customer_id, status
        into v_order_id, v_courier_id, v_customer_id, v_status;
 
@@ -129,10 +130,11 @@ begin
   select * into v_order
     from public.orders
    where id = p_order_id
+     and deleted_at is null
    for update;
 
   if not found then
-    raise exception 'Order not found';
+    raise exception 'Order not found or deleted';
   end if;
 
   if v_order.courier_id is distinct from (select auth.uid()) then
@@ -182,6 +184,68 @@ begin
   return pg_catalog.jsonb_build_object(
     'success', true,
     'status', v_effective_status
+  );
+end;
+$function$;
+
+
+-- The open-order RLS helper must exclude rejected couriers while allowing
+-- active couriers whose review is pending or approved.
+create or replace function public.is_active_courier()
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+set row_security = 'off'
+as $function$
+  select exists (
+    select 1
+    from public.profiles p
+    where p.id = (select auth.uid())
+      and (p.role = 'courier'::public.app_role or p.courier_enabled = true)
+      and p.is_available = true
+      and p.courier_review in (
+        'pending'::public.courier_review_status,
+        'approved'::public.courier_review_status
+      )
+  );
+$function$;
+
+-- A rejected courier cannot turn availability back on from the client.
+create or replace function public.set_courier_availability(p_available boolean)
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $function$
+declare
+  v_uid uuid := (select auth.uid());
+begin
+  if v_uid is null then
+    raise exception 'Authentication required';
+  end if;
+  if p_available is null then
+    raise exception 'Availability value is required';
+  end if;
+
+  update public.profiles
+     set is_available = p_available,
+         updated_at = pg_catalog.now()
+   where id = v_uid
+     and (role = 'courier'::public.app_role or courier_enabled = true)
+     and (
+       p_available = false
+       or courier_review is distinct from 'rejected'::public.courier_review_status
+     );
+
+  if not found then
+    raise exception 'Kuryer sifatida ro‘yxatdan o‘ting yoki rad etilgan holatni administrator bilan hal qiling.';
+  end if;
+
+  return pg_catalog.jsonb_build_object(
+    'success', true,
+    'is_available', p_available
   );
 end;
 $function$;
