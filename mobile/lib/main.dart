@@ -3313,7 +3313,7 @@ class _AdminPageState extends State<AdminPage> with WidgetsBindingObserver {
             if (_canManageCatalog) FilledButton.tonalIcon(onPressed: () => _editRegion(),
               icon: const Icon(Icons.add), label: const Text('Qo‘shish')), 
           ]),
-          if (_canManageCatalog && _regions.length < 14)
+          if (_canManageCatalog)
             Align(
               alignment: Alignment.centerRight,
               child: TextButton.icon(
