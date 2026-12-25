@@ -36,6 +36,40 @@ ThemeMode _themeModeFromString(String? value) {
   }
 }
 
+String _friendlyError(
+  Object error, {
+  String fallback = 'So‘rov bajarilmadi. Internetni tekshirib, qayta urinib ko‘ring.',
+}) {
+  final message = error.toString().toLowerCase();
+  if (message.contains('invalid login credentials')) {
+    return 'Email yoki parol noto‘g‘ri. Ma’lumotlarni tekshirib qayta urinib ko‘ring.';
+  }
+  if (message.contains('already registered') ||
+      message.contains('user already exists')) {
+    return 'Bu email bilan hisob avval yaratilgan. Kirish bo‘limidan foydalaning.';
+  }
+  if (message.contains('invalid delivery status transition')) {
+    return 'Buyurtma holatini hozir bu tarzda o‘zgartirib bo‘lmaydi. Ro‘yxatni yangilang.';
+  }
+  if (message.contains('row-level security') ||
+      message.contains('permission denied') ||
+      message.contains('not authorized') ||
+      message.contains('42501')) {
+    return 'Bu amalni bajarish uchun ruxsat yetarli emas.';
+  }
+  if (message.contains('timeout') ||
+      message.contains('socketexception') ||
+      message.contains('network') ||
+      message.contains('failed host lookup') ||
+      message.contains('connection')) {
+    return 'Internet aloqasini tekshiring va qayta urinib ko‘ring.';
+  }
+  if (message.contains('23505') || message.contains('duplicate key')) {
+    return 'Bu ma’lumot avval kiritilgan. Boshqa qiymat kiriting.';
+  }
+  return fallback;
+}
+
 class ThemePreferences {
   static final ValueNotifier<ThemeMode> mode =
       ValueNotifier<ThemeMode>(ThemeMode.system);
@@ -454,10 +488,13 @@ class _AuthPageState extends State<AuthPage> {
         );
       }
     } on AuthException catch (error) {
-      if (mounted) _showMessage(error.message, isError: true);
+      if (mounted) _showMessage(
+        _friendlyError(error, fallback: 'Kirish amalga oshmadi. Email va parolni tekshiring.'),
+        isError: true,
+      );
     } catch (error) {
       if (mounted) {
-        _showMessage('Kutilmagan xatolik: $error', isError: true);
+        _showMessage(_friendlyError(error, fallback: 'So‘rov vaqtida xatolik yuz berdi.'), isError: true);
       }
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -483,10 +520,13 @@ class _AuthPageState extends State<AuthPage> {
         );
       }
     } on AuthException catch (error) {
-      if (mounted) _showMessage(error.message, isError: true);
+      if (mounted) _showMessage(
+        _friendlyError(error, fallback: 'Kirish amalga oshmadi. Email va parolni tekshiring.'),
+        isError: true,
+      );
     } catch (error) {
       if (mounted) {
-        _showMessage('Kutilmagan xatolik: $error', isError: true);
+        _showMessage(_friendlyError(error, fallback: 'So‘rov vaqtida xatolik yuz berdi.'), isError: true);
       }
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -630,11 +670,18 @@ class _AuthPageState extends State<AuthPage> {
                         padding: const EdgeInsets.all(12),
                         decoration: BoxDecoration(
                           color: _isError
-                              ? const Color(0xFFFFEBEE)
-                              : const Color(0xFFE8F5E9),
+                              ? Theme.of(context).colorScheme.errorContainer
+                              : Theme.of(context).colorScheme.tertiaryContainer,
                           borderRadius: BorderRadius.circular(12),
                         ),
-                        child: Text(_message!),
+                        child: Text(
+                          _message!,
+                          style: TextStyle(
+                            color: _isError
+                                ? Theme.of(context).colorScheme.onErrorContainer
+                                : Theme.of(context).colorScheme.onTertiaryContainer,
+                          ),
+                        ),
                       ),
                     ],
                     const SizedBox(height: 18),
@@ -690,7 +737,10 @@ class _HomePageState extends State<HomePage> {
         // Admin huquqi bo‘lmasa, yashirin Admin sahifasida qolib ketmasin.
         if (!isAdmin && _tab > 3) _tab = 0;
       });
-      _courierMode.value = widget.initialCourierMode && _hasCourier;
+      final preferences = await SharedPreferences.getInstance();
+      final savedCourierMode =
+          preferences.getBool('nazar_courier_mode') ?? widget.initialCourierMode;
+      _courierMode.value = savedCourierMode && _hasCourier;
     } catch (_) {
       // Profil yuklanmasa, mijoz ko‘rinishi saqlanadi.
     }
@@ -705,6 +755,9 @@ class _HomePageState extends State<HomePage> {
   void _setAppMode(bool courier) {
     if (!_hasCourier) return;
     _courierMode.value = courier;
+    SharedPreferences.getInstance().then(
+      (preferences) => preferences.setBool('nazar_courier_mode', courier),
+    ).catchError((_) {});
   }
 
   Future<void> _openCreateOrder() async {
@@ -743,13 +796,16 @@ class _HomePageState extends State<HomePage> {
       if (!mounted) return;
       setState(() {
         _connected = true;
-        _connectionMessage = 'Supabase bilan aloqa mavjud';
+        _connectionMessage = 'Server bilan aloqa mavjud';
       });
     } catch (error) {
       if (!mounted) return;
       setState(() {
         _connected = false;
-        _connectionMessage = 'Ulanish xatosi: $error';
+        _connectionMessage = _friendlyError(
+          error,
+          fallback: 'Server bilan aloqa o‘rnatilmadi. Keyinroq qayta urinib ko‘ring.',
+        );
       });
     } finally {
       if (mounted) setState(() => _checking = false);
@@ -1166,7 +1222,10 @@ class _OrdersPageState extends State<OrdersPage> {
       if (!mounted) return;
       setState(() { orders = list; contacts = cm; events = em; });
     } catch (e) {
-      if (mounted) setState(() => error = e.toString());
+      if (mounted) setState(() => error = _friendlyError(
+        e,
+        fallback: 'Buyurtmalarni yuklab bo‘lmadi. Sahifani yangilang.',
+      ));
     } finally {
       _loadingRequest = false;
       if (mounted) setState(() => loading = false);
@@ -1183,7 +1242,12 @@ class _OrdersPageState extends State<OrdersPage> {
         content: Text(data['success'] == true ? 'Buyurtma Sizga biriktirildi.' : (data['message'] ?? 'Buyurtma mavjud emas.').toString())));
       await load();
     } catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Xatolik: ' + e.toString())));
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(_friendlyError(
+          e,
+          fallback: 'Buyurtmani qabul qilib bo‘lmadi. Ro‘yxatni yangilang.',
+        )),
+      ));
     } finally { if (mounted) setState(() => busy = false); }
   }
 
@@ -1202,7 +1266,10 @@ class _OrdersPageState extends State<OrdersPage> {
       await load();
     } catch (e) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Holatni yangilash xatosi: $e')));
+        SnackBar(content: Text(_friendlyError(
+          e,
+          fallback: 'Buyurtma holatini yangilab bo‘lmadi. Qayta urinib ko‘ring.',
+        ))));
     } finally {
       if (mounted) setState(() => busy = false);
     }
@@ -1248,7 +1315,10 @@ class _OrdersPageState extends State<OrdersPage> {
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Bekor qilish xatosi: $e')),
+          SnackBar(content: Text(_friendlyError(
+            e,
+            fallback: 'Buyurtmani bekor qilib bo‘lmadi. Qayta urinib ko‘ring.',
+          ))),
         );
       }
     } finally {
