@@ -5,12 +5,15 @@ on:
     branches:
       - main
       - feature/phase5-pricing-service-areas
+      - feature/phase6-notifications-telegram
     paths:
       - 'mobile/**'
       - '.github/workflows/flutter-checks.yml'
   push:
     branches:
       - main
+      - feature/phase7-ui-ux
+      - fix/dart-analysis-phase7
     paths:
       - 'mobile/**'
       - '.github/workflows/flutter-checks.yml'
