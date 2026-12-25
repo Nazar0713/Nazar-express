@@ -25,6 +25,9 @@ create index if not exists support_threads_status_updated_idx
   on public.support_threads(status, updated_at desc);
 create index if not exists support_messages_thread_created_idx
   on public.support_messages(thread_id, created_at asc);
+create index if not exists notifications_support_thread_idx
+  on public.notifications(support_thread_id, recipient_id, created_at desc)
+  where support_thread_id is not null;
 
 alter table public.support_threads enable row level security;
 alter table public.support_messages enable row level security;
@@ -81,6 +84,15 @@ begin
   if p_message is null or char_length(btrim(p_message)) not between 1 and 2000 then
     raise exception 'Xabar 1–2000 belgi oralig‘ida bo‘lishi kerak.';
   end if;
+  if (select count(*) from public.support_threads t
+      where t.user_id = v_uid and t.status = 'open') >= 5 then
+    raise exception 'Bir vaqtda 5 tadan ortiq ochiq murojaat bo‘lishi mumkin emas.';
+  end if;
+  if (select count(*) from public.support_threads t
+      where t.user_id = v_uid
+        and t.created_at > pg_catalog.now() - interval '24 hours') >= 10 then
+    raise exception '24 soat ichida yangi murojaatlar limiti tugadi.';
+  end if;
 
   insert into public.support_threads(user_id, subject)
   values (v_uid, btrim(p_subject))
@@ -136,6 +148,12 @@ begin
     raise exception 'Bu murojaatga kirish huquqi yo‘q.';
   end if;
   if v_status <> 'open' then raise exception 'Yopilgan murojaatga yangi xabar yuborib bo‘lmaydi.'; end if;
+  if (select count(*) from public.support_messages m
+      where m.thread_id = p_thread_id
+        and m.sender_id = v_uid
+        and m.created_at > pg_catalog.now() - interval '1 minute') >= 10 then
+    raise exception 'Bir daqiqada 10 tadan ortiq xabar yuborish mumkin emas.';
+  end if;
 
   insert into public.support_messages(thread_id, sender_id, body)
   values (p_thread_id, v_uid, btrim(p_message))
@@ -195,6 +213,11 @@ begin
     and sender_id <> v_uid
     and read_at is null;
   get diagnostics v_count = row_count;
+  update public.notifications
+  set is_read = true
+  where recipient_id = v_uid
+    and support_thread_id = p_thread_id
+    and is_read = false;
   return v_count;
 end;
 $function$;
