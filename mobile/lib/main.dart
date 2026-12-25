@@ -1300,8 +1300,8 @@ class CourierDashboard extends StatelessWidget {
         onTap: onOpenNotifications),
       _toolCard(context,
         icon: Icons.toggle_on_outlined,
-        title: 'Kuryer faolligi va transport',
-        subtitle: 'Profil orqali faol holat va kuryer ma’lumotlarini boshqarish',
+        title: 'Kuryer faolligi va profil',
+        subtitle: 'Profil orqali faol holat va shaxsiy ma’lumotlarni boshqarish',
         onTap: onOpenProfile),
       const SizedBox(height: 8),
       Card(
@@ -1346,6 +1346,7 @@ class _OrdersPageState extends State<OrdersPage> {
   String? error;
   String role = 'customer';
   bool courierRegistered = false;
+  bool courierAvailable = false;
   List<Map<String, dynamic>> orders = [];
   Map<String, Map<String, dynamic>> contacts = {};
   Map<String, List<Map<String, dynamic>>> events = {};
@@ -1410,15 +1411,18 @@ class _OrdersPageState extends State<OrdersPage> {
     setState(() { loading = true; error = null; });
     try {
       final uid = db.auth.currentUser!.id;
-      final p = await db.from('profiles').select('role, courier_enabled').eq('id', uid).maybeSingle();
+      final p = await db.from('profiles').select('role, courier_enabled, is_available').eq('id', uid).maybeSingle();
       role = (p?['role'] as String?) ?? 'customer';
       courierRegistered = role == 'courier' || p?['courier_enabled'] == true;
+      courierAvailable = p?['is_available'] == true;
       // Filtrlashni serverda bajaramiz: aks holda so‘nggi 100 ta
       // global buyurtma ichida foydalanuvchining buyurtmalari qolib ketishi mumkin.
       final select = db.from('orders').select(
         'id, tracking_code, customer_id, courier_id, pickup_address, destination_address, parcel_description, status, created_at');
       final dynamic filteredQuery = isCourier
-          ? select.or('courier_id.eq.$uid,and(status.eq.pending,courier_id.is.null)')
+          ? (courierAvailable
+              ? select.or('courier_id.eq.$uid,and(status.eq.pending,courier_id.is.null)')
+              : select.eq('courier_id', uid))
           : select.eq('customer_id', uid);
       final rows = await filteredQuery
           .order('created_at', ascending: false)
