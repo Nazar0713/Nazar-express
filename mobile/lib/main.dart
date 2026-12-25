@@ -1644,10 +1644,77 @@ class _CreateOrderPageState extends State<CreateOrderPage> {
   final senderPhone = TextEditingController(), recipient = TextEditingController();
   final recipientPhone = TextEditingController(), weight = TextEditingController();
   bool saving = false;
+  bool _loadingAreas = true;
+  bool _quoting = false;
+  String? _areaError;
+  String? _quoteError;
+  String? _pickupRegionId;
+  String? _pickupCityId;
+  String? _destinationRegionId;
+  int? _quotedPrice;
+  List<Map<String, dynamic>> _regions = [];
+
+  SupabaseClient get _db => Supabase.instance.client;
+
+  @override
+  void initState() {
+    super.initState();
+    weight.addListener(_clearQuote);
+    _loadServiceAreas();
+  }
+
+  void _clearQuote() {
+    if (_quotedPrice != null || _quoteError != null) {
+      setState(() {
+        _quotedPrice = null;
+        _quoteError = null;
+      });
+    }
+  }
+
+  Future<void> _loadServiceAreas() async {
+    try {
+      final regions = await _db.from('service_regions')
+          .select('id, name_uz, name_ru, code')
+          .eq('is_active', true).order('name_uz');
+      final cities = await _db.from('service_cities')
+          .select('id, region_id, name_uz, is_active')
+          .eq('is_active', true).order('name_uz');
+      final regionRows = List<Map<String, dynamic>>.from(regions);
+      final cityRows = List<Map<String, dynamic>>.from(cities);
+      final originRegion = regionRows.firstWhere(
+        (r) => r['code'] == 'QA', orElse: () => <String, dynamic>{});
+      if (originRegion.isEmpty) {
+        throw Exception('Qashqadaryo xizmati hali sozlanmagan.');
+      }
+      final originCity = cityRows.firstWhere((c) =>
+        c['region_id'].toString() == originRegion['id'].toString() &&
+        c['name_uz'].toString().toLowerCase().contains('qarshi'),
+        orElse: () => <String, dynamic>{});
+      if (originCity.isEmpty) {
+        throw Exception('Qarshi jo‘natish shahri xizmat hududida topilmadi.');
+      }
+      if (!mounted) return;
+      setState(() {
+        _regions = regionRows;
+        _pickupRegionId = originRegion['id'].toString();
+        _pickupCityId = originCity['id'].toString();
+        _loadingAreas = false;
+        _areaError = null;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() { _loadingAreas = false; _areaError = e.toString(); });
+    }
+  }
 
   @override
   void dispose() {
-    for (final c in [pickup,destination,description,sender,senderPhone,recipient,recipientPhone,weight]) { c.dispose(); }
+    weight.removeListener(_clearQuote);
+    for (final c in [pickup, destination, description, sender, senderPhone,
+      recipient, recipientPhone, weight]) {
+      c.dispose();
+    }
     super.dispose();
   }
 
@@ -1656,32 +1723,19 @@ class _CreateOrderPageState extends State<CreateOrderPage> {
        int? maxLength, String? Function(String?)? validate}) => Padding(
     padding: const EdgeInsets.only(bottom: 12),
     child: TextFormField(
-      controller: c,
-      keyboardType: type,
-      maxLength: maxLength,
-      textCapitalization: type == TextInputType.phone ||
-              type == TextInputType.number
-          ? TextCapitalization.none
-          : TextCapitalization.sentences,
-      validator: validate ?? (optional
-          ? null
-          : (v) => (v?.trim().isNotEmpty ?? false)
-              ? null
-              : 'Bu maydonni to‘ldiring'),
+      controller: c, keyboardType: type, maxLength: maxLength,
+      textCapitalization: type == TextInputType.phone || type == TextInputType.number
+          ? TextCapitalization.none : TextCapitalization.sentences,
+      validator: validate ?? (optional ? null :
+        (v) => (v?.trim().isNotEmpty ?? false) ? null : 'Bu maydonni to‘ldiring'),
       decoration: InputDecoration(
-        labelText: label,
-        hintText: hint,
+        labelText: label, hintText: hint,
         prefixIcon: Icon(icon, color: const Color(0xFF1769D2)),
-        filled: true,
-        fillColor: const Color(0xFFF8FAFE),
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
-          borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
-        ),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
-          borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
-        ),
+        filled: true, fillColor: const Color(0xFFF8FAFE),
+        border: OutlineInputBorder(borderRadius: BorderRadius.circular(14),
+          borderSide: const BorderSide(color: Color(0xFFE2E8F0))),
+        enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14),
+          borderSide: const BorderSide(color: Color(0xFFE2E8F0))),
       ),
     ),
   );
@@ -1691,217 +1745,265 @@ class _CreateOrderPageState extends State<CreateOrderPage> {
     margin: const EdgeInsets.only(bottom: 14),
     child: Padding(
       padding: const EdgeInsets.all(16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(children: [
-            Container(
-              width: 40,
-              height: 40,
-              decoration: BoxDecoration(
-                color: const Color(0xFFEAF2FF),
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Icon(icon, color: const Color(0xFF1769D2)),
-            ),
-            const SizedBox(width: 12),
-            Expanded(child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(title, style: const TextStyle(
-                  fontSize: 17, fontWeight: FontWeight.w800)),
-                const SizedBox(height: 2),
-                Text(subtitle, style: const TextStyle(
-                  color: Colors.black54, fontSize: 12)),
-              ],
-            )),
-          ]),
-          const SizedBox(height: 16),
-          ...children,
-        ],
-      ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          Container(width: 40, height: 40,
+            decoration: BoxDecoration(color: const Color(0xFFEAF2FF),
+              borderRadius: BorderRadius.circular(12)),
+            child: Icon(icon, color: const Color(0xFF1769D2))),
+          const SizedBox(width: 12),
+          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(title, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
+              const SizedBox(height: 2),
+              Text(subtitle, style: const TextStyle(color: Colors.black54, fontSize: 12)),
+            ])),
+        ]),
+        const SizedBox(height: 16),
+        ...children,
+      ]),
     ),
   );
 
+  String _money(int value) {
+    final digits = value.toString();
+    final out = StringBuffer();
+    for (var i = 0; i < digits.length; i++) {
+      if (i > 0 && (digits.length - i) % 3 == 0) out.write(' ');
+      out.write(digits[i]);
+    }
+    return out.toString();
+  }
+
+  Future<void> _calculateQuote() async {
+    if (_loadingAreas || _pickupCityId == null || _destinationRegionId == null) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+        content: Text('Avval yetkazish hududini tanlang.')));
+      return;
+    }
+    final grams = int.tryParse(weight.text.trim());
+    if (grams == null || grams < 1 || grams > 100000) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+        content: Text('Og‘irlik 1–100000 gramm oralig‘ida bo‘lishi kerak.')));
+      return;
+    }
+    setState(() { _quoting = true; _quoteError = null; _quotedPrice = null; });
+    try {
+      final result = await _db.rpc('quote_delivery_price', params: {
+        'p_origin_city_id': _pickupCityId,
+        'p_destination_region_id': _destinationRegionId,
+        'p_weight_grams': grams,
+      });
+      final data = Map<String, dynamic>.from(result as Map);
+      final amount = int.tryParse(data['price_uzs'].toString());
+      if (amount == null || amount < 0) {
+        throw Exception('Narx hisob-kitobi noto‘g‘ri natija qaytardi.');
+      }
+      if (!mounted) return;
+      setState(() { _quotedPrice = amount; _quoteError = null; });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() { _quoteError = e.toString(); _quotedPrice = null; });
+    } finally {
+      if (mounted) setState(() => _quoting = false);
+    }
+  }
+
   Future<void> save() async {
     if (!form.currentState!.validate() || saving) return;
+    if (_pickupRegionId == null || _pickupCityId == null || _destinationRegionId == null) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+        content: Text('Xizmat hududlari yuklanmagan yoki tanlanmagan.')));
+      return;
+    }
+    if (_quotedPrice == null) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+        content: Text('Avval yetkazish narxini hisoblang.')));
+      return;
+    }
     setState(() => saving = true);
     try {
-      final grams = weight.text.trim().isEmpty ? null : int.tryParse(weight.text.trim());
-      if (weight.text.trim().isNotEmpty && (grams == null || grams < 1 || grams > 100000)) {
-        throw Exception('Og‘irlik grammda 1–100000 oralig‘ida bo‘lishi kerak.');
-      }
-      final r = await Supabase.instance.client.rpc('create_order', params: {
-        'p_pickup_address':pickup.text.trim(),
-        'p_destination_address':destination.text.trim(),
-        'p_parcel_description':description.text.trim(),
-        'p_sender_name':sender.text.trim(),
-        'p_sender_phone':senderPhone.text.trim(),
-        'p_recipient_name':recipient.text.trim(),
-        'p_recipient_phone':recipientPhone.text.trim(),
-        'p_weight_grams':grams,
+      final grams = int.parse(weight.text.trim());
+      final r = await _db.rpc('create_order', params: {
+        'p_pickup_address': pickup.text.trim(),
+        'p_destination_address': destination.text.trim(),
+        'p_parcel_description': description.text.trim(),
+        'p_sender_name': sender.text.trim(),
+        'p_sender_phone': senderPhone.text.trim(),
+        'p_recipient_name': recipient.text.trim(),
+        'p_recipient_phone': recipientPhone.text.trim(),
+        'p_weight_grams': grams,
+        'p_pickup_region_id': _pickupRegionId,
+        'p_pickup_city_id': _pickupCityId,
+        'p_destination_region_id': _destinationRegionId,
       });
       final data = Map<String, dynamic>.from(r as Map);
       if (data['success'] != true) throw Exception('Buyurtma yaratilmadi');
       if (!mounted) return;
+      final finalPrice = int.tryParse(data['price_uzs'].toString()) ?? _quotedPrice!;
       await showDialog<void>(context: context, builder: (ctx) => AlertDialog(
         title: const Text('Buyurtma yaratildi'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
+        content: Column(mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start, children: [
             const Text('Kuzatuv raqami:'),
             SelectableText(data['tracking_code'].toString(),
               style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 18)),
             const SizedBox(height: 14),
-            const Text('Qabul qiluvchiga yetkazish tasdiqlash kodini bering:'),
-            SelectableText((data['delivery_code'] ?? '').toString(),
-              style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 20, letterSpacing: 2)),
-          ],
-        ),
-        actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Yopish'))]));
+            const Text('Hisoblangan yetkazish narxi:'),
+            Text('\${_money(finalPrice)} so‘m',
+              style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 20)),
+          ]),
+        actions: [TextButton(onPressed: () => Navigator.pop(ctx),
+          child: const Text('Yopish'))],
+      ));
       if (mounted) Navigator.pop(context, true);
     } catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Xatolik: ' + e.toString())));
-    } finally { if (mounted) setState(() => saving = false); }
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Xatolik: $e')));
+    } finally {
+      if (mounted) setState(() => saving = false);
+    }
   }
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(
-      title: const Text('Yangi buyurtma',
-        style: TextStyle(fontWeight: FontWeight.w800)),
-    ),
-    body: Form(
-      key: form,
-      child: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
-        children: [
-          Container(
-            padding: const EdgeInsets.all(18),
-            margin: const EdgeInsets.only(bottom: 16),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(22),
-              gradient: const LinearGradient(
-                colors: [Color(0xFF0B2454), Color(0xFF1769D2)],
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-              ),
+    appBar: AppBar(title: const Text('Yangi buyurtma',
+      style: TextStyle(fontWeight: FontWeight.w800))),
+    body: Form(key: form, child: ListView(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+      children: [
+        Container(
+          padding: const EdgeInsets.all(18), margin: const EdgeInsets.only(bottom: 16),
+          decoration: BoxDecoration(borderRadius: BorderRadius.circular(22),
+            gradient: const LinearGradient(colors: [Color(0xFF0B2454), Color(0xFF1769D2)],
+              begin: Alignment.topLeft, end: Alignment.bottomRight)),
+          child: const Row(children: [
+            Icon(Icons.local_shipping_outlined, color: Colors.white, size: 38),
+            SizedBox(width: 14),
+            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('Jo‘natmangizni yuboring', style: TextStyle(color: Colors.white,
+                fontSize: 18, fontWeight: FontWeight.w800)),
+              SizedBox(height: 4),
+              Text('Ma’lumotlarni kiriting — kuryer topamiz.',
+                style: TextStyle(color: Color(0xFFE6ECF7))),
+            ])),
+          ]),
+        ),
+        _section('Jo‘natma yo‘nalishi',
+          'Boshlanish manzili Qarshi. Yetkazish hududini tanlang.',
+          Icons.route_outlined, [
+            if (_loadingAreas) const Padding(
+              padding: EdgeInsets.only(bottom: 12), child: LinearProgressIndicator()),
+            if (_areaError != null) Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: Text('Xizmat hududlarini yuklash xatosi: $_areaError',
+                style: const TextStyle(color: Colors.red))),
+            if (!_loadingAreas && _pickupCityId != null) const ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: Icon(Icons.trip_origin, color: Color(0xFF1769D2)),
+              title: Text('Qarshi shahri, Qashqadaryo'),
+              subtitle: Text('Boshlang‘ich xizmat manzili')),
+            DropdownButtonFormField<String>(
+              value: _destinationRegionId,
+              decoration: const InputDecoration(labelText: 'Yetkazish viloyati yoki hududi',
+                prefixIcon: Icon(Icons.map_outlined)),
+              items: _regions.map((region) => DropdownMenuItem<String>(
+                value: region['id'].toString(),
+                child: Text((region['name_uz'] ?? '').toString()))).toList(),
+              onChanged: _loadingAreas ? null : (value) {
+                setState(() { _destinationRegionId = value; _quotedPrice = null; _quoteError = null; });
+              },
+              validator: (value) => value == null ? 'Yetkazish hududini tanlang' : null,
             ),
-            child: const Row(children: [
-              Icon(Icons.local_shipping_outlined,
-                color: Colors.white, size: 38),
-              SizedBox(width: 14),
-              Expanded(child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text('Jo‘natmangizni yuboring',
-                    style: TextStyle(color: Colors.white,
-                      fontSize: 18, fontWeight: FontWeight.w800)),
-                  SizedBox(height: 4),
-                  Text('Ma’lumotlarni kiriting — kuryer topamiz.',
-                    style: TextStyle(color: Color(0xFFE6ECF7))),
-                ],
-              )),
-            ]),
-          ),
-          _section(
-            'Jo‘natma yo‘nalishi',
-            'Qayerdan olib, qayerga yetkazish kerak?',
-            Icons.route_outlined,
-            [
-              field(pickup, 'Olib ketish manzili', Icons.trip_origin,
-                maxLength: 300,
-                validate: (v) => (v?.trim().length ?? 0) >= 5
-                    ? null : 'Manzil kamida 5 ta belgidan iborat bo‘lsin',
-                hint: 'Masalan: Toshkent, Chilonzor 12'),
-              field(destination, 'Yetkazish manzili',
-                Icons.location_on_outlined, maxLength: 300,
-                validate: (v) => (v?.trim().length ?? 0) >= 5
-                    ? null : 'Manzil kamida 5 ta belgidan iborat bo‘lsin',
-                hint: 'Masalan: Toshkent, Yunusobod 4'),
-              field(description, 'Jo‘natma tavsifi',
-                Icons.inventory_2_outlined, maxLength: 500,
-                validate: (v) => (v?.trim().length ?? 0) >= 2
-                    ? null : 'Tavsif kamida 2 ta belgidan iborat bo‘lsin',
-                hint: 'Masalan: Hujjatlar, kiyim-kechak'),
-              field(weight, 'Og‘irligi (gramm, ixtiyoriy)',
-                Icons.scale_outlined,
-                type: TextInputType.number, optional: true,
-                hint: 'Masalan: 1500'),
-            ],
-          ),
-          _section(
-            'Jo‘natuvchi',
-            'Jo‘natmani topshiradigan shaxs',
-            Icons.person_outline,
-            [
-              field(sender, 'Ism-familiya', Icons.badge_outlined, maxLength: 100,
-                validate: (v) => (v?.trim().length ?? 0) >= 2
-                    ? null : 'Ism-familiya kamida 2 ta belgidan iborat bo‘lsin'),
-              field(senderPhone, 'Telefon raqami', Icons.phone,
-                type: TextInputType.phone, maxLength: 30,
-                validate: (v) {
-                  final digits = (v ?? '').replaceAll(RegExp(r'[^0-9]'), '');
-                  return digits.length >= 9 && digits.length <= 15
-                      ? null : 'Telefon raqami 9–15 ta raqamdan iborat bo‘lsin';
-                }, hint: '+998 90 123 45 67'),
-            ],
-          ),
-          _section(
-            'Qabul qiluvchi',
-            'Jo‘natmani qabul qiladigan shaxs',
-            Icons.person_pin_circle_outlined,
-            [
-              field(recipient, 'Ism-familiya', Icons.person, maxLength: 100,
-                validate: (v) => (v?.trim().length ?? 0) >= 2
-                    ? null : 'Ism-familiya kamida 2 ta belgidan iborat bo‘lsin'),
-              field(recipientPhone, 'Telefon raqami',
-                Icons.phone_android, type: TextInputType.phone, maxLength: 30,
-                validate: (v) {
-                  final digits = (v ?? '').replaceAll(RegExp(r'[^0-9]'), '');
-                  return digits.length >= 9 && digits.length <= 15
-                      ? null : 'Telefon raqami 9–15 ta raqamdan iborat bo‘lsin';
-                }, hint: '+998 90 123 45 67'),
-            ],
-          ),
-          Container(
-            padding: const EdgeInsets.all(14),
-            margin: const EdgeInsets.only(bottom: 14),
-            decoration: BoxDecoration(
+            const SizedBox(height: 12),
+            field(pickup, 'Olib ketish manzili', Icons.trip_origin, maxLength: 300,
+              validate: (v) => (v?.trim().length ?? 0) >= 5
+                ? null : 'Manzil kamida 5 ta belgidan iborat bo‘lsin',
+              hint: 'Masalan: Qarshi shahri, Mustaqillik ko‘chasi'),
+            field(destination, 'Yetkazish manzili (shahar/tuman va ko‘cha)',
+              Icons.location_on_outlined, maxLength: 300,
+              validate: (v) => (v?.trim().length ?? 0) >= 5
+                ? null : 'Manzil kamida 5 ta belgidan iborat bo‘lsin',
+              hint: 'Masalan: Samarqand shahri, Registon ko‘chasi'),
+            field(description, 'Jo‘natma tavsifi', Icons.inventory_2_outlined, maxLength: 500,
+              validate: (v) => (v?.trim().length ?? 0) >= 2
+                ? null : 'Tavsif kamida 2 ta belgidan iborat bo‘lsin',
+              hint: 'Masalan: Hujjatlar, kiyim-kechak'),
+            field(weight, 'Og‘irligi (gramm)', Icons.scale_outlined,
+              type: TextInputType.number,
+              validate: (v) {
+                final grams = int.tryParse((v ?? '').trim());
+                return grams != null && grams >= 1 && grams <= 100000
+                  ? null : 'Og‘irlik 1–100000 gramm oralig‘ida bo‘lishi kerak';
+              }, hint: 'Masalan: 1500'),
+            OutlinedButton.icon(
+              onPressed: _quoting ? null : _calculateQuote,
+              icon: _quoting ? const SizedBox(width: 18, height: 18,
+                child: CircularProgressIndicator(strokeWidth: 2))
+                : const Icon(Icons.calculate_outlined),
+              label: Text(_quoting ? 'Narx hisoblanmoqda...' : 'Narxni hisoblash')),
+            if (_quotedPrice != null) Card(
               color: const Color(0xFFEAF2FF),
-              borderRadius: BorderRadius.circular(16),
-            ),
-            child: const Row(children: [
-              Icon(Icons.verified_user_outlined,
-                color: Color(0xFF1769D2)),
-              SizedBox(width: 10),
-              Expanded(child: Text(
-                'Buyurtma ma’lumotlari xavfsiz saqlanadi. '
-                'Kuzatuv raqami buyurtma yaratilgach beriladi.',
-                style: TextStyle(fontSize: 12, color: Color(0xFF263B5C)),
-              )),
-            ]),
-          ),
-          FilledButton.icon(
-            onPressed: saving ? null : save,
-            icon: saving
-              ? const SizedBox(width: 18, height: 18,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2, color: Colors.white))
-              : const Icon(Icons.send_rounded),
-            label: Text(saving
-              ? 'Yuborilmoqda...'
-              : 'Buyurtmani yaratish'),
-            style: FilledButton.styleFrom(
-              minimumSize: const Size.fromHeight(54),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(16)),
-            ),
-          ),
-        ],
-      ),
-    ),
+              child: ListTile(
+                leading: const Icon(Icons.payments_outlined, color: Color(0xFF1769D2)),
+                title: const Text('Yetkazish narxi'),
+                trailing: Text('\${_money(_quotedPrice!)} so‘m',
+                  style: const TextStyle(fontWeight: FontWeight.w800)))),
+            if (_quoteError != null) Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Text('Narx hisoblanmadi: $_quoteError',
+                style: const TextStyle(color: Colors.red))),
+          ]),
+        ),
+        _section('Jo‘natuvchi', 'Jo‘natmani topshiradigan shaxs',
+          Icons.person_outline, [
+            field(sender, 'Ism-familiya', Icons.badge_outlined, maxLength: 100,
+              validate: (v) => (v?.trim().length ?? 0) >= 2
+                ? null : 'Ism-familiya kamida 2 ta belgidan iborat bo‘lsin'),
+            field(senderPhone, 'Telefon raqami', Icons.phone,
+              type: TextInputType.phone, maxLength: 30,
+              validate: (v) {
+                final digits = (v ?? '').replaceAll(RegExp(r'[^0-9]'), '');
+                return digits.length >= 9 && digits.length <= 15
+                  ? null : 'Telefon raqami 9–15 ta raqamdan iborat bo‘lsin';
+              }, hint: '+998 90 123 45 67'),
+          ]),
+        _section('Qabul qiluvchi', 'Jo‘natmani qabul qiladigan shaxs',
+          Icons.person_pin_circle_outlined, [
+            field(recipient, 'Ism-familiya', Icons.person, maxLength: 100,
+              validate: (v) => (v?.trim().length ?? 0) >= 2
+                ? null : 'Ism-familiya kamida 2 ta belgidan iborat bo‘lsin'),
+            field(recipientPhone, 'Telefon raqami', Icons.phone_android,
+              type: TextInputType.phone, maxLength: 30,
+              validate: (v) {
+                final digits = (v ?? '').replaceAll(RegExp(r'[^0-9]'), '');
+                return digits.length >= 9 && digits.length <= 15
+                  ? null : 'Telefon raqami 9–15 ta raqamdan iborat bo‘lsin';
+              }, hint: '+998 90 123 45 67'),
+          ]),
+        Container(
+          padding: const EdgeInsets.all(14), margin: const EdgeInsets.only(bottom: 14),
+          decoration: BoxDecoration(color: const Color(0xFFEAF2FF),
+            borderRadius: BorderRadius.circular(16)),
+          child: const Row(children: [
+            Icon(Icons.verified_user_outlined, color: Color(0xFF1769D2)),
+            SizedBox(width: 10),
+            Expanded(child: Text(
+              'Buyurtma ma’lumotlari xavfsiz saqlanadi. Narx serverda qayta tekshiriladi va buyurtmaga biriktiriladi.',
+              style: TextStyle(fontSize: 12, color: Color(0xFF263B5C)))),
+          ]),
+        ),
+        FilledButton.icon(
+          onPressed: saving ? null : save,
+          icon: saving ? const SizedBox(width: 18, height: 18,
+            child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+            : const Icon(Icons.send_rounded),
+          label: Text(saving ? 'Yuborilmoqda...' : 'Buyurtmani yaratish'),
+          style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(54),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16))),
+        ),
+      ],
+    )),
   );
 }
 
@@ -2352,7 +2454,7 @@ class _AdminPageState extends State<AdminPage> with WidgetsBindingObserver {
           .select('id, name_uz, name_ru, code, is_active')
           .order('name_uz'),
         _db.from('tariffs')
-          .select('id, name, route_type, base_price_uzs, included_weight_grams, extra_kg_price_uzs, is_active')
+          .select('id, name, route_type, origin_region_id, origin_city_id, destination_region_id, base_price_uzs, included_weight_grams, extra_kg_price_uzs, is_active')
           .order('name'),
         // Staff directory is Super Admin-only. Do not let a denied staff query
         // block the entire dashboard for regular admins/operators.
@@ -2889,49 +2991,97 @@ class _AdminPageState extends State<AdminPage> with WidgetsBindingObserver {
     }
   }
 
+  String _cityNameForId(dynamic id) {
+    if (id == null) return 'Shahar tanlanmagan';
+    final city = _cities.firstWhere(
+      (item) => item['id'].toString() == id.toString(),
+      orElse: () => <String, dynamic>{});
+    return (city['name_uz'] ?? 'Shahar topilmadi').toString();
+  }
+
+  String _regionNameForId(dynamic id) {
+    if (id == null) return 'Hudud tanlanmagan';
+    final region = _regions.firstWhere(
+      (item) => item['id'].toString() == id.toString(),
+      orElse: () => <String, dynamic>{});
+    return (region['name_uz'] ?? 'Hudud topilmadi').toString();
+  }
+
   Future<void> _editTariff([Map<String, dynamic>? tariff]) async {
     if (!_canManageCatalog) return;
+    final activeCities = _cities.where((city) => city['is_active'] == true).toList();
+    final activeRegions = _regions.where((region) => region['is_active'] == true).toList();
+    if (activeCities.isEmpty || activeRegions.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+        content: Text('Avval faol xizmat shahri va hududlarini kiriting.')));
+      return;
+    }
+
     final name = TextEditingController(text: (tariff?['name'] ?? '').toString());
-    String routeType = (tariff?['route_type'] ?? 'intra_city').toString();
-    if (!const ['intra_city', 'inter_city'].contains(routeType)) {
-      routeType = 'intra_city';
+    String? originCityId = tariff?['origin_city_id']?.toString();
+    if (!activeCities.any((city) => city['id'].toString() == originCityId)) {
+      final qarshi = activeCities.where((city) =>
+        city['name_uz'].toString().toLowerCase().contains('qarshi')).toList();
+      originCityId = (qarshi.isNotEmpty ? qarshi.first : activeCities.first)['id'].toString();
+    }
+    String? destinationRegionId = tariff?['destination_region_id']?.toString();
+    if (!activeRegions.any((region) => region['id'].toString() == destinationRegionId)) {
+      destinationRegionId = activeRegions.first['id'].toString();
     }
     final price = TextEditingController(text: (tariff?['base_price_uzs'] ?? '').toString());
     final included = TextEditingController(text: (tariff?['included_weight_grams'] ?? 1000).toString());
     final extra = TextEditingController(text: (tariff?['extra_kg_price_uzs'] ?? 0).toString());
     bool active = tariff?['is_active'] == true;
+
     final saved = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => StatefulBuilder(
         builder: (context, setDialogState) => AlertDialog(
-          title: Text(tariff == null ? 'Tarif qo‘shish' : 'Tarifni tahrirlash'),
+          title: Text(tariff == null ? 'Yo‘nalish tarifi qo‘shish' : 'Yo‘nalish tarifini tahrirlash'),
           content: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
-            TextField(controller: name, decoration: const InputDecoration(labelText: 'Tarif nomi')),
             DropdownButtonFormField<String>(
-              value: routeType,
-              decoration: const InputDecoration(labelText: 'Yo‘nalish turi'),
-              items: const [
-                DropdownMenuItem(value: 'intra_city', child: Text('Shahar ichida')),
-                DropdownMenuItem(value: 'inter_city', child: Text('Shaharlararo')),
-              ],
-              onChanged: (value) => setDialogState(() => routeType = value ?? 'intra_city'),
+              value: originCityId, isExpanded: true,
+              decoration: const InputDecoration(labelText: 'Jo‘natish shahri'),
+              items: activeCities.map((city) => DropdownMenuItem<String>(
+                value: city['id'].toString(),
+                child: Text('\${city['name_uz']} — \${_regionNameForId(city['region_id'])}'),
+              )).toList(),
+              onChanged: (value) => setDialogState(() => originCityId = value),
             ),
-            TextField(controller: price, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Boshlang‘ich narx (so‘m)')),
-            TextField(controller: included, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Narx ichidagi vazn (gramm)')),
-            TextField(controller: extra, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Qo‘shimcha 1 kg narxi (so‘m)')),
+            DropdownButtonFormField<String>(
+              value: destinationRegionId, isExpanded: true,
+              decoration: const InputDecoration(labelText: 'Yetkazish hududi'),
+              items: activeRegions.map((region) => DropdownMenuItem<String>(
+                value: region['id'].toString(),
+                child: Text((region['name_uz'] ?? '').toString()),
+              )).toList(),
+              onChanged: (value) => setDialogState(() => destinationRegionId = value),
+            ),
+            TextField(controller: name, decoration: const InputDecoration(labelText: 'Tarif nomi')),
+            TextField(controller: price, keyboardType: TextInputType.number,
+              decoration: const InputDecoration(labelText: 'Boshlang‘ich narx (so‘m)')),
+            TextField(controller: included, keyboardType: TextInputType.number,
+              decoration: const InputDecoration(labelText: 'Narx ichidagi vazn (gramm)')),
+            TextField(controller: extra, keyboardType: TextInputType.number,
+              decoration: const InputDecoration(labelText: 'Har boshlangan qo‘shimcha 1 kg narxi (so‘m)')),
             SwitchListTile(contentPadding: EdgeInsets.zero, value: active,
               onChanged: (value) => setDialogState(() => active = value),
               title: const Text('Tarif faol')),
+            const SizedBox(height: 4),
+            const Text('Narx ichidagi vazndan oshgan har bir boshlangan 1 kg uchun qo‘shimcha haq qo‘shiladi.',
+              style: TextStyle(fontSize: 12, color: Colors.black54)),
           ])),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Bekor qilish')),
+            TextButton(onPressed: () => Navigator.pop(dialogContext, false),
+              child: const Text('Bekor qilish')),
             FilledButton(onPressed: () {
               final p = int.tryParse(price.text.trim());
               final w = int.tryParse(included.text.trim());
               final x = int.tryParse(extra.text.trim());
-              if (name.text.trim().isEmpty ||
+              if (originCityId == null || destinationRegionId == null ||
                   p == null || p < 0 || w == null || w <= 0 || x == null || x < 0) {
-                ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Ma’lumotlarni tekshiring. Narxlar manfiy bo‘lmasin, vazn 0 dan katta bo‘lsin.')));
+                ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+                  content: Text('Yo‘nalish, narx va vazn ma’lumotlarini tekshiring.')));
                 return;
               }
               Navigator.pop(dialogContext, true);
@@ -2940,14 +3090,23 @@ class _AdminPageState extends State<AdminPage> with WidgetsBindingObserver {
         ),
       ),
     );
+
     if (saved != true || !mounted) {
       name.dispose(); price.dispose(); included.dispose(); extra.dispose();
       return;
     }
     try {
+      final originCity = activeCities.firstWhere(
+        (city) => city['id'].toString() == originCityId);
+      final destinationRegion = activeRegions.firstWhere(
+        (region) => region['id'].toString() == destinationRegionId);
+      final generatedName = '\${originCity['name_uz']} → \${destinationRegion['name_uz']}';
       final values = {
-        'name': name.text.trim(),
-        'route_type': routeType,
+        'name': name.text.trim().isEmpty ? generatedName : name.text.trim(),
+        'route_type': 'inter_city',
+        'origin_region_id': originCity['region_id'],
+        'origin_city_id': originCityId,
+        'destination_region_id': destinationRegionId,
         'base_price_uzs': int.parse(price.text.trim()),
         'included_weight_grams': int.parse(included.text.trim()),
         'extra_kg_price_uzs': int.parse(extra.text.trim()),
@@ -2959,11 +3118,13 @@ class _AdminPageState extends State<AdminPage> with WidgetsBindingObserver {
         await _db.from('tariffs').update(values).eq('id', tariff['id']);
       }
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Tarif saqlandi.')));
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content: Text('Yo‘nalish tarifi saqlandi.')));
         await _load();
       }
     } catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Tarifni saqlab bo‘lmadi: $e')));
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Tarifni saqlab bo‘lmadi: $e')));
     } finally {
       name.dispose(); price.dispose(); included.dispose(); extra.dispose();
     }
@@ -3408,7 +3569,7 @@ class _AdminPageState extends State<AdminPage> with WidgetsBindingObserver {
               contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
               leading: const Icon(Icons.payments_outlined),
               title: Text((tariff['name'] ?? '').toString()),
-              subtitle: Text('${tariff['route_type'] ?? ''} • ${tariff['included_weight_grams'] ?? 1000} g ichida • qo‘shimcha ${tariff['extra_kg_price_uzs'] ?? 0} so‘m/kg'),
+              subtitle: Text('${_cityNameForId(tariff['origin_city_id'])} → ${_regionNameForId(tariff['destination_region_id'])} • ${tariff['base_price_uzs'] ?? 0} so‘m / ${tariff['included_weight_grams'] ?? 1000} g • qo‘shimcha ${tariff['extra_kg_price_uzs'] ?? 0} so‘m / boshlangan kg'),
               trailing: _canManageCatalog ? SizedBox(width: 112,
                 child: Row(mainAxisAlignment: MainAxisAlignment.end, children: [
                   IconButton(tooltip: 'Tahrirlash', onPressed: () => _editTariff(tariff), icon: const Icon(Icons.edit_outlined)),
