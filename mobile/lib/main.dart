@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'map_page.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -1858,6 +1859,7 @@ class _ProfilePageState extends State<ProfilePage> {
   bool _busy = false;
   bool _available = false;
   bool _hasCourier = false;
+  bool _telegramBusy = false;
   String _role = 'customer';
   String _review = 'pending';
   String? _error;
@@ -1899,6 +1901,63 @@ class _ProfilePageState extends State<ProfilePage> {
       if (mounted) setState(() => _error = e.toString());
     } finally {
       if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  Future<void> _createTelegramLink() async {
+    if (_telegramBusy) return;
+    setState(() => _telegramBusy = true);
+    try {
+      final response = await _db.functions.invoke('telegram-link');
+      final data = Map<String, dynamic>.from(response.data as Map);
+      final link = data['deep_link']?.toString() ?? '';
+      if (response.status < 200 || response.status >= 300 ||
+          data['ok'] != true || !link.startsWith('https://t.me/')) {
+        throw Exception(data['error'] ?? 'Telegram havolasini yaratib bo‘lmadi.');
+      }
+      if (!mounted) return;
+      await showDialog<void>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: const Text('Telegram’ni bog‘lash'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text('Havola 10 daqiqa amal qiladi. Uni ochib, botdagi Start tugmasini bosing.'),
+              const SizedBox(height: 12),
+              SelectableText(link),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const Text('Yopish'),
+            ),
+            FilledButton.icon(
+              onPressed: () async {
+                await Clipboard.setData(ClipboardData(text: link));
+                if (dialogContext.mounted) Navigator.pop(dialogContext);
+                if (mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(content: Text('Telegram havolasi nusxalandi.')),
+                  );
+                }
+              },
+              icon: const Icon(Icons.copy),
+              label: const Text('Havolani nusxalash'),
+            ),
+          ],
+        ),
+      );
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Telegram bog‘lash xatosi: $error')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _telegramBusy = false);
     }
   }
 
@@ -2057,6 +2116,19 @@ class _ProfilePageState extends State<ProfilePage> {
         ),
         if (!_loading && _error == null) ...[
           const SizedBox(height: 14),
+          Card(
+            child: ListTile(
+              leading: const Icon(Icons.telegram, color: Color(0xFF229ED9), size: 30),
+              title: const Text('Telegram akkauntini bog‘lash',
+                  style: TextStyle(fontWeight: FontWeight.w800)),
+              subtitle: const Text('Buyurtma bildirishnomalarini Telegram orqali olish uchun.'),
+              trailing: _telegramBusy
+                  ? const SizedBox(width: 22, height: 22,
+                      child: CircularProgressIndicator(strokeWidth: 2))
+                  : const Icon(Icons.link),
+              onTap: _telegramBusy ? null : _createTelegramLink,
+            ),
+          ),
           Card(
             child: Padding(
               padding: const EdgeInsets.all(14),
