@@ -2067,6 +2067,8 @@ class _ProfilePageState extends State<ProfilePage> {
   bool _busy = false;
   bool _available = false;
   bool _hasCourier = false;
+  bool _telegramBusy = false;
+  bool _telegramLinked = false;
   String _role = 'customer';
   String _review = 'pending';
   String? _error;
@@ -2104,10 +2106,121 @@ class _ProfilePageState extends State<ProfilePage> {
         _phone.text = (p['phone'] ?? '').toString();
         _city.text = (p['city'] ?? '').toString();
       });
+      await _refreshTelegramStatus();
     } catch (e) {
       if (mounted) setState(() => _error = e.toString());
     } finally {
       if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  Future<void> _refreshTelegramStatus() async {
+    try {
+      final response = await _db.functions.invoke(
+        'telegram-link',
+        body: {'action': 'status'},
+      );
+      final data = Map<String, dynamic>.from(response.data as Map);
+      if (mounted && response.status >= 200 && response.status < 300 && data['ok'] == true) {
+        setState(() => _telegramLinked = data['linked'] == true);
+      }
+    } catch (_) {
+      // Telegram is optional; profile access must continue if its function is not configured.
+    }
+  }
+
+  Future<void> _createTelegramLink() async {
+    if (_telegramBusy) return;
+    setState(() => _telegramBusy = true);
+    try {
+      final response = await _db.functions.invoke(
+        'telegram-link',
+        body: {'action': 'create_link'},
+      );
+      final data = Map<String, dynamic>.from(response.data as Map);
+      final link = data['deep_link']?.toString() ?? '';
+      if (response.status < 200 || response.status >= 300 ||
+          data['ok'] != true || !link.startsWith('https://t.me/')) {
+        throw Exception(data['error'] ?? 'Telegram havolasini yaratib bo‘lmadi.');
+      }
+      if (!mounted) return;
+      await showDialog<void>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: const Text('Telegram’ni bog‘lash'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text('Havola 10 daqiqa amal qiladi. Uni Telegram’da ochib, botdagi Start tugmasini bosing.'),
+              const SizedBox(height: 12),
+              SelectableText(link),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const Text('Yopish'),
+            ),
+            FilledButton.icon(
+              onPressed: () async {
+                await Clipboard.setData(ClipboardData(text: link));
+                if (dialogContext.mounted) Navigator.pop(dialogContext);
+                if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(content: Text('Telegram havolasi nusxalandi.')),
+                );
+              },
+              icon: const Icon(Icons.copy),
+              label: const Text('Havolani nusxalash'),
+            ),
+          ],
+        ),
+      );
+    } catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Telegram bog‘lash xatosi: $error')),
+      );
+    } finally {
+      if (mounted) setState(() => _telegramBusy = false);
+    }
+  }
+
+  Future<void> _unlinkTelegram() async {
+    if (_telegramBusy) return;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Telegramni uzish'),
+        content: const Text('Telegram orqali buyurtma xabarlari kelishi to‘xtaydi. Davom etasizmi?'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Bekor qilish')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Uzish')),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+    setState(() => _telegramBusy = true);
+    try {
+      final response = await _db.functions.invoke(
+        'telegram-link',
+        body: {'action': 'unlink'},
+      );
+      final data = Map<String, dynamic>.from(response.data as Map);
+      if (response.status < 200 || response.status >= 300 || data['ok'] != true) {
+        throw Exception(data['error'] ?? 'Telegram akkauntini uzib bo‘lmadi.');
+      }
+      if (mounted) {
+        setState(() => _telegramLinked = false);
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Telegram akkaunti uzildi.')),
+        );
+      }
+    } catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Telegramni uzish xatosi: $error')),
+      );
+    } finally {
+      if (mounted) setState(() => _telegramBusy = false);
     }
   }
 
@@ -2266,6 +2379,27 @@ class _ProfilePageState extends State<ProfilePage> {
         ),
         if (!_loading && _error == null) ...[
           const SizedBox(height: 14),
+          Card(
+            child: ListTile(
+              leading: const Icon(Icons.telegram, color: Color(0xFF229ED9), size: 30),
+              title: Text(_telegramLinked ? 'Telegram akkaunti ulangan' : 'Telegram akkauntini bog‘lash',
+                style: const TextStyle(fontWeight: FontWeight.w800)),
+              subtitle: Text(_telegramLinked
+                ? 'Buyurtma bildirishnomalari Telegram’ga yuboriladi.'
+                : 'Buyurtma bildirishnomalarini Telegram orqali olish uchun.'),
+              trailing: _telegramBusy
+                ? const SizedBox(width: 22, height: 22,
+                    child: CircularProgressIndicator(strokeWidth: 2))
+                : _telegramLinked
+                  ? IconButton(
+                      tooltip: 'Telegramni uzish',
+                      onPressed: _unlinkTelegram,
+                      icon: const Icon(Icons.link_off),
+                    )
+                  : const Icon(Icons.link),
+              onTap: _telegramBusy || _telegramLinked ? null : _createTelegramLink,
+            ),
+          ),
           Card(
             child: Padding(
               padding: const EdgeInsets.all(14),
