@@ -22,6 +22,7 @@ In Supabase Dashboard → Edge Functions → Secrets, set:
 - `TELEGRAM_WEBHOOK_SECRET` — a random secret for Telegram's webhook header.
 - `TELEGRAM_BOT_USERNAME` — bot username without the @ sign.
 - `TELEGRAM_DISPATCH_SECRET` — a separate random secret used only by the database dispatcher.
+- Optional legacy admin-group sender: `TELEGRAM_ADMIN_CHAT_IDS` and `NAZAR_TELEGRAM_HOOK_SECRET`.
 
 Supabase supplies `SUPABASE_URL`, `SUPABASE_ANON_KEY` and `SUPABASE_SERVICE_ROLE_KEY` to Edge Functions. Do not copy the service-role key into Flutter, GitHub source, or a public document.
 
@@ -64,6 +65,8 @@ select cron.schedule(
 
 The schedule runs once per minute. Do not create a second job with a different name. Check the Supabase Cron Jobs page for successful runs.
 
+The dispatch secret is present in the short-lived pg_net request queue while a request is waiting. Keep direct database login access limited to trusted administrators; anon and authenticated app roles must not receive access to pg_net's internal queue.
+
 ## 5. Register the Telegram webhook
 
 After the secrets and functions are configured, open the Admin app → Telegram bot boshqaruvi → Webhookni qayta ulash. Then check that the bot username and webhook status appear without an error.
@@ -81,6 +84,7 @@ A signed-in user opens Profile → Telegram akkauntini bog‘lash, then opens th
 - Telegram messages contain the notification title/body only. They must not include phone numbers, exact addresses or GPS coordinates.
 - The outbox retries temporary failures with increasing delays and stops after five attempts. Permanent failures are visible in the Admin Telegram queue.
 - The bot only answers private chats. /status and /order return order status and tracking code only when the linked Telegram account belongs to the customer or assigned courier.
+- The outbox, wake-up signal, link tables and admin settings must remain inaccessible to anon/authenticated roles. The Edge Functions use the service-role key only on the server.
 
 ## 8. Android background push notifications
 
