@@ -1057,7 +1057,7 @@ class Dashboard extends StatelessWidget {
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(24),
               gradient: const LinearGradient(
-                colors: [Color(0xFF0B2454), Color(0xFF1769D2)],
+                colors: [Color(0xFF06210D), Color(0xFF087A2B), Color(0xFF13C943)],
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
               ),
@@ -1130,8 +1130,8 @@ class Dashboard extends StatelessWidget {
                     FilledButton.icon(
                       onPressed: isCourier ? onOpenOrders : onCreateOrder,
                       style: FilledButton.styleFrom(
-                        backgroundColor: Colors.white,
-                        foregroundColor: const Color(0xFF0B2454),
+                        backgroundColor: const Color(0xFF39FF14),
+                        foregroundColor: const Color(0xFF031407),
                       ),
                       icon: Icon(isCourier
                           ? Icons.assignment_outlined
@@ -1236,7 +1236,7 @@ class Dashboard extends StatelessWidget {
                 style: TextStyle(fontWeight: FontWeight.w800),
               ),
               subtitle: Text(isCourier
-                  ? 'Mijoz va kuryer rejimlari bitta akkauntda ishlaydi.'
+                  ? 'Kuryer bo‘limi faqat tasdiqlangan kuryer hisobiga ochiladi.'
                   : 'Buyurtmangiz holatini ilova orqali kuzatib boring.'),
             ),
           ),
