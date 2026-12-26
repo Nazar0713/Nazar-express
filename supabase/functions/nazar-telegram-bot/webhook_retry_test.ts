@@ -1,5 +1,6 @@
 import {
   claimWebhookUpdate,
+  createTelegramOrder,
   completeWebhookUpdate,
   webhookClaimResponse,
   webhookCompletionFailure,
@@ -97,4 +98,46 @@ Deno.test("completion failure returns 503 without releasing a possibly completed
   });
   if (!logged) throw new Error("completion failure was not logged");
   if (response.status !== 503) throw new Error("completion failure must return 503");
+});
+
+Deno.test("Telegram order creation always carries the same update idempotency key", async () => {
+  const calls: Array<{ name: string; args: Record<string, unknown> }> = [];
+  const rpc: RpcCall = async (name, args) => {
+    calls.push({ name, args });
+    return { success: true, order_id: "order-1", tracking_code: "NX-001" };
+  };
+  const order = {
+    p_chat_id: 555,
+    p_pickup_address: "Pickup address",
+    p_destination_address: "Destination address",
+    p_parcel_description: "Parcel",
+    p_weight_grams: 1000,
+    p_transport_mode: "car",
+    p_sender_name: "Sender",
+    p_sender_phone: "+998901234567",
+    p_recipient_name: "Recipient",
+    p_recipient_phone: "+998909876543",
+  };
+
+  const first = await createTelegramOrder(7654321, order, rpc);
+  const retry = await createTelegramOrder(7654321, order, rpc);
+
+  if (calls.length !== 2) throw new Error("expected two simulated attempts");
+  for (const call of calls) {
+    if (call.name !== "telegram_bot_create_order") throw new Error("wrong order RPC");
+    if (call.args.p_update_id !== 7654321) throw new Error("retry did not reuse the update id");
+  }
+  if (JSON.stringify(first) !== JSON.stringify(retry)) throw new Error("simulated retry result differs");
+});
+
+Deno.test("Telegram order creation rejects invalid idempotency keys", async () => {
+  let called = false;
+  const rpc: RpcCall = async () => { called = true; return {}; };
+  let rejected = false;
+  try {
+    await createTelegramOrder(0, {}, rpc);
+  } catch {
+    rejected = true;
+  }
+  if (!rejected || called) throw new Error("invalid update id must be rejected before RPC");
 });
