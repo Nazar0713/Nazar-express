@@ -7,6 +7,18 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 const _supabaseUrl = String.fromEnvironment('SUPABASE_URL');
 const _supabaseKey = String.fromEnvironment('SUPABASE_PUBLISHABLE_KEY');
 
+/// Determines whether a signed-in profile may enter the selected client app.
+bool canEnterSelectedAppRole({
+  required String profileRole,
+  required bool courierEnabled,
+  required bool courierEntry,
+}) {
+  final role = profileRole.trim().toLowerCase();
+  if (role == 'courier') return true;
+  if (role == 'customer') return !courierEntry || courierEnabled;
+  return false;
+}
+
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   final configured =
@@ -576,11 +588,12 @@ class _HomePageState extends State<HomePage> {
       final profile = await _client.from('profiles')
           .select('role, courier_enabled').eq('id', uid).single();
       if (!mounted) return;
-      final role = (profile['role'] ?? 'customer').toString();
-      final hasCourierAccess = role == 'courier' || profile['courier_enabled'] == true;
-      final roleMatches = widget.initialCourierMode
-          ? hasCourierAccess
-          : role == 'customer';
+      final role = (profile['role'] ?? '').toString();
+      final roleMatches = canEnterSelectedAppRole(
+        profileRole: role,
+        courierEnabled: profile['courier_enabled'] == true,
+        courierEntry: widget.initialCourierMode,
+      );
       if (!mounted) return;
       setState(() {
         _accountAllowed = roleMatches;
