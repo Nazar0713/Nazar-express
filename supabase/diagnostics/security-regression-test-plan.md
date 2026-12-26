@@ -39,6 +39,8 @@ Test with a customer account and its assigned, approved courier.
 - Expired and already-consumed codes are rejected.
 - Directly calling `advance_delivery_status` with `completed` is rejected.
 - Existing eight-character legacy hashes remain verifiable during migration.
+- With code preference disabled, only the assigned, approved, available courier may use the handover RPC to complete the order.
+- A courier cannot call the progress RPC to move directly from `in_transit` to `completed`, irrespective of the preference.
 
 ## 4. Client checks
 
@@ -51,13 +53,15 @@ Also perform an Android device test for customer and courier flows after the dev
 
 ## Current execution status
 
-- Static source review: completed.
-- Staff phone access: added through a role-checked RPC; staging role tests pending.
-- Flutter CI run `51987372218` for commit `a1ac74678765915bcbcef74b30a95e52f269637c`: `analyze-and-test` passed (Flutter analyze, Flutter tests, Admin dependency install and Admin analyze).
+- Static source review: completed for the current security migration set.
+- Contact-number access: test-branch column-level grants and staff-only RPC are authored; database/JWT role tests are pending.
+- Delivery workflow: test-branch guarded RPC definitions are authored; database/JWT role tests are pending.
+- Staff/courier hardening: migration and static assertions are authored; runtime role matrix is pending.
+- Flutter CI run `51987977775`, run #249, for commit `d8ff748b4de63b439ac9268d364a769d00a48a17`: `analyze-and-test` passed (Setup Flutter, dependency install, Dart analysis, Flutter tests, Admin dependency install and Admin analysis).
 - Android APK job: skipped because staging URL/key are not configured.
-- Supabase migration execution and role-based integration tests: pending a separately approved development branch.
+- Supabase migration execution and role-based integration tests: pending a separately approved isolated development database. No Supabase development branch currently exists.
 - Android device test: pending.
-
+- Visual design parity review: pending.
 
 ## 5. Customer and courier role separation
 
@@ -72,7 +76,6 @@ Use one customer profile, one courier profile, and staff/unknown-role test sessi
 - A customer can create orders and change their delivery-code preference.
 - Confirm role matching remains case-insensitive and ignores surrounding whitespace.
 
-
 ## 6. Same-account courier eligibility and migration preflight
 
 - A customer profile with `courier_enabled = true`, `courier_review = approved`, and `is_available = true` is recognized by `is_approved_available_courier()` and may see the open-order feed.
@@ -86,8 +89,7 @@ Use one customer profile, one courier profile, and staff/unknown-role test sessi
 
 The repository currently contains duplicate timestamp/version prefixes among existing migration filenames, including the `20261221150000` and `20261221160000` groups. This is a migration-history blocker that must be reconciled against the target database before running Supabase CLI migration push. No migration was applied as part of this review.
 
-
-## 7. Production read-only audit snapshot (2026-12-26)
+## 7. Production read-only audit snapshot (2026-12-27)
 
 The following were verified with read-only queries against Production; no SQL was applied:
 
@@ -96,7 +98,8 @@ The following were verified with read-only queries against Production; no SQL wa
 - `authenticated` cannot execute `request_delivery_confirmation(uuid)` or `confirm_delivery_code(uuid,text)`.
 - `authenticated` can execute `advance_delivery_status(uuid,order_status)`; the currently deployed function permits legacy direct completion paths without a code.
 - Production `create_order` does not explicitly require `profiles.role = 'customer'`.
-- The test-branch migration revokes all table privileges and grants only name/order-id column SELECT, creates the staff-only contact RPC, grants authenticated execution to the two guarded delivery RPCs, and restricts create_order to customer profiles. These changes have not been applied to any database.
+- Production `advance_delivery_status` allows `in_transit -> completed` and maps `awaiting_confirmation` to direct completion for legacy clients.
+- The test-branch migration revokes direct contact table access, creates the staff-only contact RPC, grants authenticated execution to the guarded delivery RPCs, and restricts `create_order` to customer profiles. These changes have not been applied to any database.
 
 ## 8. Migration history reconciliation — unresolved
 
@@ -108,8 +111,6 @@ Production migration history reports these relevant entries:
 - `20261221114824 super_admin_restore_deleted_orders`
 
 The repository's `main` branch has colliding filename versions `20261221150000` and `20261221160000`. The migration-history listing exposes version/name metadata, not the SQL body that was applied. Therefore the matching names are not sufficient proof that the SQL contents are identical. Do not rename, delete, re-stamp, or re-apply these migrations until the exact deployed SQL is recovered from the authoritative repository history or deployment artifacts and compared. The duplicate versions block a safe CLI migration preflight.
-
-
 
 ## 9. Read-only reconciliation of legacy migration effects (2026-12-26)
 
@@ -127,3 +128,15 @@ The Production ledger still reports two rows named `super_admin_order_history_so
 **Additional confirmed blocker:** the Production `contacts_read_customer_assigned_courier_admin` policy still allows customer/assigned-courier/admin rows, while authenticated retains table-level SELECT on `order_contacts` and phone-column SELECT. This remains a confirmed phone privacy exposure until a reviewed database fix is applied.
 
 All checks in this section were read-only. No SQL, migrations, production settings, or main-branch files were changed.
+
+## 10. Added static delivery security assertions
+
+Added `supabase/diagnostics/assert_delivery_security_boundary.sql` on the test branch. It checks:
+- Authenticated users cannot directly read contact phone columns; participant names remain readable.
+- Anonymous users cannot execute delivery RPCs; authenticated users have the required RPC grants.
+- Courier progress RPC does not expose a direct completion path.
+- Handover and confirmation functions contain the expected courier, preference, expiry, attempt-limit and consumption checks.
+- Order creation and delivery-code preference are customer-only.
+- Staff phone lookup checks the four permitted staff roles.
+
+This is a static catalog/source assertion script, not a runtime JWT test. It has not been run because no isolated Supabase development branch has been authorized or created.
