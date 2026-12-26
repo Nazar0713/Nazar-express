@@ -24,6 +24,20 @@ Future<void> main() async {
   runApp(NazarExpressApp(configured: configured));
 }
 
+/// Determines whether a signed-in profile may enter the externally selected app area.
+/// Courier profiles retain customer access; customer profiles with courier access
+/// may enter either area. Staff and unknown roles are rejected here.
+bool canEnterSelectedAppRole({
+  required String profileRole,
+  required bool courierEnabled,
+  required bool courierEntry,
+}) {
+  final role = profileRole.trim().toLowerCase();
+  if (role == 'courier') return true;
+  if (role == 'customer') return !courierEntry || courierEnabled;
+  return false;
+}
+
 ThemeMode _themeModeFromString(String? value) {
   switch (value) {
     case 'light':
@@ -685,12 +699,13 @@ class _HomePageState extends State<HomePage> {
       final profile = await _client.from('profiles')
           .select('role, courier_enabled').eq('id', uid).single();
       if (!mounted) return;
-      final role = (profile['role'] ?? 'customer').toString();
+      final role = (profile['role'] ?? '').toString();
       final isAdmin = role == 'admin';
-      final hasCourierAccess = role == 'courier' || profile['courier_enabled'] == true;
-      final roleMatches = widget.initialCourierMode
-          ? hasCourierAccess
-          : role == 'customer';
+      final roleMatches = canEnterSelectedAppRole(
+        profileRole: role,
+        courierEnabled: profile['courier_enabled'] == true,
+        courierEntry: widget.initialCourierMode,
+      );
       if (!mounted) return;
       setState(() {
         _accountAllowed = roleMatches;
