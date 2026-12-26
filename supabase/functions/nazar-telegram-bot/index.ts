@@ -149,7 +149,7 @@ const steps = [
   ["recipient_name", "Qabul qiluvchining ismini kiriting."],
   ["recipient_phone", "Qabul qiluvchining telefon raqamini kiriting."],
 ] as const;
-async function handleOrderStep(chatId: number, userId: string, current: any, rawText: string) {
+async function handleOrderStep(chatId: number, userId: string, current: any, rawText: string, updateId: number) {
   const value = rawText.trim();
   const payload = { ...(current.payload ?? {}) };
   const index = steps.findIndex(([key]) => key === current.step);
@@ -170,28 +170,23 @@ async function handleOrderStep(chatId: number, userId: string, current: any, raw
     await saveSession(chatId, userId, next[0], payload);
     return sendMessage(chatId, next[1]);
   }
-  try {
-    const result = await rpc("telegram_bot_create_order", {
-      p_chat_id: chatId,
-      p_pickup_address: payload.pickup,
-      p_destination_address: payload.destination,
-      p_parcel_description: payload.description,
-      p_weight_grams: payload.weight_grams,
-      p_transport_mode: payload.transport_mode,
-      p_sender_name: payload.sender_name,
-      p_sender_phone: payload.sender_phone,
-      p_recipient_name: payload.recipient_name,
-      p_recipient_phone: value,
-    });
-    await clearSession(chatId);
-    return sendMessage(chatId, `Buyurtma yaratildi.\nTrek-kod: ${result.tracking_code ?? "—"}\nHolatini /orders orqali ko‘rishingiz mumkin.`);
-  } catch (error) {
-    console.error("Telegram order creation failed", error);
-    await clearSession(chatId);
-    return sendMessage(chatId, "Buyurtmani yaratib bo‘lmadi. Ma’lumotlarni tekshirib /new orqali qayta urinib ko‘ring.");
-  }
+  const result = await rpc("telegram_bot_create_order", {
+    p_chat_id: chatId,
+    p_pickup_address: payload.pickup,
+    p_destination_address: payload.destination,
+    p_parcel_description: payload.description,
+    p_weight_grams: payload.weight_grams,
+    p_transport_mode: payload.transport_mode,
+    p_sender_name: payload.sender_name,
+    p_sender_phone: payload.sender_phone,
+    p_recipient_name: payload.recipient_name,
+    p_recipient_phone: value,
+    p_update_id: updateId,
+  });
+  await clearSession(chatId);
+  return sendMessage(chatId, `Buyurtma yaratildi.\nTrek-kod: ${result.tracking_code ?? "—"}\nHolatini /orders orqali ko‘rishingiz mumkin.`);
 }
-async function handleText(chatId: number, rawText: string) {
+async function handleText(chatId: number, rawText: string, updateId: number) {
   const text = rawText.trim();
   const menuCommands: Record<string, string> = { "📦 buyurtma yaratish": "/new", "📋 buyurtmalarim": "/orders", "🚚 ochiq yuklar": "/open", "👤 kuryer bo‘lish": "/courier", "🟢 ishga chiqish": "/available", "⚪ dam olish": "/offline", "❌ bekor qilish": "/cancel" };
   const normalizedText = menuCommands[text.toLowerCase()] ?? text;
@@ -240,7 +235,7 @@ async function handleText(chatId: number, rawText: string) {
 
   const current = await session(chatId);
   if (current?.user_id === userId && current.flow === "customer_order") {
-    return handleOrderStep(chatId, userId, current, text);
+    return handleOrderStep(chatId, userId, current, text, updateId);
   }
   return sendMessage(chatId, "Buyruqni tushunmadim. /help yuboring.");
 }
@@ -342,7 +337,7 @@ Deno.serve(async (req: Request) => {
         }
       } else {
         const text = message?.text;
-        if (typeof chatId === "number" && typeof text === "string") await handleText(chatId, text);
+        if (typeof chatId === "number" && typeof text === "string") await handleText(chatId, text, updateId);
       }
     }
   } catch (error) {
