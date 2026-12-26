@@ -51,83 +51,240 @@ class NazarExpressApp extends StatelessWidget {
   final bool configured;
 
   ThemeData _lightTheme() {
+    const navy = Color(0xFF0B2454);
+    const blue = Color(0xFF1769D2);
+    const orange = Color(0xFFF36C21);
+    const canvas = Color(0xFFF5F7FB);
+    const border = Color(0xFFE6EBF2);
     final scheme = ColorScheme.fromSeed(
-      seedColor: const Color(0xFF1A73E8),
+      seedColor: blue,
       brightness: Brightness.light,
     ).copyWith(
-      primary: const Color(0xFF1A73E8),
-      secondary: const Color(0xFFF36C21),
+      primary: blue,
+      onPrimary: Colors.white,
+      secondary: orange,
+      onSecondary: Colors.white,
       surface: Colors.white,
+      onSurface: navy,
+      surfaceContainerHighest: const Color(0xFFF0F4FA),
+      outline: const Color(0xFFD8E0EB),
     );
+
     return ThemeData(
       colorScheme: scheme,
-      scaffoldBackgroundColor: const Color(0xFFF7F8FC),
+      scaffoldBackgroundColor: canvas,
+      useMaterial3: true,
+      visualDensity: VisualDensity.standard,
       appBarTheme: const AppBarTheme(
         backgroundColor: Colors.white,
-        foregroundColor: Color(0xFF0B2454),
+        foregroundColor: navy,
+        surfaceTintColor: Colors.transparent,
         elevation: 0,
         centerTitle: false,
+        titleTextStyle: TextStyle(
+          color: navy,
+          fontSize: 19,
+          fontWeight: FontWeight.w800,
+          letterSpacing: -.2,
+        ),
       ),
       cardTheme: CardThemeData(
         color: Colors.white,
-        elevation: 1.5,
-        shadowColor: const Color(0x180B2454),
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        margin: const EdgeInsets.symmetric(vertical: 6),
         shape: RoundedRectangleBorder(
-          borderRadius: const BorderRadius.all(Radius.circular(20)),
-          side: const BorderSide(color: Color(0xFFE9EDF4)),
+          borderRadius: BorderRadius.circular(20),
+          side: const BorderSide(color: border),
         ),
       ),
-      useMaterial3: true,
+      filledButtonTheme: FilledButtonThemeData(
+        style: FilledButton.styleFrom(
+          minimumSize: const Size(0, 50),
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+          backgroundColor: blue,
+          foregroundColor: Colors.white,
+          textStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
+        ),
+      ),
+      outlinedButtonTheme: OutlinedButtonThemeData(
+        style: OutlinedButton.styleFrom(
+          minimumSize: const Size(0, 48),
+          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+          foregroundColor: blue,
+          side: const BorderSide(color: Color(0xFFCAD8EB)),
+          textStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
+        ),
+      ),
+      inputDecorationTheme: InputDecorationTheme(
+        filled: true,
+        fillColor: const Color(0xFFF8FAFD),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+        labelStyle: const TextStyle(color: Color(0xFF52627A), fontSize: 14),
+        hintStyle: const TextStyle(color: Color(0xFF8996A8), fontSize: 14),
+        prefixIconColor: const Color(0xFF61738D),
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(15),
+          borderSide: const BorderSide(color: border),
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(15),
+          borderSide: const BorderSide(color: border),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(15),
+          borderSide: const BorderSide(color: blue, width: 1.6),
+        ),
+        errorBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(15),
+          borderSide: const BorderSide(color: Color(0xFFD92D20)),
+        ),
+      ),
+      navigationBarTheme: NavigationBarThemeData(
+        height: 72,
+        backgroundColor: Colors.white,
+        surfaceTintColor: Colors.transparent,
+        indicatorColor: const Color(0xFFE7F0FF),
+        labelTextStyle: WidgetStateProperty.resolveWith((states) =>
+          TextStyle(
+            fontSize: 11,
+            fontWeight: states.contains(WidgetState.selected)
+                ? FontWeight.w800 : FontWeight.w500,
+            color: states.contains(WidgetState.selected) ? blue : const Color(0xFF718096),
+          )),
+      ),
+      chipTheme: ChipThemeData(
+        backgroundColor: const Color(0xFFF0F4FA),
+        selectedColor: const Color(0xFFE7F0FF),
+        side: const BorderSide(color: border),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        labelStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+      ),
+      dividerTheme: const DividerThemeData(color: border, thickness: 1),
+      textTheme: Typography.material2021().black.apply(
+        bodyColor: const Color(0xFF26364F),
+        displayColor: navy,
+      ),
     );
   }
 
   ThemeData _darkTheme() {
+    const navy = Color(0xFFF1F5FC);
+    const blue = Color(0xFF82B4FF);
+    const orange = Color(0xFFFFA56E);
+    const canvas = Color(0xFF0D1421);
+    const surface = Color(0xFF151F30);
+    const border = Color(0xFF2A3A52);
     final scheme = ColorScheme.fromSeed(
-      seedColor: const Color(0xFF1A73E8),
+      seedColor: blue,
       brightness: Brightness.dark,
     ).copyWith(
-      primary: const Color(0xFF78AEFF),
-      secondary: const Color(0xFFFFA56E),
-      surface: const Color(0xFF171D2A),
+      primary: blue,
+      onPrimary: const Color(0xFF071A36),
+      secondary: orange,
+      surface: surface,
+      onSurface: navy,
+      surfaceContainerHighest: const Color(0xFF202D40),
+      outline: const Color(0xFF43536B),
     );
+
     return ThemeData(
       brightness: Brightness.dark,
       colorScheme: scheme,
-      scaffoldBackgroundColor: const Color(0xFF101522),
+      scaffoldBackgroundColor: canvas,
+      useMaterial3: true,
+      visualDensity: VisualDensity.standard,
       appBarTheme: const AppBarTheme(
-        backgroundColor: Color(0xFF171D2A),
-        foregroundColor: Color(0xFFF4F7FC),
+        backgroundColor: surface,
+        foregroundColor: navy,
+        surfaceTintColor: Colors.transparent,
         elevation: 0,
         centerTitle: false,
-      ),
-      cardTheme: CardThemeData(
-        color: const Color(0xFF171D2A),
-        elevation: 1.5,
-        shadowColor: Colors.black26,
-        shape: RoundedRectangleBorder(
-          borderRadius: const BorderRadius.all(Radius.circular(20)),
-          side: const BorderSide(color: Color(0xFF303A4D)),
+        titleTextStyle: TextStyle(
+          color: navy,
+          fontSize: 19,
+          fontWeight: FontWeight.w800,
+          letterSpacing: -.2,
         ),
       ),
-      dialogTheme: const DialogThemeData(
-        backgroundColor: Color(0xFF171D2A),
+      cardTheme: CardThemeData(
+        color: surface,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        margin: const EdgeInsets.symmetric(vertical: 6),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(20),
+          side: const BorderSide(color: border),
+        ),
+      ),
+      filledButtonTheme: FilledButtonThemeData(
+        style: FilledButton.styleFrom(
+          minimumSize: const Size(0, 50),
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+          backgroundColor: blue,
+          foregroundColor: const Color(0xFF071A36),
+          textStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
+        ),
+      ),
+      outlinedButtonTheme: OutlinedButtonThemeData(
+        style: OutlinedButton.styleFrom(
+          minimumSize: const Size(0, 48),
+          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+          foregroundColor: blue,
+          side: const BorderSide(color: border),
+          textStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
+        ),
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
-        fillColor: const Color(0xFF202A3A),
-        labelStyle: const TextStyle(color: Color(0xFFB8C5D8)),
-        hintStyle: const TextStyle(color: Color(0xFF91A0B5)),
+        fillColor: const Color(0xFF1B293D),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+        labelStyle: const TextStyle(color: Color(0xFFB5C2D5), fontSize: 14),
+        hintStyle: const TextStyle(color: Color(0xFF8999AF), fontSize: 14),
+        prefixIconColor: const Color(0xFF9BAEC8),
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
-          borderSide: const BorderSide(color: Color(0xFF3B4960)),
+          borderRadius: BorderRadius.circular(15),
+          borderSide: const BorderSide(color: border),
         ),
         enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
-          borderSide: const BorderSide(color: Color(0xFF3B4960)),
+          borderRadius: BorderRadius.circular(15),
+          borderSide: const BorderSide(color: border),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(15),
+          borderSide: const BorderSide(color: blue, width: 1.6),
         ),
       ),
-      dividerTheme: const DividerThemeData(color: Color(0xFF303A4D)),
-      useMaterial3: true,
+      navigationBarTheme: NavigationBarThemeData(
+        height: 72,
+        backgroundColor: surface,
+        surfaceTintColor: Colors.transparent,
+        indicatorColor: const Color(0xFF263C5A),
+        labelTextStyle: WidgetStateProperty.resolveWith((states) =>
+          TextStyle(
+            fontSize: 11,
+            fontWeight: states.contains(WidgetState.selected)
+                ? FontWeight.w800 : FontWeight.w500,
+            color: states.contains(WidgetState.selected) ? blue : const Color(0xFF9AA9BE),
+          )),
+      ),
+      chipTheme: ChipThemeData(
+        backgroundColor: const Color(0xFF202D40),
+        selectedColor: const Color(0xFF263C5A),
+        side: const BorderSide(color: border),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        labelStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+      ),
+      dialogTheme: const DialogThemeData(backgroundColor: surface),
+      dividerTheme: const DividerThemeData(color: border, thickness: 1),
+      textTheme: Typography.material2021().white.apply(
+        bodyColor: const Color(0xFFD5DEEA),
+        displayColor: navy,
+      ),
     );
   }
 
@@ -187,36 +344,56 @@ class RoleSelectionPage extends StatelessWidget {
   const RoleSelectionPage({super.key, required this.onSelect});
   final ValueChanged<bool> onSelect;
 
-  Widget _roleCard(BuildContext context, bool courier, IconData icon,
-      String title, String subtitle) {
+  Widget _roleCard(
+    BuildContext context,
+    bool courier,
+    IconData icon,
+    String title,
+    String subtitle,
+  ) {
+    final color = courier
+        ? Theme.of(context).colorScheme.secondary
+        : Theme.of(context).colorScheme.primary;
     return Card(
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: () => onSelect(courier),
         child: Padding(
-          padding: const EdgeInsets.all(22),
-          child: Row(children: [
-            Container(
-              width: 64, height: 64,
-              decoration: BoxDecoration(
-                color: const Color(0xFF1A73E8).withOpacity(.12),
-                borderRadius: BorderRadius.circular(18),
+          padding: const EdgeInsets.all(18),
+          child: Row(
+            children: [
+              Container(
+                width: 58,
+                height: 58,
+                decoration: BoxDecoration(
+                  color: color.withOpacity(.11),
+                  borderRadius: BorderRadius.circular(18),
+                ),
+                child: Icon(icon, size: 30, color: color),
               ),
-              child: Icon(icon, size: 34, color: const Color(0xFF1A73E8)),
-            ),
-            const SizedBox(width: 18),
-            Expanded(child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(title, style: const TextStyle(
-                    fontSize: 20, fontWeight: FontWeight.w800)),
-                const SizedBox(height: 5),
-                Text(subtitle, style: TextStyle(
-                    color: Theme.of(context).colorScheme.onSurfaceVariant)),
-              ],
-            )),
-            const Icon(Icons.arrow_forward_ios_rounded, size: 18),
-          ]),
+              const SizedBox(width: 16),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(title, style: const TextStyle(
+                      fontSize: 18, fontWeight: FontWeight.w800)),
+                    const SizedBox(height: 4),
+                    Text(
+                      subtitle,
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                        height: 1.35,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              Icon(Icons.arrow_forward_rounded,
+                color: Theme.of(context).colorScheme.primary),
+            ],
+          ),
         ),
       ),
     );
@@ -224,34 +401,107 @@ class RoleSelectionPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    body: SafeArea(child: Center(child: SingleChildScrollView(
-      padding: const EdgeInsets.all(22),
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 480),
-        child: Column(children: [
-          const SizedBox(height: 24),
-          SvgPicture.asset('assets/nazar_logo.svg', width: 190, height: 120),
-          const SizedBox(height: 18),
-          const Text('NAZAR EXPRESS', style: TextStyle(
-              fontSize: 27, fontWeight: FontWeight.w900)),
-          const SizedBox(height: 8),
-          const Text('Davom etish uchun xizmat turini tanlang',
-              textAlign: TextAlign.center, style: TextStyle(fontSize: 16)),
-          const SizedBox(height: 30),
-          _roleCard(context, false, Icons.inventory_2_outlined, 'Mijoz',
-              'Posilka yuborish va buyurtmalarni kuzatish'),
-          const SizedBox(height: 14),
-          _roleCard(context, true, Icons.delivery_dining, 'Kuryer',
-              'Buyurtmalarni qabul qilish va yetkazish'),
-          const SizedBox(height: 20),
-          const Text('Tez. Ishonchli. Har doim siz bilan.',
-              textAlign: TextAlign.center,
-              style: TextStyle(fontStyle: FontStyle.italic)),
-        ]),
+    body: SafeArea(
+      child: Center(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(22, 30, 22, 24),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 480),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Center(
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 7),
+                    decoration: BoxDecoration(
+                      color: Theme.of(context).colorScheme.primaryContainer,
+                      borderRadius: BorderRadius.circular(30),
+                    ),
+                    child: Text(
+                      'YETKAZIB BERISH XIZMATI',
+                      style: TextStyle(
+                        color: Theme.of(context).colorScheme.primary,
+                        fontSize: 10,
+                        fontWeight: FontWeight.w900,
+                        letterSpacing: 1.1,
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 24),
+                Center(
+                  child: SvgPicture.asset(
+                    'assets/nazar_logo.svg',
+                    width: 178,
+                    height: 112,
+                  ),
+                ),
+                const SizedBox(height: 14),
+                const Text(
+                  'NAZAR EXPRESS',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: 28,
+                    fontWeight: FontWeight.w900,
+                    letterSpacing: .6,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  'Tez, ishonchli va qulay yetkazib berish.',
+                  textAlign: TextAlign.center,
+                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
+                ),
+                const SizedBox(height: 32),
+                Text(
+                  'Qanday foydalanasiz?',
+                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                _roleCard(
+                  context,
+                  false,
+                  Icons.inventory_2_outlined,
+                  'Mijoz',
+                  'Posilka yuboring va buyurtmalaringizni kuzating.',
+                ),
+                const SizedBox(height: 12),
+                _roleCard(
+                  context,
+                  true,
+                  Icons.delivery_dining_rounded,
+                  'Kuryer',
+                  'Buyurtmalarni qabul qiling va yetkazib daromad oling.',
+                ),
+                const SizedBox(height: 22),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(Icons.verified_user_outlined,
+                      size: 16,
+                      color: Theme.of(context).colorScheme.onSurfaceVariant),
+                    const SizedBox(width: 7),
+                    Text(
+                      'Xavfsiz va nazorat qilinadigan xizmat',
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
       ),
-    ))),
+    ),
   );
 }
+
 
 class AdminRoleGate extends StatefulWidget {
   const AdminRoleGate({super.key});
@@ -883,8 +1133,14 @@ class Dashboard extends StatelessWidget {
   final VoidCallback onOpenOrders;
   final VoidCallback onCreateOrder;
 
-  Widget _actionCard(BuildContext context, IconData icon, String title,
-      String subtitle, VoidCallback onTap) {
+  Widget _actionCard(
+    BuildContext context,
+    IconData icon,
+    String title,
+    String subtitle,
+    VoidCallback onTap,
+  ) {
+    final color = Theme.of(context).colorScheme.primary;
     return Expanded(
       child: Card(
         clipBehavior: Clip.antiAlias,
@@ -895,11 +1151,28 @@ class Dashboard extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Icon(icon, size: 30, color: const Color(0xFF1769D2)),
-                const SizedBox(height: 10),
-                Text(title, style: const TextStyle(fontWeight: FontWeight.w800)),
+                Container(
+                  width: 42,
+                  height: 42,
+                  decoration: BoxDecoration(
+                    color: color.withOpacity(.10),
+                    borderRadius: BorderRadius.circular(13),
+                  ),
+                  child: Icon(icon, size: 23, color: color),
+                ),
+                const SizedBox(height: 12),
+                Text(title, style: const TextStyle(
+                  fontWeight: FontWeight.w800, fontSize: 14)),
                 const SizedBox(height: 4),
-                Text(subtitle, style: Theme.of(context).textTheme.bodySmall),
+                Text(
+                  subtitle,
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    height: 1.3,
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Icon(Icons.arrow_forward_rounded, size: 18, color: color),
               ],
             ),
           ),
@@ -913,12 +1186,11 @@ class Dashboard extends StatelessWidget {
     return ValueListenableBuilder<bool>(
       valueListenable: courierMode,
       builder: (context, isCourier, _) => ListView(
-        padding: const EdgeInsets.all(18),
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
         children: [
           Container(
             padding: const EdgeInsets.all(20),
             decoration: BoxDecoration(
-              color: const Color(0xFF0B2454),
               borderRadius: BorderRadius.circular(24),
               gradient: const LinearGradient(
                 colors: [Color(0xFF0B2454), Color(0xFF1769D2)],
@@ -926,37 +1198,90 @@ class Dashboard extends StatelessWidget {
                 end: Alignment.bottomRight,
               ),
             ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+            child: Stack(
               children: [
-                SvgPicture.asset('assets/nazar_logo.svg', width: 92, height: 57),
-                const SizedBox(height: 12),
-                Text(
-                  isCourier ? 'Buyurtmalarni tez va ishonchli yetkazing!' :
-                    'Buyurtma bering — vaqtingizni tejang!',
-                  style: const TextStyle(color: Colors.white,
-                    fontSize: 22, fontWeight: FontWeight.w800),
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  isCourier
-                    ? 'Yangi jo‘natmalarni ko‘ring, qabul qiling va mijozga yetkazing.'
-                    : 'Posilka va yuklaringizni O‘zbekiston bo‘ylab yuboring.',
-                  style: const TextStyle(color: Color(0xFFE6ECF7), fontSize: 14),
-                ),
-                const SizedBox(height: 14),
-                FilledButton(
-                  onPressed: isCourier ? onOpenOrders : onCreateOrder,
-                  style: FilledButton.styleFrom(
-                    backgroundColor: Colors.white,
-                    foregroundColor: const Color(0xFF0B2454),
+                Positioned(
+                  right: -34,
+                  top: -34,
+                  child: Container(
+                    width: 132,
+                    height: 132,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: Colors.white.withOpacity(.07),
+                    ),
                   ),
-                  child: Text(isCourier ? 'Buyurtmalarni ko‘rish' : 'Buyurtma berish'),
+                ),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        SvgPicture.asset('assets/nazar_logo.svg',
+                          width: 72, height: 46),
+                        const Spacer(),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10, vertical: 6),
+                          decoration: BoxDecoration(
+                            color: Colors.white.withOpacity(.13),
+                            borderRadius: BorderRadius.circular(20),
+                          ),
+                          child: const Text(
+                            'NAZAR EXPRESS',
+                            style: TextStyle(
+                              color: Colors.white,
+                              fontSize: 9,
+                              fontWeight: FontWeight.w900,
+                              letterSpacing: 1,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 18),
+                    Text(
+                      isCourier
+                          ? 'Har bir yetkazma — yangi imkoniyat.'
+                          : 'Yuboring. Kuzating. Xotirjam bo‘ling.',
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 22,
+                        height: 1.18,
+                        fontWeight: FontWeight.w900,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      isCourier
+                          ? 'Yangi topshiriqlarni ko‘ring, qabul qiling va mijozga yetkazing.'
+                          : 'Posilka va yuklaringizni qulay tarzda yetkazib bering.',
+                      style: const TextStyle(
+                        color: Color(0xFFE6ECF7),
+                        fontSize: 13,
+                        height: 1.4,
+                      ),
+                    ),
+                    const SizedBox(height: 18),
+                    FilledButton.icon(
+                      onPressed: isCourier ? onOpenOrders : onCreateOrder,
+                      style: FilledButton.styleFrom(
+                        backgroundColor: Colors.white,
+                        foregroundColor: const Color(0xFF0B2454),
+                      ),
+                      icon: Icon(isCourier
+                          ? Icons.assignment_outlined
+                          : Icons.add_box_outlined),
+                      label: Text(isCourier
+                          ? 'Buyurtmalarni ko‘rish'
+                          : 'Buyurtma berish'),
+                    ),
+                  ],
                 ),
               ],
             ),
           ),
-          const SizedBox(height: 14),
+          const SizedBox(height: 12),
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -964,7 +1289,7 @@ class Dashboard extends StatelessWidget {
                 context,
                 isCourier ? Icons.delivery_dining : Icons.inventory_2_outlined,
                 isCourier ? 'Ochiq buyurtmalar' : 'Posilka yuborish',
-                isCourier ? 'Yangi topshiriqlarni ko‘ring' : 'Jo‘natma yaratish',
+                isCourier ? 'Yangi topshiriqlar' : 'Jo‘natma yaratish',
                 isCourier ? onOpenOrders : onCreateOrder,
               ),
               const SizedBox(width: 10),
@@ -977,47 +1302,78 @@ class Dashboard extends StatelessWidget {
               ),
             ],
           ),
-          const SizedBox(height: 14),
+          const SizedBox(height: 12),
           Card(
             child: Padding(
               padding: const EdgeInsets.all(16),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Row(children: [
-                    Icon(connected ? Icons.cloud_done_outlined : Icons.cloud_off,
-                      color: connected ? Colors.green : Colors.orange),
-                    const SizedBox(width: 8),
-                    const Text('Tizim holati',
-                      style: TextStyle(fontWeight: FontWeight.w800)),
-                    const Spacer(),
-                    Chip(label: Text(connected ? 'ONLINE' : 'TEKSHIRISH')),
-                  ]),
-                  const SizedBox(height: 8),
-                  Text(message),
-                  const SizedBox(height: 8),
-                  Align(
-                    alignment: Alignment.centerLeft,
-                    child: OutlinedButton.icon(
-                      onPressed: checking ? null : onCheck,
-                      icon: const Icon(Icons.refresh),
-                      label: const Text('Ulanishni tekshirish'),
+                  Row(
+                    children: [
+                      Container(
+                        width: 38,
+                        height: 38,
+                        decoration: BoxDecoration(
+                          color: (connected ? Colors.green : Colors.orange)
+                              .withOpacity(.12),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Icon(
+                          connected ? Icons.cloud_done_outlined : Icons.cloud_off,
+                          color: connected ? Colors.green : Colors.orange,
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      const Expanded(
+                        child: Text('Tizim holati',
+                          style: TextStyle(fontWeight: FontWeight.w800)),
+                      ),
+                      Chip(label: Text(connected ? 'ONLINE' : 'TEKSHIRISH')),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  Text(
+                    message,
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
                     ),
+                  ),
+                  const SizedBox(height: 10),
+                  OutlinedButton.icon(
+                    onPressed: checking ? null : onCheck,
+                    icon: checking
+                        ? const SizedBox(
+                            width: 16, height: 16,
+                            child: CircularProgressIndicator(strokeWidth: 2))
+                        : const Icon(Icons.refresh_rounded),
+                    label: const Text('Ulanishni tekshirish'),
                   ),
                 ],
               ),
             ),
           ),
-          const SizedBox(height: 14),
           Card(
             child: ListTile(
-              leading: const Icon(Icons.shield_outlined,
-                color: Color(0xFF1769D2)),
-              title: const Text('Tez. Ishonchli. Har doim siz bilan.',
-                style: TextStyle(fontWeight: FontWeight.w700)),
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: 16, vertical: 6),
+              leading: Container(
+                width: 42,
+                height: 42,
+                decoration: BoxDecoration(
+                  color: Theme.of(context).colorScheme.primaryContainer,
+                  borderRadius: BorderRadius.circular(13),
+                ),
+                child: Icon(Icons.shield_outlined,
+                  color: Theme.of(context).colorScheme.primary),
+              ),
+              title: const Text(
+                'Tez. Ishonchli. Har doim siz bilan.',
+                style: TextStyle(fontWeight: FontWeight.w800),
+              ),
               subtitle: Text(isCourier
-                ? 'Mijoz va kuryer rejimlari bitta akkauntda ishlaydi.'
-                : 'Buyurtmangiz holatini ilova orqali kuzatib boring.'),
+                  ? 'Mijoz va kuryer rejimlari bitta akkauntda ishlaydi.'
+                  : 'Buyurtmangiz holatini ilova orqali kuzatib boring.'),
             ),
           ),
         ],
@@ -1025,6 +1381,7 @@ class Dashboard extends StatelessWidget {
     );
   }
 }
+
 
 class OrdersPage extends StatefulWidget {
   const OrdersPage({super.key, required this.courierMode});
@@ -1661,16 +2018,16 @@ class _CreateOrderPageState extends State<CreateOrderPage> {
       decoration: InputDecoration(
         labelText: label,
         hintText: hint,
-        prefixIcon: Icon(icon, color: const Color(0xFF1769D2)),
+        prefixIcon: Icon(icon, color: Theme.of(context).colorScheme.primary),
         filled: true,
-        fillColor: const Color(0xFFF8FAFE),
+        fillColor: Theme.of(context).colorScheme.surfaceContainerHighest,
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(14),
-          borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+          borderSide: BorderSide(color: Theme.of(context).colorScheme.outlineVariant),
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(14),
-          borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+          borderSide: BorderSide(color: Theme.of(context).colorScheme.outlineVariant),
         ),
       ),
     ),
@@ -1689,10 +2046,10 @@ class _CreateOrderPageState extends State<CreateOrderPage> {
               width: 40,
               height: 40,
               decoration: BoxDecoration(
-                color: const Color(0xFFEAF2FF),
+                color: Theme.of(context).colorScheme.primaryContainer,
                 borderRadius: BorderRadius.circular(12),
               ),
-              child: Icon(icon, color: const Color(0xFF1769D2)),
+              child: Icon(icon, color: Theme.of(context).colorScheme.primary),
             ),
             const SizedBox(width: 12),
             Expanded(child: Column(
@@ -1701,8 +2058,8 @@ class _CreateOrderPageState extends State<CreateOrderPage> {
                 Text(title, style: const TextStyle(
                   fontSize: 17, fontWeight: FontWeight.w800)),
                 const SizedBox(height: 2),
-                Text(subtitle, style: const TextStyle(
-                  color: Colors.black54, fontSize: 12)),
+                Text(subtitle, style: TextStyle(
+                  color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 12)),
               ],
             )),
           ]),
@@ -1859,17 +2216,18 @@ class _CreateOrderPageState extends State<CreateOrderPage> {
             padding: const EdgeInsets.all(14),
             margin: const EdgeInsets.only(bottom: 14),
             decoration: BoxDecoration(
-              color: const Color(0xFFEAF2FF),
+              color: Theme.of(context).colorScheme.primaryContainer,
               borderRadius: BorderRadius.circular(16),
             ),
-            child: const Row(children: [
+            child: Row(children: [
               Icon(Icons.verified_user_outlined,
-                color: Color(0xFF1769D2)),
+                color: Theme.of(context).colorScheme.primary),
               SizedBox(width: 10),
               Expanded(child: Text(
                 'Buyurtma ma’lumotlari xavfsiz saqlanadi. '
                 'Kuzatuv raqami buyurtma yaratilgach beriladi.',
-                style: TextStyle(fontSize: 12, color: Color(0xFF263B5C)),
+                style: TextStyle(fontSize: 12,
+                  color: Theme.of(context).colorScheme.onPrimaryContainer),
               )),
             ]),
           ),
