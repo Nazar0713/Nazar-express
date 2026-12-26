@@ -46,3 +46,81 @@ jobs:
       - name: Run Flutter tests
         working-directory: mobile
         run: flutter test
+
+  build-test-apks:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Generate Android project files if missing
+        working-directory: mobile
+        run: |
+          if [ ! -d android ]; then
+            flutter create --platforms=android --project-name nazar_express_mobile .
+          fi
+
+      - name: Install dependencies
+        working-directory: mobile
+        run: flutter pub get
+
+      - name: Build customer and courier test APK
+        working-directory: mobile
+        env:
+          SUPABASE_URL: ${{ vars.SUPABASE_URL }}
+          SUPABASE_PUBLISHABLE_KEY: ${{ vars.SUPABASE_PUBLISHABLE_KEY }}
+        run: |
+          flutter build apk --debug \
+            --dart-define=ADMIN_APP=false \
+            --dart-define="SUPABASE_URL=${SUPABASE_URL}" \
+            --dart-define="SUPABASE_PUBLISHABLE_KEY=${SUPABASE_PUBLISHABLE_KEY}"
+
+      - name: Upload customer and courier test APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: nazar-express-customer-courier-test-apk
+          path: mobile/build/app/outputs/flutter-apk/app-debug.apk
+          if-no-files-found: error
+
+      - name: Configure separate administrator app identity
+        working-directory: mobile
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          gradle = Path("android/app/build.gradle.kts")
+          text = gradle.read_text(encoding="utf-8")
+          updated, count = re.subn(
+              r'applicationId\\s*=\\s*"[^"]+"',
+              'applicationId = "com.example.nazar_express_admin"',
+              text,
+              count=1,
+          )
+          if count != 1:
+              raise SystemExit("Could not safely set administrator applicationId.")
+          gradle.write_text(updated, encoding="utf-8")
+          PY
+
+      - name: Build administrator test APK
+        working-directory: mobile
+        env:
+          SUPABASE_URL: ${{ vars.SUPABASE_URL }}
+          SUPABASE_PUBLISHABLE_KEY: ${{ vars.SUPABASE_PUBLISHABLE_KEY }}
+        run: |
+          flutter build apk --debug \
+            --dart-define=ADMIN_APP=true \
+            --dart-define="SUPABASE_URL=${SUPABASE_URL}" \
+            --dart-define="SUPABASE_PUBLISHABLE_KEY=${SUPABASE_PUBLISHABLE_KEY}"
+
+      - name: Upload administrator test APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: nazar-express-admin-test-apk
+          path: mobile/build/app/outputs/flutter-apk/app-debug.apk
+          if-no-files-found: error
