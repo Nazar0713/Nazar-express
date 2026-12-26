@@ -50,7 +50,7 @@ declare
   v_sender_digits text := pg_catalog.regexp_replace(coalesce(p_sender_phone,''),'[^0-9]','','g');
   v_recipient_digits text := pg_catalog.regexp_replace(coalesce(p_recipient_phone,''),'[^0-9]','','g');
 begin
-  if coalesce(auth.role(), '') <> 'service_role' then
+  if coalesce(auth.jwt()->>'role', '') <> 'service_role' then
     raise exception 'service role required' using errcode = '42501';
   end if;
 
