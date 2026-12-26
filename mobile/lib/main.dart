@@ -24,6 +24,15 @@ Future<void> main() async {
   runApp(NazarExpressApp(configured: configured));
 }
 
+/// Checks whether an authenticated account has an active staff membership.
+bool canEnterAdminPanel({
+  required String staffRole,
+  required bool isActive,
+}) {
+  const allowedRoles = {'super_admin', 'admin', 'operator', 'supervisor'};
+  return isActive && allowedRoles.contains(staffRole.trim().toLowerCase());
+}
+
 /// Checks whether a profile may enter the app area selected before sign-in.
 /// Courier profiles may use both areas; customer profiles need courier_enabled
 /// before entering the courier area. Staff and unknown roles are rejected.
@@ -2539,31 +2548,36 @@ class _AdminPageState extends State<AdminPage> with WidgetsBindingObserver {
       if (uid == null) {
         throw Exception('Admin panel uchun tizimga kiring.');
       }
-      final account = await _db.from('profiles')
-          .select('role')
-          .eq('id', uid)
-          .maybeSingle();
-      if (account == null || account['role'] != 'admin') {
+      final membership = await _db.rpc('get_my_admin_membership');
+      final membershipRows = membership is List ? membership : [];
+      final myMembership = membershipRows.isEmpty
+          ? <String, dynamic>{}
+          : Map<String, dynamic>.from(membershipRows.first as Map);
+      final staffRole = (myMembership['staff_role'] ?? '').toString();
+      final membershipActive = myMembership['is_active'] == true;
+      if (!canEnterAdminPanel(
+        staffRole: staffRole,
+        isActive: membershipActive,
+      )) {
         if (mounted) {
           setState(() {
             _authorized = false;
-            _error = 'Bu bo‘lim faqat administrator uchun.';
+            _error = 'Faol administrator vakolati topilmadi.';
             _couriers = [];
             _orders = [];
             _regions = [];
             _tariffs = [];
+            _staffRole = '';
           });
         }
         return;
       }
-      final membership = await _db.rpc('get_my_admin_membership');
-      final membershipRows = membership is List ? membership : [];
-      final myMembership = membershipRows.isEmpty ? <String, dynamic>{} : Map<String, dynamic>.from(membershipRows.first as Map);
-      if (myMembership['is_active'] != true) {
-        if (mounted) setState(() { _authorized = false; _error = 'Faol administrator vakolati topilmadi.'; _couriers = []; _orders = []; _regions = []; _tariffs = []; });
-        return;
+      if (mounted) {
+        setState(() {
+          _authorized = true;
+          _staffRole = staffRole.trim().toLowerCase();
+        });
       }
-      if (mounted) setState(() { _authorized = true; _staffRole = (myMembership['staff_role'] ?? '').toString(); });
       final results = await Future.wait<dynamic>([
         _db.from('profiles')
           .select('id, full_name, phone, city, courier_review, is_available, created_at')
