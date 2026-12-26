@@ -109,6 +109,17 @@ void main() {
     );
   });
 
+  testWidgets('courier sign-up explains the required customer-account application path',
+      (WidgetTester tester) async {
+    await tester.pumpWidget(
+      const MaterialApp(home: AuthPage(courierEntry: true)),
+    );
+
+    expect(find.textContaining('avval Mijoz bo‘limidan hisob yarating'),
+        findsOneWidget);
+    expect(find.text('Hisobingiz yo‘qmi? Ro‘yxatdan o‘tish'), findsNothing);
+  });
+
   testWidgets('customer and courier choices are only made on external entry',
       (WidgetTester tester) async {
     bool? selectedRole;
