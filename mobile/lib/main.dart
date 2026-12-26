@@ -49,86 +49,88 @@ class NazarExpressApp extends StatelessWidget {
   const NazarExpressApp({super.key, required this.configured});
   final bool configured;
 
-  ThemeData _lightTheme() {
+  ThemeData _brandTheme() {
+    const forest = Color(0xFF001B08);
+    const panel = Color(0xFF062B10);
+    const neon = Color(0xFF39FF14);
+    const mutedGreen = Color(0xFF83C98A);
+    const white = Color(0xFFF4FFF5);
     final scheme = ColorScheme.fromSeed(
-      seedColor: const Color(0xFF1A73E8),
-      brightness: Brightness.light,
+      seedColor: neon,
+      brightness: Brightness.dark,
     ).copyWith(
-      primary: const Color(0xFF1A73E8),
-      secondary: const Color(0xFFF36C21),
-      surface: Colors.white,
+      primary: neon,
+      onPrimary: const Color(0xFF001B08),
+      secondary: const Color(0xFF20C84B),
+      onSecondary: white,
+      surface: panel,
+      onSurface: white,
+      error: const Color(0xFFFF6B6B),
     );
     return ThemeData(
+      brightness: Brightness.dark,
       colorScheme: scheme,
-      scaffoldBackgroundColor: const Color(0xFFF7F8FC),
+      scaffoldBackgroundColor: forest,
       appBarTheme: const AppBarTheme(
-        backgroundColor: Colors.white,
-        foregroundColor: Color(0xFF0B2454),
+        backgroundColor: forest,
+        foregroundColor: white,
         elevation: 0,
         centerTitle: false,
       ),
       cardTheme: CardThemeData(
-        color: Colors.white,
-        elevation: 1.5,
-        shadowColor: const Color(0x180B2454),
+        color: panel,
+        elevation: 0,
+        shadowColor: Colors.black54,
         shape: RoundedRectangleBorder(
-          borderRadius: const BorderRadius.all(Radius.circular(20)),
-          side: const BorderSide(color: Color(0xFFE9EDF4)),
+          borderRadius: const BorderRadius.all(Radius.circular(22)),
+          side: const BorderSide(color: Color(0xFF176B2A)),
         ),
       ),
+      inputDecorationTheme: InputDecorationTheme(
+        filled: true,
+        fillColor: const Color(0xFF0B3516),
+        labelStyle: const TextStyle(color: mutedGreen),
+        hintStyle: const TextStyle(color: mutedGreen),
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(16),
+          borderSide: const BorderSide(color: Color(0xFF176B2A)),
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(16),
+          borderSide: const BorderSide(color: Color(0xFF176B2A)),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(16),
+          borderSide: const BorderSide(color: neon, width: 1.5),
+        ),
+      ),
+      filledButtonTheme: FilledButtonThemeData(
+        style: FilledButton.styleFrom(
+          backgroundColor: neon,
+          foregroundColor: forest,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+          ),
+          textStyle: const TextStyle(fontWeight: FontWeight.w800),
+        ),
+      ),
+      outlinedButtonTheme: OutlinedButtonThemeData(
+        style: OutlinedButton.styleFrom(
+          foregroundColor: neon,
+          side: const BorderSide(color: Color(0xFF2CBF43)),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+          ),
+        ),
+      ),
+      dividerTheme: const DividerThemeData(color: Color(0xFF176B2A)),
       useMaterial3: true,
     );
   }
 
-  ThemeData _darkTheme() {
-    final scheme = ColorScheme.fromSeed(
-      seedColor: const Color(0xFF1A73E8),
-      brightness: Brightness.dark,
-    ).copyWith(
-      primary: const Color(0xFF78AEFF),
-      secondary: const Color(0xFFFFA56E),
-      surface: const Color(0xFF171D2A),
-    );
-    return ThemeData(
-      brightness: Brightness.dark,
-      colorScheme: scheme,
-      scaffoldBackgroundColor: const Color(0xFF101522),
-      appBarTheme: const AppBarTheme(
-        backgroundColor: Color(0xFF171D2A),
-        foregroundColor: Color(0xFFF4F7FC),
-        elevation: 0,
-        centerTitle: false,
-      ),
-      cardTheme: CardThemeData(
-        color: const Color(0xFF171D2A),
-        elevation: 1.5,
-        shadowColor: Colors.black26,
-        shape: RoundedRectangleBorder(
-          borderRadius: const BorderRadius.all(Radius.circular(20)),
-          side: const BorderSide(color: Color(0xFF303A4D)),
-        ),
-      ),
-      dialogTheme: const DialogThemeData(
-        backgroundColor: Color(0xFF171D2A),
-      ),
-      inputDecorationTheme: InputDecorationTheme(
-        filled: true,
-        fillColor: const Color(0xFF202A3A),
-        labelStyle: const TextStyle(color: Color(0xFFB8C5D8)),
-        hintStyle: const TextStyle(color: Color(0xFF91A0B5)),
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
-          borderSide: const BorderSide(color: Color(0xFF3B4960)),
-        ),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
-          borderSide: const BorderSide(color: Color(0xFF3B4960)),
-        ),
-      ),
-      dividerTheme: const DividerThemeData(color: Color(0xFF303A4D)),
-      useMaterial3: true,
-    );
-  }
+  ThemeData _lightTheme() => _brandTheme();
+
+  ThemeData _darkTheme() => _brandTheme();
 
   @override
   Widget build(BuildContext context) {
