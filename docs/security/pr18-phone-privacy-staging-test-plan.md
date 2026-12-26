@@ -83,6 +83,25 @@ A read-only comparison on 2026-12-26 found 58 migration versions recorded in the
 
 This does not prove that the SQL is missing: some migrations may have been renamed, consolidated, or removed after application. Do not re-run, rename, delete, or mark migrations as applied to reconcile this automatically. Before creating a fresh environment or applying further migrations, recover the original migration contents from Git history/deployment records and build a reviewed version-to-file mapping. Production migration history must remain unchanged during this investigation.
 
+## Production-to-repository migration reconciliation (read-only, 2026-12-26)
+
+- Production migration history: 58 entries.
+- Test branch migration directory: 42 SQL files.
+- Exact version-prefix matches: 31.
+- Production versions without an exact matching filename prefix: 27.
+- A manual name/content review found likely re-versioned counterparts for several entries (including notification update restrictions, temporary delivery-code disablement, customer order creation hardening, direct-insert restrictions, profile phone validation, and order-history changes). These are candidates, not a verified one-to-one history reconstruction.
+- The Production history also contains six Telegram-related migration entries and an AI-team migration entry for which no corresponding SQL file is currently present in this branch's migration directory.
+- Some delivery-code migration steps also appear to have been consolidated or re-applied under later versions. The current schema alone cannot prove the original migration source or ordering.
+
+Do not fabricate replacement historical files or run old migrations again. The safe next step is to recover original SQL from Git commit history, deployment logs, or a trusted backup, then review a version-to-file mapping and verify it on an isolated database before any deployment.
+
+## Additional Production delivery RPC finding
+
+The current Production definitions confirm:
+- `advance_delivery_status` still accepts the legacy `awaiting_confirmation` value and rewrites it to `completed`, allowing completion without the recipient code.
+- `request_delivery_confirmation(uuid)` and `confirm_delivery_code(uuid,text)` both exist but currently do not grant EXECUTE to `authenticated` or `anon`. The current authenticated mobile client therefore cannot call these RPCs successfully.
+- The test-branch migration restores authenticated-only execution for the two code RPCs and restricts direct status advancement. This has not been applied to Production.
+
 ## Release gate
 
 Do not merge PR #18 or apply its migration to production until:
