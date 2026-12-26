@@ -198,14 +198,8 @@ begin
     raise exception 'Authentication required';
   end if;
 
-  if not exists (
-    select 1
-      from public.profiles p
-     where p.id = (select auth.uid())
-       and (p.role = 'courier'::public.app_role or p.courier_enabled = true)
-       and p.courier_review = 'approved'::public.courier_review_status
-  ) then
-    raise exception 'Faqat tasdiqlangan kuryer buyurtma holatini yangilashi mumkin.';
+  if not public.is_approved_available_courier() then
+    raise exception 'Faqat tasdiqlangan va faol kuryer buyurtma holatini yangilashi mumkin.';
   end if;
 
   if p_next_status is null or p_next_status not in (
@@ -297,14 +291,8 @@ begin
     raise exception 'Faqat biriktirilgan kuryer bu amalni bajarishi mumkin.';
   end if;
 
-  if not exists (
-    select 1
-      from public.profiles p
-     where p.id = (select auth.uid())
-       and (p.role = 'courier'::public.app_role or p.courier_enabled = true)
-       and p.courier_review = 'approved'::public.courier_review_status
-  ) then
-    raise exception 'Kuryer tasdiqlangan bo‘lishi kerak.';
+  if not public.is_approved_available_courier() then
+    raise exception 'Kuryer tasdiqlangan va faol bo‘lishi kerak.';
   end if;
 
   if v_order.status <> 'in_transit'::public.order_status then
@@ -409,14 +397,8 @@ begin
     raise exception 'Authentication required';
   end if;
 
-  if not exists (
-    select 1
-      from public.profiles p
-     where p.id = (select auth.uid())
-       and (p.role = 'courier'::public.app_role or p.courier_enabled = true)
-       and p.courier_review = 'approved'::public.courier_review_status
-  ) then
-    raise exception 'Faqat tasdiqlangan kuryer tasdiqlash kodini kiritishi mumkin.';
+  if not public.is_approved_available_courier() then
+    raise exception 'Faqat tasdiqlangan va faol kuryer tasdiqlash kodini kiritishi mumkin.';
   end if;
 
   v_normalized := upper(pg_catalog.btrim(coalesce(p_code, '')));
