@@ -1774,7 +1774,7 @@ class _NotificationsPageState extends State<NotificationsPage> {
             child: Align(
               alignment: Alignment.centerLeft,
               child: Text('O‘qilmagan xabarlar: $unread',
-                style: const TextStyle(color: Color(0xFF1769D2),
+                style: const TextStyle(color: Color(0xFF39FF14),
                   fontWeight: FontWeight.w700)),
             ),
           ),
@@ -1814,7 +1814,7 @@ class _NotificationsPageState extends State<NotificationsPage> {
                         child: ListTile(
                           leading: Icon(
                             read ? Icons.notifications_none : Icons.notifications_active,
-                            color: read ? Colors.black54 : const Color(0xFF1769D2)),
+                            color: read ? Colors.black54 : const Color(0xFF39FF14)),
                           title: Text((item['title'] ?? 'Xabar').toString(),
                             style: TextStyle(fontWeight:
                               read ? FontWeight.w500 : FontWeight.w800)),
@@ -1830,7 +1830,7 @@ class _NotificationsPageState extends State<NotificationsPage> {
                             ],
                           ),
                           trailing: read ? null : const Icon(
-                            Icons.circle, size: 10, color: Color(0xFF1769D2)),
+                            Icons.circle, size: 10, color: Color(0xFF39FF14)),
                           onTap: read ? null : () => _markRead(item['id'].toString()),
                         ),
                       );
@@ -1994,7 +1994,7 @@ class _CreateOrderPageState extends State<CreateOrderPage> {
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(22),
               gradient: const LinearGradient(
-                colors: [Color(0xFF0B2454), Color(0xFF1769D2)],
+                colors: [Color(0xFF0B2454), Color(0xFF39FF14)],
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
               ),
@@ -2459,7 +2459,7 @@ class _ProfilePageState extends State<ProfilePage> {
           const SizedBox(height: 14),
           const Card(
             child: ListTile(
-              leading: Icon(Icons.shopping_bag_outlined, color: Color(0xFF1A73E8)),
+              leading: Icon(Icons.shopping_bag_outlined, color: Color(0xFF39FF14)),
               title: Text('Mijoz rejimi'),
               subtitle: Text('Buyurtma berish va jo‘natmalaringizni kuzatish uchun Buyurtmalar bo‘limiga o‘ting.'),
             ),
@@ -3204,7 +3204,7 @@ class _AdminPageState extends State<AdminPage> with WidgetsBindingObserver {
       child: Padding(
         padding: const EdgeInsets.all(14),
         child: Row(children: [
-          Icon(icon, size: 28, color: const Color(0xFF1769D2)),
+          Icon(icon, size: 28, color: const Color(0xFF39FF14)),
           const SizedBox(width: 12),
           Expanded(child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -3234,6 +3234,8 @@ class _AdminPageState extends State<AdminPage> with WidgetsBindingObserver {
 
   @override
   Widget build(BuildContext context) {
+    final screenWidth = MediaQuery.sizeOf(context).width;
+    final metricColumns = screenWidth >= 1200 ? 4 : screenWidth >= 760 ? 3 : 2;
     final pending = _couriers.where((c) => c['courier_review'] == 'pending').toList();
     final visibleOrders = _orders.where((order) {
       final status = (order['status'] ?? '').toString();
@@ -3293,10 +3295,10 @@ class _AdminPageState extends State<AdminPage> with WidgetsBindingObserver {
           if (_loading) const LinearProgressIndicator(),
           const SizedBox(height: 8),
           GridView.count(
-            crossAxisCount: 2,
+            crossAxisCount: metricColumns,
             shrinkWrap: true,
             physics: const NeverScrollableScrollPhysics(),
-            childAspectRatio: 2.45,
+            childAspectRatio: screenWidth >= 1200 ? 2.8 : screenWidth >= 760 ? 2.5 : 2.45,
             children: [
               _metric('Jami kuryer', '${_summary['total_couriers'] ?? _couriers.length}', Icons.delivery_dining),
               _metric('Onlayn kuryer', '${_summary['available_couriers'] ?? 0}', Icons.wifi_tethering),
