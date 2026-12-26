@@ -10,6 +10,7 @@ on:
   push:
     branches:
       - main
+      - integration/ui-role-consolidation
     paths:
       - 'mobile/**'
       - '.github/workflows/flutter-checks.yml'
