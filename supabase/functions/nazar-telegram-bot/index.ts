@@ -306,7 +306,7 @@ Deno.serve(async (req: Request) => {
   try { update = await req.json(); } catch { return new Response("Invalid JSON", { status: 400 }); }
   const updateId = update?.update_id;
   if (!Number.isSafeInteger(updateId) || updateId <= 0) return new Response("Invalid update id", { status: 400 });
-  let claim;
+  let claim: Awaited<ReturnType<typeof claimWebhookUpdate>>;
   try {
     claim = await claimWebhookUpdate(updateId, rpc);
   } catch (error) {
