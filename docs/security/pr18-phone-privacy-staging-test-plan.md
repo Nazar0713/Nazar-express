@@ -8,14 +8,14 @@ Environment: GitHub test branch only until an isolated Supabase staging environm
 - Customer: sees names for their own orders; sender/recipient phone numbers are hidden.
 - Assigned courier: sees names for orders assigned to them; sender/recipient phone numbers are hidden.
 - Unassigned courier: cannot read unrelated order contacts.
-- Operator and supervisor: can see names and phone numbers for all non-deleted orders.
+- Operator and supervisor: can see names for all non-deleted orders; phone numbers are hidden.
 - Admin and super-admin: can see names and phone numbers for all non-deleted orders.
 - Anonymous users: cannot execute the RPC.
 
 ## Static review findings
 
 1. The RPC requires an authenticated user and caps requests at 100 order IDs.
-2. `has_staff_role(['super_admin','admin','operator','supervisor'])` controls staff-wide access and raw phone visibility. The staff check is based on active memberships in `admin_memberships`.
+2. `has_staff_role(['super_admin','admin','operator','supervisor'])` controls staff-wide name access. A separate `has_staff_role(['super_admin','admin'])` check controls phone visibility. Both checks are based on active memberships in `admin_memberships`.
 3. Non-staff customers and couriers receive contact rows only for their own or assigned orders; both phone fields are SQL NULL.
 4. Direct table privileges are revoked from `public`, `anon`, and `authenticated`; the former participant-read policy is dropped.
 5. The Flutter order list and admin detail screens use the RPC rather than direct `order_contacts` SELECT.
@@ -36,8 +36,8 @@ Environment: GitHub test branch only until an isolated Supabase staging environm
 | Customer | Yes | No | No | No |
 | Assigned courier | Yes | Yes | No | No |
 | Unassigned courier | No | No | No | No |
-| Operator | Yes | Yes | Yes | Yes |
-| Supervisor | Yes | Yes | Yes | Yes |
+| Operator | Yes | Yes | Yes | No |
+| Supervisor | Yes | Yes | Yes | No |
 | Admin | Yes | Yes | Yes | Yes |
 | Super admin | Yes | Yes | Yes | Yes |
 
@@ -56,7 +56,7 @@ For customers and assigned couriers, assert both phone fields are SQL NULL. For 
 ## Flutter regression checks
 
 - Customer/courier order screens show names but not phone numbers.
-- Operator/supervisor/admin screens show names and phone numbers for all orders returned by the staff workflow.
+- Operator/supervisor screens show names for all orders and hide both phone numbers; admin/super-admin screens show names and phone numbers.
 - Admin detail screen handles null phone values without crashing.
 - Empty RPC result, network failure, and permission-denied responses do not crash the screen.
 - No remaining client code directly selects `order_contacts`.
