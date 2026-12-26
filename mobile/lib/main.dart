@@ -996,7 +996,8 @@ class Dashboard extends StatelessWidget {
                   Text(message),
                   const SizedBox(height: 8),
                   Align(
-                    alignment: Alignment.centerLeft,                    child: OutlinedButton.icon(
+                    alignment: Alignment.centerLeft,
+                    child: OutlinedButton.icon(
                       onPressed: checking ? null : onCheck,
                       icon: const Icon(Icons.refresh),
                       label: const Text('Ulanishni tekshirish'),
@@ -2025,7 +2026,8 @@ class _ProfilePageState extends State<ProfilePage> {
     }
     if (_city.text.trim().isNotEmpty &&
         (_city.text.trim().length < 2 || _city.text.trim().length > 100)) {
-      ScaffoldMessenger.of(context).showSnackBar(        const SnackBar(content: Text('Shahar nomi 2–100 belgi oralig‘ida bo‘lsin.')),
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Shahar nomi 2–100 belgi oralig‘ida bo‘lsin.')),
       );
       return;
     }
