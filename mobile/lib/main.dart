@@ -937,11 +937,6 @@ class _HomePageState extends State<HomePage> {
     }
   }
 
-  void _setAppMode(bool courier) {
-    if (!_hasCourier) return;
-    _courierMode.value = courier;
-  }
-
   Future<void> _openCreateOrder() async {
     if (_courierMode.value) {
       setState(() => _tab = 1);
@@ -1027,43 +1022,6 @@ class _HomePageState extends State<HomePage> {
       ),
       body: Column(
         children: [
-          if (_hasCourier)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 10, 16, 4),
-              child: Card(
-                margin: EdgeInsets.zero,
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: ValueListenableBuilder<bool>(
-                          valueListenable: _courierMode,
-                          builder: (context, isCourier, _) => SegmentedButton<bool>(
-                            showSelectedIcon: false,
-                            segments: const [
-                              ButtonSegment<bool>(
-                                value: false,
-                                icon: Icon(Icons.shopping_bag_outlined),
-                                label: Text('Mijoz'),
-                              ),
-                              ButtonSegment<bool>(
-                                value: true,
-                                icon: Icon(Icons.delivery_dining),
-                                label: Text('Kuryer'),
-                              ),
-                            ],
-                            selected: {isCourier},
-                            onSelectionChanged: (selection) =>
-                                _setAppMode(selection.first),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
           Expanded(
             child: IndexedStack(
               index: _tab,
@@ -2388,9 +2346,13 @@ class _ProfilePageState extends State<ProfilePage> {
       final data = Map<String, dynamic>.from(r as Map);
       if (data['success'] != true) throw Exception('Kuryer ro‘yxati yaratilmadi');
       _hasCourier = true;
-      widget.courierMode.value = true;
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Kuryer profili yaratildi. Endi faol holatni yoqing.')));
+        const SnackBar(
+          content: Text(
+            'Kuryer profili yaratildi. Kuryer sifatida kirish uchun hisobdan chiqing va tashqi tanlovda Kuryer ni tanlang.',
+          ),
+        ),
+      );
       await _loadProfile();
     } catch (e) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(
