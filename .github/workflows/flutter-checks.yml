@@ -7,6 +7,8 @@ on:
     paths:
       - 'mobile/**'
       - 'admin/**'
+      - 'supabase/migrations/**'
+      - 'supabase/diagnostics/**'
       - '.github/workflows/flutter-checks.yml'
       - '.github/workflows/build-test-apk.yml'
   push:
