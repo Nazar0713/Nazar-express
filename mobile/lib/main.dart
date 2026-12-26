@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'map_page.dart';
 import 'package:flutter_svg/flutter_svg.dart';
@@ -560,16 +562,28 @@ class _AuthPageState extends State<AuthPage> {
           _showMessage('Hisob yaratildi. Nazar Express’ga xush kelibsiz.');
         }
       } else {
-        await _client.auth.signInWithPassword(
-          email: _email.text.trim(),
-          password: _password.text,
+        await _client.auth
+            .signInWithPassword(
+              email: _email.text.trim(),
+              password: _password.text,
+            )
+            .timeout(const Duration(seconds: 15));
+      }
+    } on TimeoutException {
+      if (mounted) {
+        _showMessage(
+          'Server 15 soniya ichida javob bermadi. Internetni tekshirib, qayta urinib ko‘ring.',
+          isError: true,
         );
       }
     } on AuthException catch (error) {
       if (mounted) _showMessage(error.message, isError: true);
-    } catch (error) {
+    } catch (_) {
       if (mounted) {
-        _showMessage('Kutilmagan xatolik: $error', isError: true);
+        _showMessage(
+          'Kirish vaqtida aloqa xatosi yuz berdi. Internetni tekshirib, qayta urinib ko‘ring.',
+          isError: true,
+        );
       }
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -741,11 +755,25 @@ class _AuthPageState extends State<AuthPage> {
                         padding: const EdgeInsets.all(12),
                         decoration: BoxDecoration(
                           color: _isError
-                              ? const Color(0xFFFFEBEE)
-                              : const Color(0xFFE8F5E9),
+                              ? const Color(0xFF4A171B)
+                              : const Color(0xFF123B20),
+                          border: Border.all(
+                            color: _isError
+                                ? const Color(0xFFFF6B72)
+                                : const Color(0xFF39FF14),
+                          ),
                           borderRadius: BorderRadius.circular(12),
                         ),
-                        child: Text(_message!),
+                        child: Text(
+                          _message!,
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            color: _isError
+                                ? const Color(0xFFFFDADD)
+                                : const Color(0xFFD8FFD2),
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
                       ),
                     ],
                     const SizedBox(height: 18),
