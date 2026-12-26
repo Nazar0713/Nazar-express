@@ -53,7 +53,8 @@ Also perform an Android device test for customer and courier flows after the dev
 
 - Static source review: completed.
 - Staff phone access: added through a role-checked RPC; staging role tests pending.
-- Flutter CI for commit `7f1abf6bcf9bfef7bf4c0b6d2bed7b56d2bad507`: passed; rerun required after subsequent Admin RPC integration.
+- Flutter CI run `51987372218` for commit `a1ac74678765915bcbcef74b30a95e52f269637c`: `analyze-and-test` passed (Flutter analyze, Flutter tests, Admin dependency install and Admin analyze).
+- Android APK job: skipped because staging URL/key are not configured.
 - Supabase migration execution and role-based integration tests: pending a separately approved development branch.
 - Android device test: pending.
 
@@ -84,3 +85,27 @@ Use one customer profile, one courier profile, and staff/unknown-role test sessi
 ## Migration preflight finding
 
 The repository currently contains duplicate timestamp/version prefixes among existing migration filenames, including the `20261221150000` and `20261221160000` groups. This is a migration-history blocker that must be reconciled against the target database before running Supabase CLI migration push. No migration was applied as part of this review.
+
+
+## 7. Production read-only audit snapshot (2026-12-26)
+
+The following were verified with read-only queries against Production; no SQL was applied:
+
+- `authenticated` has table-level SELECT on `public.order_contacts`; consequently it also has SELECT on `sender_phone` and `recipient_phone`. The current RLS policy allows customer, assigned courier, or admin rows, so this is a confirmed phone-privacy exposure at the database permission layer.
+- `public.admin_get_order_contact_details(uuid)` does not exist in Production.
+- `authenticated` cannot execute `request_delivery_confirmation(uuid)` or `confirm_delivery_code(uuid,text)`.
+- `authenticated` can execute `advance_delivery_status(uuid,order_status)`; the currently deployed function permits legacy direct completion paths without a code.
+- Production `create_order` does not explicitly require `profiles.role = 'customer'`.
+- The test-branch migration revokes all table privileges and grants only name/order-id column SELECT, creates the staff-only contact RPC, grants authenticated execution to the two guarded delivery RPCs, and restricts create_order to customer profiles. These changes have not been applied to any database.
+
+## 8. Migration history reconciliation — unresolved
+
+Production migration history reports these relevant entries:
+- `20261221102346 restrict_direct_order_inserts`
+- `20261221110043 align_profile_phone_validation`
+- `20261221112222 super_admin_order_history_soft_delete`
+- `20261221112306 super_admin_order_history_soft_delete`
+- `20261221114824 super_admin_restore_deleted_orders`
+
+The repository's `main` branch has colliding filename versions `20261221150000` and `20261221160000`. The migration-history listing exposes version/name metadata, not the SQL body that was applied. Therefore the matching names are not sufficient proof that the SQL contents are identical. Do not rename, delete, re-stamp, or re-apply these migrations until the exact deployed SQL is recovered from the authoritative repository history or deployment artifacts and compared. The duplicate versions block a safe CLI migration preflight.
+
