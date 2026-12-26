@@ -2551,11 +2551,20 @@ class _AdminPageState extends State<AdminPage> with WidgetsBindingObserver {
     Map<String, dynamic>? contacts;
     List<Map<String, dynamic>> history = [];
     try {
-      contacts = await _db.from('order_contacts')
-          .select('sender_name, sender_phone, recipient_name, recipient_phone')
-          .eq('order_id', orderId)
-          .maybeSingle();
-    } catch (_) {
+      final result = await _db.rpc(
+        'admin_get_order_contact_details',
+        params: {'p_order_id': orderId},
+      );
+      contacts = result is Map ? Map<String, dynamic>.from(result) : null;
+      if (contacts == null) {
+        throw Exception('Buyurtma aloqa ma’lumotlari qaytmadi.');
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Aloqa ma’lumotlarini olish rad etildi: $e')),
+        );
+      }
       contacts = null;
     }
     try {
