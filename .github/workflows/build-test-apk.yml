@@ -68,7 +68,7 @@ jobs:
           gradle = Path("android/app/build.gradle.kts")
           text = gradle.read_text(encoding="utf-8")
           updated, count = re.subn(
-              r'applicationId\\s*=\\s*"[^"]+"',
+              r'applicationId\s*=\s*"[^"]+"',
               'applicationId = "com.example.nazar_express_admin"',
               text,
               count=1,
