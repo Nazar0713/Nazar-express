@@ -3,6 +3,43 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:nazar_express_mobile/main.dart';
 
 void main() {
+  group('admin staff membership authorization', () {
+    test('all active staff roles may enter the admin app', () {
+      for (final role in [
+        'super_admin',
+        'admin',
+        'operator',
+        'supervisor',
+      ]) {
+        expect(
+          canEnterAdminPanel(staffRole: role, isActive: true),
+          isTrue,
+          reason: '$role is an allowed active staff role',
+        );
+      }
+    });
+
+    test('inactive and unknown memberships are rejected', () {
+      expect(
+        canEnterAdminPanel(staffRole: 'admin', isActive: false),
+        isFalse,
+      );
+      for (final role in ['customer', 'courier', 'unknown', '']) {
+        expect(
+          canEnterAdminPanel(staffRole: role, isActive: true),
+          isFalse,
+          reason: '$role must not enter the admin app',
+        );
+      }
+    });
+
+    test('staff role comparison ignores case and whitespace', () {
+      expect(
+        canEnterAdminPanel(staffRole: ' Operator ', isActive: true),
+        isTrue,
+      );
+    });
+  });
   group('selected app role authorization', () {
     test('customer profile can enter customer area', () {
       expect(
