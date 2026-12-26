@@ -44,7 +44,7 @@ grant execute on function public.is_active_courier() to authenticated;
 
 -- Authenticated customers may read participant names, but never phone columns.
 -- Admin/service access can be added later through a separately authorized RPC.
-revoke all privileges on table public.order_contacts from anon, authenticated;
+revoke all privileges on table public.order_contacts from public, anon, authenticated;
 grant select (order_id, sender_name, recipient_name)
   on table public.order_contacts to authenticated;
 
