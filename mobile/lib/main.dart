@@ -2018,12 +2018,12 @@ class _CreateOrderPageState extends State<CreateOrderPage> {
       decoration: InputDecoration(
         labelText: label,
         hintText: hint,
-        prefixIcon: Icon(icon, color: const Color(0xFF1769D2)),
+        prefixIcon: Icon(icon, color: Theme.of(context).colorScheme.primary),
         filled: true,
-        fillColor: const Color(0xFFF8FAFE),
+        fillColor: Theme.of(context).colorScheme.surfaceContainerHighest,
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(14),
-          borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+          borderSide: BorderSide(color: Theme.of(context).colorScheme.outlineVariant),
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(14),
@@ -2046,10 +2046,10 @@ class _CreateOrderPageState extends State<CreateOrderPage> {
               width: 40,
               height: 40,
               decoration: BoxDecoration(
-                color: const Color(0xFFEAF2FF),
+                color: Theme.of(context).colorScheme.primaryContainer,
                 borderRadius: BorderRadius.circular(12),
               ),
-              child: Icon(icon, color: const Color(0xFF1769D2)),
+              child: Icon(icon, color: Theme.of(context).colorScheme.primary),
             ),
             const SizedBox(width: 12),
             Expanded(child: Column(
@@ -2059,7 +2059,7 @@ class _CreateOrderPageState extends State<CreateOrderPage> {
                   fontSize: 17, fontWeight: FontWeight.w800)),
                 const SizedBox(height: 2),
                 Text(subtitle, style: const TextStyle(
-                  color: Colors.black54, fontSize: 12)),
+                  color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 12)),
               ],
             )),
           ]),
@@ -2216,17 +2216,18 @@ class _CreateOrderPageState extends State<CreateOrderPage> {
             padding: const EdgeInsets.all(14),
             margin: const EdgeInsets.only(bottom: 14),
             decoration: BoxDecoration(
-              color: const Color(0xFFEAF2FF),
+              color: Theme.of(context).colorScheme.primaryContainer,
               borderRadius: BorderRadius.circular(16),
             ),
-            child: const Row(children: [
+            child: Row(children: [
               Icon(Icons.verified_user_outlined,
-                color: Color(0xFF1769D2)),
+                color: Theme.of(context).colorScheme.primary),
               SizedBox(width: 10),
               Expanded(child: Text(
                 'Buyurtma ma’lumotlari xavfsiz saqlanadi. '
                 'Kuzatuv raqami buyurtma yaratilgach beriladi.',
-                style: TextStyle(fontSize: 12, color: Color(0xFF263B5C)),
+                style: TextStyle(fontSize: 12,
+                  color: Theme.of(context).colorScheme.onPrimaryContainer),
               )),
             ]),
           ),
