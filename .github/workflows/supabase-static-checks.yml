@@ -1,0 +1,41 @@
+name: Supabase static security checks
+
+on:
+  pull_request:
+    branches:
+      - main
+    paths:
+      - 'supabase/**'
+      - 'scripts/check_supabase_security.py'
+      - '.github/workflows/supabase-static-checks.yml'
+  push:
+    branches:
+      - main
+      - 'security/**'
+    paths:
+      - 'supabase/**'
+      - 'scripts/check_supabase_security.py'
+      - '.github/workflows/supabase-static-checks.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: supabase-static-security-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  static-security:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Validate Supabase migration security
+        run: python scripts/check_supabase_security.py
