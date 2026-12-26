@@ -672,7 +672,6 @@ class _HomePageState extends State<HomePage> {
   String _connectionMessage = 'Ulanish hali tekshirilmagan';
   late final ValueNotifier<bool> _courierMode =
       ValueNotifier<bool>(widget.initialCourierMode);
-  bool _hasCourier = false;
 
   SupabaseClient get _client => Supabase.instance.client;
 
@@ -694,7 +693,6 @@ class _HomePageState extends State<HomePage> {
           : role == 'customer';
       if (!mounted) return;
       setState(() {
-        _hasCourier = hasCourierAccess;
         _accountAllowed = roleMatches;
         _accountLoading = false;
         // Admin huquqi bo‘lmasa, yashirin Admin sahifasida qolib ketmasin.
