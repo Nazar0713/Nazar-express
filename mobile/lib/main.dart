@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'map_page.dart';
 import 'package:flutter_svg/flutter_svg.dart';
@@ -314,6 +315,28 @@ class AuthGate extends StatefulWidget {
 class _AuthGateState extends State<AuthGate> {
   bool _showLogin = false;
   bool _courierEntry = false;
+  StreamSubscription<AuthState>? _authSubscription;
+
+  @override
+  void initState() {
+    super.initState();
+    _authSubscription =
+        Supabase.instance.client.auth.onAuthStateChange.listen((state) {
+      if (state.event == AuthChangeEvent.signedOut && mounted) {
+        setState(() {
+          _showLogin = false;
+          _courierEntry = false;
+        });
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _authSubscription?.cancel();
+    super.dispose();
+  }
+
   @override
   Widget build(BuildContext context) {
     final auth = Supabase.instance.client.auth;
@@ -485,10 +508,13 @@ class RoleSelectionPage extends StatelessWidget {
                       size: 16,
                       color: Theme.of(context).colorScheme.onSurfaceVariant),
                     const SizedBox(width: 7),
-                    Text(
-                      'Xavfsiz va nazorat qilinadigan xizmat',
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    Flexible(
+                      child: Text(
+                        'Xavfsiz va nazorat qilinadigan xizmat',
+                        textAlign: TextAlign.center,
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
+                        ),
                       ),
                     ),
                   ],
@@ -934,11 +960,6 @@ class _HomePageState extends State<HomePage> {
     }
   }
 
-  void _setAppMode(bool courier) {
-    if (!_hasCourier) return;
-    _courierMode.value = courier;
-  }
-
   Future<void> _openCreateOrder() async {
     if (_courierMode.value) {
       setState(() => _tab = 1);
@@ -1024,43 +1045,6 @@ class _HomePageState extends State<HomePage> {
       ),
       body: Column(
         children: [
-          if (_hasCourier)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 10, 16, 4),
-              child: Card(
-                margin: EdgeInsets.zero,
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: ValueListenableBuilder<bool>(
-                          valueListenable: _courierMode,
-                          builder: (context, isCourier, _) => SegmentedButton<bool>(
-                            showSelectedIcon: false,
-                            segments: const [
-                              ButtonSegment<bool>(
-                                value: false,
-                                icon: Icon(Icons.shopping_bag_outlined),
-                                label: Text('Mijoz'),
-                              ),
-                              ButtonSegment<bool>(
-                                value: true,
-                                icon: Icon(Icons.delivery_dining),
-                                label: Text('Kuryer'),
-                              ),
-                            ],
-                            selected: {isCourier},
-                            onSelectionChanged: (selection) =>
-                                _setAppMode(selection.first),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
           Expanded(
             child: IndexedStack(
               index: _tab,
@@ -2385,9 +2369,13 @@ class _ProfilePageState extends State<ProfilePage> {
       final data = Map<String, dynamic>.from(r as Map);
       if (data['success'] != true) throw Exception('Kuryer ro‘yxati yaratilmadi');
       _hasCourier = true;
-      widget.courierMode.value = true;
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Kuryer profili yaratildi. Endi faol holatni yoqing.')));
+        const SnackBar(
+          content: Text(
+            'Kuryer profili yaratildi. Kuryer sifatida kirish uchun hisobdan chiqing va tashqi tanlovda Kuryer ni tanlang.',
+          ),
+        ),
+      );
       await _loadProfile();
     } catch (e) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(
@@ -2550,6 +2538,28 @@ class _ProfilePageState extends State<ProfilePage> {
             icon: _busy ? const SizedBox(width:18,height:18,child:CircularProgressIndicator(strokeWidth:2,color:Colors.white)) : const Icon(Icons.local_shipping_outlined),
             label: Text(_busy ? 'Saqlanmoqda...' : 'Kuryer sifatida ro‘yxatdan o‘tish'),
             style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(50))),
+        ] else if (_hasCourier && !isCourier && _role != 'admin') ...[
+          const SizedBox(height: 14),
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(14),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    'Kuryer profilingiz mavjud',
+                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
+                  ),
+                  const SizedBox(height: 8),
+                  const Text(
+                    'Kuryer bo‘limiga kirish uchun hisobdan chiqing va '
+                    'kirishdan oldingi tanlovda Kuryer ni tanlang. '
+                    'Ilova ichida mijoz va kuryer rejimlarini almashtirib bo‘lmaydi.',
+                  ),
+                ],
+              ),
+            ),
+          ),
         ] else if (isCourier) ...[
           const SizedBox(height: 14),
           Card(child: Padding(
