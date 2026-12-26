@@ -10,8 +10,9 @@ Test with a customer account, an assigned courier account, and an administrator 
 - Selecting `sender_phone` or `recipient_phone` directly as `authenticated` fails with a permission error.
 - `admin_get_order_contact_details(order_id)` returns both phone numbers for `super_admin`, `admin`, `operator` and `supervisor` only.
 - The same RPC rejects customer and courier sessions with SQLSTATE `42501`; anonymous execution is denied.
-- The mobile order list displays sender/recipient names but no phone numbers.
-- Verify that no other mobile query requests the contact phone columns.
+- The customer/courier mobile order list displays sender/recipient names but no phone numbers.
+- The separate Admin app retrieves phone details only through `admin_get_order_contact_details(order_id)`.
+- Verify that no customer/courier mobile query requests the contact phone columns and no Admin screen directly selects phone columns from `order_contacts`.
 
 ## 2. Courier approval gate
 
@@ -52,6 +53,6 @@ Also perform an Android device test for customer and courier flows after the dev
 
 - Static source review: completed.
 - Staff phone access: added through a role-checked RPC; staging role tests pending.
-- Flutter CI: pending.
+- Flutter CI for commit `7f1abf6bcf9bfef7bf4c0b6d2bed7b56d2bad507`: passed; rerun required after subsequent Admin RPC integration.
 - Supabase migration execution and role-based integration tests: pending a separately approved development branch.
 - Android device test: pending.
