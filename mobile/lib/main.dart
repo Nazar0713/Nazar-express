@@ -2515,6 +2515,28 @@ class _ProfilePageState extends State<ProfilePage> {
             icon: _busy ? const SizedBox(width:18,height:18,child:CircularProgressIndicator(strokeWidth:2,color:Colors.white)) : const Icon(Icons.local_shipping_outlined),
             label: Text(_busy ? 'Saqlanmoqda...' : 'Kuryer sifatida ro‘yxatdan o‘tish'),
             style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(50))),
+        ] else if (_hasCourier && !isCourier && _role != 'admin') ...[
+          const SizedBox(height: 14),
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(14),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    'Kuryer profilingiz mavjud',
+                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
+                  ),
+                  const SizedBox(height: 8),
+                  const Text(
+                    'Kuryer bo‘limiga kirish uchun hisobdan chiqing va '
+                    'kirishdan oldingi tanlovda Kuryer ni tanlang. '
+                    'Ilova ichida mijoz va kuryer rejimlarini almashtirib bo‘lmaydi.',
+                  ),
+                ],
+              ),
+            ),
+          ),
         ] else if (isCourier) ...[
           const SizedBox(height: 14),
           Card(child: Padding(
