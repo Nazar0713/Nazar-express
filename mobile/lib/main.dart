@@ -65,159 +65,76 @@ class NazarExpressApp extends StatelessWidget {
   final bool configured;
 
   ThemeData _lightTheme() {
-    const navy = Color(0xFF0B2454);
-    const blue = Color(0xFF1769D2);
-    const orange = Color(0xFFF36C21);
-    const canvas = Color(0xFFF5F7FB);
-    const border = Color(0xFFE6EBF2);
+    const green = Color(0xFF39FF14);
+    const greenDark = Color(0xFF00B83F);
+    const canvas = Color(0xFF031407);
+    const surface = Color(0xFF071F0D);
+    const border = Color(0xFF145C27);
     final scheme = ColorScheme.fromSeed(
-      seedColor: blue,
-      brightness: Brightness.light,
+      seedColor: greenDark,
+      brightness: Brightness.dark,
     ).copyWith(
-      primary: blue,
-      onPrimary: Colors.white,
-      secondary: orange,
-      onSecondary: Colors.white,
-      surface: Colors.white,
-      onSurface: navy,
-      surfaceContainerHighest: const Color(0xFFF0F4FA),
-      outline: const Color(0xFFD8E0EB),
+      primary: green,
+      onPrimary: const Color(0xFF031407),
+      secondary: const Color(0xFF8CFF55),
+      onSecondary: const Color(0xFF031407),
+      surface: surface,
+      onSurface: const Color(0xFFF3FFF0),
+      surfaceContainerHighest: const Color(0xFF0B2A13),
+      outline: border,
+      error: const Color(0xFFFF5B62),
     );
-
-    return ThemeData(
-      colorScheme: scheme,
-      scaffoldBackgroundColor: canvas,
-      useMaterial3: true,
-      visualDensity: VisualDensity.standard,
-      appBarTheme: const AppBarTheme(
-        backgroundColor: Colors.white,
-        foregroundColor: navy,
-        surfaceTintColor: Colors.transparent,
-        elevation: 0,
-        centerTitle: false,
-        titleTextStyle: TextStyle(
-          color: navy,
-          fontSize: 19,
-          fontWeight: FontWeight.w800,
-          letterSpacing: -.2,
-        ),
-      ),
-      cardTheme: CardThemeData(
-        color: Colors.white,
-        surfaceTintColor: Colors.transparent,
-        elevation: 0,
-        margin: const EdgeInsets.symmetric(vertical: 6),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(20),
-          side: const BorderSide(color: border),
-        ),
-      ),
-      filledButtonTheme: FilledButtonThemeData(
-        style: FilledButton.styleFrom(
-          minimumSize: const Size(0, 50),
-          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
-          backgroundColor: blue,
-          foregroundColor: Colors.white,
-          textStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
-        ),
-      ),
-      outlinedButtonTheme: OutlinedButtonThemeData(
-        style: OutlinedButton.styleFrom(
-          minimumSize: const Size(0, 48),
-          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
-          foregroundColor: blue,
-          side: const BorderSide(color: Color(0xFFCAD8EB)),
-          textStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
-        ),
-      ),
-      inputDecorationTheme: InputDecorationTheme(
-        filled: true,
-        fillColor: const Color(0xFFF8FAFD),
-        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
-        labelStyle: const TextStyle(color: Color(0xFF52627A), fontSize: 14),
-        hintStyle: const TextStyle(color: Color(0xFF8996A8), fontSize: 14),
-        prefixIconColor: const Color(0xFF61738D),
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(15),
-          borderSide: const BorderSide(color: border),
-        ),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(15),
-          borderSide: const BorderSide(color: border),
-        ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(15),
-          borderSide: const BorderSide(color: blue, width: 1.6),
-        ),
-        errorBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(15),
-          borderSide: const BorderSide(color: Color(0xFFD92D20)),
-        ),
-      ),
-      navigationBarTheme: NavigationBarThemeData(
-        height: 72,
-        backgroundColor: Colors.white,
-        surfaceTintColor: Colors.transparent,
-        indicatorColor: const Color(0xFFE7F0FF),
-        labelTextStyle: WidgetStateProperty.resolveWith((states) =>
-          TextStyle(
-            fontSize: 11,
-            fontWeight: states.contains(WidgetState.selected)
-                ? FontWeight.w800 : FontWeight.w500,
-            color: states.contains(WidgetState.selected) ? blue : const Color(0xFF718096),
-          )),
-      ),
-      chipTheme: ChipThemeData(
-        backgroundColor: const Color(0xFFF0F4FA),
-        selectedColor: const Color(0xFFE7F0FF),
-        side: const BorderSide(color: border),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-        labelStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
-      ),
-      dividerTheme: const DividerThemeData(color: border, thickness: 1),
-      textTheme: Typography.material2021().black.apply(
-        bodyColor: const Color(0xFF26364F),
-        displayColor: navy,
-      ),
-    );
+    return _nazarTheme(scheme, canvas, surface, border, green);
   }
 
   ThemeData _darkTheme() {
-    const navy = Color(0xFFF1F5FC);
-    const blue = Color(0xFF82B4FF);
-    const orange = Color(0xFFFFA56E);
-    const canvas = Color(0xFF0D1421);
-    const surface = Color(0xFF151F30);
-    const border = Color(0xFF2A3A52);
+    const green = Color(0xFF39FF14);
+    const canvas = Color(0xFF031407);
+    const surface = Color(0xFF071F0D);
+    const border = Color(0xFF145C27);
     final scheme = ColorScheme.fromSeed(
-      seedColor: blue,
+      seedColor: green,
       brightness: Brightness.dark,
     ).copyWith(
-      primary: blue,
-      onPrimary: const Color(0xFF071A36),
-      secondary: orange,
+      primary: green,
+      onPrimary: const Color(0xFF031407),
+      secondary: const Color(0xFF8CFF55),
+      onSecondary: const Color(0xFF031407),
       surface: surface,
-      onSurface: navy,
-      surfaceContainerHighest: const Color(0xFF202D40),
-      outline: const Color(0xFF43536B),
+      onSurface: const Color(0xFFF3FFF0),
+      surfaceContainerHighest: const Color(0xFF0B2A13),
+      outline: border,
+      error: const Color(0xFFFF5B62),
     );
+    return _nazarTheme(scheme, canvas, surface, border, green);
+  }
 
+  ThemeData _nazarTheme(
+    ColorScheme scheme,
+    Color canvas,
+    Color surface,
+    Color border,
+    Color accent,
+  ) {
+    final text = Typography.material2021().white.apply(
+      bodyColor: const Color(0xFFE7F8E4),
+      displayColor: const Color(0xFFF5FFF2),
+    );
     return ThemeData(
       brightness: Brightness.dark,
       colorScheme: scheme,
       scaffoldBackgroundColor: canvas,
       useMaterial3: true,
       visualDensity: VisualDensity.standard,
+      textTheme: text,
       appBarTheme: const AppBarTheme(
-        backgroundColor: surface,
-        foregroundColor: navy,
+        backgroundColor: Color(0xFF041A09),
+        foregroundColor: Color(0xFFF4FFF1),
         surfaceTintColor: Colors.transparent,
         elevation: 0,
         centerTitle: false,
         titleTextStyle: TextStyle(
-          color: navy,
+          color: Color(0xFFF4FFF1),
           fontSize: 19,
           fontWeight: FontWeight.w800,
           letterSpacing: -.2,
@@ -227,78 +144,121 @@ class NazarExpressApp extends StatelessWidget {
         color: surface,
         surfaceTintColor: Colors.transparent,
         elevation: 0,
-        margin: const EdgeInsets.symmetric(vertical: 6),
+        margin: const EdgeInsets.symmetric(vertical: 7),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(20),
-          side: const BorderSide(color: border),
+          side: BorderSide(color: border, width: 1.1),
         ),
       ),
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
           minimumSize: const Size(0, 50),
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
-          backgroundColor: blue,
-          foregroundColor: const Color(0xFF071A36),
-          textStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
+          backgroundColor: const Color(0xFF13C943),
+          foregroundColor: const Color(0xFF031407),
+          disabledBackgroundColor: const Color(0xFF24432B),
+          disabledForegroundColor: const Color(0xFF9CB49D),
+          textStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         ),
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
           minimumSize: const Size(0, 48),
           padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
-          foregroundColor: blue,
-          side: const BorderSide(color: border),
+          foregroundColor: accent,
+          side: BorderSide(color: border, width: 1.2),
           textStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         ),
+      ),
+      textButtonTheme: TextButtonThemeData(
+        style: TextButton.styleFrom(
+          foregroundColor: accent,
+          textStyle: const TextStyle(fontWeight: FontWeight.w700),
+        ),
+      ),
+      iconButtonTheme: IconButtonThemeData(
+        style: IconButton.styleFrom(foregroundColor: accent),
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
-        fillColor: const Color(0xFF1B293D),
+        fillColor: const Color(0xFF092411),
         contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
-        labelStyle: const TextStyle(color: Color(0xFFB5C2D5), fontSize: 14),
-        hintStyle: const TextStyle(color: Color(0xFF8999AF), fontSize: 14),
-        prefixIconColor: const Color(0xFF9BAEC8),
+        labelStyle: const TextStyle(color: Color(0xFFB5D9B0), fontSize: 14),
+        hintStyle: const TextStyle(color: Color(0xFF88A98A), fontSize: 14),
+        prefixIconColor: accent,
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(15),
-          borderSide: const BorderSide(color: border),
+          borderSide: BorderSide(color: border),
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(15),
-          borderSide: const BorderSide(color: border),
+          borderSide: BorderSide(color: border),
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(15),
-          borderSide: const BorderSide(color: blue, width: 1.6),
+          borderSide: BorderSide(color: accent, width: 1.7),
+        ),
+        errorBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(15),
+          borderSide: const BorderSide(color: Color(0xFFFF5B62)),
         ),
       ),
       navigationBarTheme: NavigationBarThemeData(
         height: 72,
-        backgroundColor: surface,
+        backgroundColor: const Color(0xFF041A09),
         surfaceTintColor: Colors.transparent,
-        indicatorColor: const Color(0xFF263C5A),
-        labelTextStyle: WidgetStateProperty.resolveWith((states) =>
-          TextStyle(
-            fontSize: 11,
-            fontWeight: states.contains(WidgetState.selected)
-                ? FontWeight.w800 : FontWeight.w500,
-            color: states.contains(WidgetState.selected) ? blue : const Color(0xFF9AA9BE),
-          )),
+        indicatorColor: const Color(0xFF164D20),
+        labelTextStyle: WidgetStateProperty.resolveWith((states) => TextStyle(
+          fontSize: 11,
+          fontWeight: states.contains(WidgetState.selected)
+              ? FontWeight.w800 : FontWeight.w500,
+          color: states.contains(WidgetState.selected)
+              ? accent : const Color(0xFF9AB59B),
+        )),
+        iconTheme: WidgetStateProperty.resolveWith((states) => IconThemeData(
+          color: states.contains(WidgetState.selected)
+              ? accent : const Color(0xFF9AB59B),
+        )),
+      ),
+      bottomNavigationBarTheme: const BottomNavigationBarThemeData(
+        backgroundColor: Color(0xFF041A09),
+        selectedItemColor: Color(0xFF39FF14),
+        unselectedItemColor: Color(0xFF9AB59B),
+        type: BottomNavigationBarType.fixed,
+        elevation: 0,
       ),
       chipTheme: ChipThemeData(
-        backgroundColor: const Color(0xFF202D40),
-        selectedColor: const Color(0xFF263C5A),
-        side: const BorderSide(color: border),
+        backgroundColor: const Color(0xFF0B2A13),
+        selectedColor: const Color(0xFF164D20),
+        side: BorderSide(color: border),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
         labelStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
       ),
-      dialogTheme: const DialogThemeData(backgroundColor: surface),
-      dividerTheme: const DividerThemeData(color: border, thickness: 1),
-      textTheme: Typography.material2021().white.apply(
-        bodyColor: const Color(0xFFD5DEEA),
-        displayColor: navy,
+      switchTheme: SwitchThemeData(
+        thumbColor: WidgetStateProperty.resolveWith((states) =>
+          states.contains(WidgetState.selected) ? accent : const Color(0xFF8AA18B)),
+        trackColor: WidgetStateProperty.resolveWith((states) =>
+          states.contains(WidgetState.selected) ? const Color(0xFF176D2C) : const Color(0xFF344638)),
       ),
+      dividerTheme: DividerThemeData(color: border, thickness: 1),
+      dialogTheme: DialogThemeData(
+        backgroundColor: surface,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22),
+          side: BorderSide(color: border)),
+      ),
+      snackBarTheme: SnackBarThemeData(
+        backgroundColor: const Color(0xFF10351A),
+        contentTextStyle: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600),
+        behavior: SnackBarBehavior.floating,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+      ),
+      progressIndicatorTheme: ProgressIndicatorThemeData(
+        color: accent,
+        linearTrackColor: const Color(0xFF204329),
+      ),
+      dividerColor: border,
     );
   }
 
@@ -3598,133 +3558,3 @@ class _AdminPageState extends State<AdminPage> with WidgetsBindingObserver {
                 label: Text(_loadingMoreOrders
                     ? 'Yuklanmoqda...'
                     : 'Yana 100 ta buyurtmani yuklash'),
-              ),
-            ),
-          if (_staffRole == 'super_admin') ...[
-            const SizedBox(height: 12),
-            Card(
-              clipBehavior: Clip.antiAlias,
-              child: ExpansionTile(
-                leading: const Icon(Icons.security_outlined),
-                title: const Text('Xavfsizlik va audit jurnali',
-                    style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
-                subtitle: const Text('O‘chirilgan buyurtmalar va administrator amallari'),
-                tilePadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-                childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-                children: [
-                  const Align(
-                    alignment: Alignment.centerLeft,
-                    child: Text('O‘chirilgan buyurtmalar',
-                        style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
-                  ),
-                  const SizedBox(height: 6),
-                  const Align(
-                    alignment: Alignment.centerLeft,
-                    child: Text('Faqat Super Admin ko‘radi. Kerakli buyurtmani tarixga qaytarish mumkin.'),
-                  ),
-                  if (_deletedOrders.isEmpty)
-                    const Card(child: ListTile(title: Text('O‘chirilgan buyurtmalar yo‘q.'))),
-                  for (final deletedOrder in _deletedOrders)
-                    Card(child: ListTile(
-                      leading: const Icon(Icons.restore_from_trash_outlined),
-                      title: Text((deletedOrder['tracking_code'] ?? 'Buyurtma').toString()),
-                      subtitle: Text('O‘chirilgan: ${DateTime.tryParse((deletedOrder['deleted_at'] ?? '').toString())?.toLocal().toString().substring(0, 16) ?? ''} • Sabab: ${deletedOrder['deletion_reason'] ?? 'Ko‘rsatilmagan'}'),
-                      trailing: IconButton(tooltip: 'Tiklash', onPressed: () => _restoreOrder(deletedOrder), icon: const Icon(Icons.restore)),
-                    )),
-                  const SizedBox(height: 12),
-                  const Align(
-                    alignment: Alignment.centerLeft,
-                    child: Text('Audit jurnali',
-                        style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
-                  ),
-                  const SizedBox(height: 6),
-                  const Align(
-                    alignment: Alignment.centerLeft,
-                    child: Text('Oxirgi 100 ta imtiyozli amal. Bu yozuvlar faqat Super Adminga ko‘rinadi.'),
-                  ),
-                  if (_auditLogs.isEmpty)
-                    const Card(child: ListTile(title: Text('Audit yozuvlari hozircha yo‘q.'))),
-                  for (final log in _auditLogs)
-                    Card(child: ListTile(
-                      leading: const Icon(Icons.history),
-                      title: Text((log['action'] ?? 'Amal').toString()),
-                      subtitle: Text('${DateTime.tryParse((log['created_at'] ?? '').toString())?.toLocal().toString().substring(0, 16) ?? ''} • ${log['target_user_id'] == null ? 'Tizim yozuvi' : 'Maqsadli foydalanuvchi'}'),
-                      onTap: () => showDialog<void>(context: context, builder: (context) => AlertDialog(title: Text((log['action'] ?? 'Audit').toString()), content: SingleChildScrollView(child: SelectableText((log['details'] ?? {}).toString())), actions: [TextButton(onPressed: () => Navigator.pop(context), child: const Text('Yopish'))])),
-                    )),
-                ],
-              ),
-            ),
-            const SizedBox(height: 12),
-            Row(children: [const Expanded(child: Text('Xodimlarni boshqarish', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800))), FilledButton.tonalIcon(onPressed: () => _manageStaff(), icon: const Icon(Icons.person_add_alt_1), label: const Text('Tayinlash'))]),
-            const Text('Faqat oldindan ro‘yxatdan o‘tgan foydalanuvchilar xodim etib tayinlanadi.'),
-            if (_staff.isEmpty) const Card(child: ListTile(title: Text('Hozircha boshqa xodim tayinlanmagan.'))),
-            for (final member in _staff) Builder(builder: (context) {
-              Map<String, dynamic>? profile;
-              for (final candidate in _allProfiles) { if (candidate['id']?.toString() == member['user_id']?.toString()) { profile = candidate; break; } }
-              final label = {'admin': 'Administrator', 'operator': 'Operator', 'supervisor': 'Nazoratchi', 'super_admin': 'Super Admin'}[member['staff_role']] ?? member['staff_role'].toString();
-              return Card(child: ListTile(leading: Icon(member['is_active'] == true ? Icons.verified_user_outlined : Icons.block, color: member['is_active'] == true ? Colors.green : Colors.grey), title: Text((profile?['full_name'] ?? 'Foydalanuvchi').toString()), subtitle: Text('$label • ${profile?['phone'] ?? ''} • ${member['is_active'] == true ? 'Faol' : 'Bloklangan'}'), trailing: member['staff_role'] == 'super_admin' ? const Icon(Icons.shield) : IconButton(tooltip: 'Tahrirlash', onPressed: () => _manageStaff({...member, 'full_name': profile?['full_name'], 'phone': profile?['phone']}), icon: const Icon(Icons.edit_outlined))));
-            }),
-          ],
-          const SizedBox(height: 12),
-          Row(children: [
-            const Expanded(child: Text('Xizmat hududlari',
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800))),
-            if (_canManageCatalog) FilledButton.tonalIcon(onPressed: () => _editRegion(),
-              icon: const Icon(Icons.add), label: const Text('Qo‘shish')), 
-          ]),
-          if (_regions.isEmpty)
-            const Card(child: ListTile(title: Text('Hozircha xizmat hududlari kiritilmagan.'))),
-          for (final region in _regions)
-            Card(child: ListTile(
-              title: Text((region['name_uz'] ?? '').toString()),
-              subtitle: Text('${region['name_ru'] ?? ''} • ${region['code'] ?? 'Kod yo‘q'} • ${region['is_active'] == true ? 'Faol' : 'Nofaol'}'),
-              trailing: _canManageCatalog ? Row(mainAxisSize: MainAxisSize.min, children: [
-                IconButton(tooltip: 'Tahrirlash', onPressed: () => _editRegion(region), icon: const Icon(Icons.edit_outlined)),
-                Switch(value: region['is_active'] == true, onChanged: (value) => _setRegionActive(region, value)),
-              ]) : null,
-            )), 
-          const SizedBox(height: 12),
-          Row(children: [
-            const Expanded(child: Text('Shaharlar va tumanlar',
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800))),
-            if (_canManageCatalog) FilledButton.tonalIcon(onPressed: () => _editCity(),
-              icon: const Icon(Icons.add), label: const Text('Qo‘shish')),
-          ]),
-          if (_cities.isEmpty)
-            const Card(child: ListTile(title: Text('Hozircha shaharlar kiritilmagan.'))),
-          for (final city in _cities)
-            Card(child: ListTile(
-              title: Text((city['name_uz'] ?? '').toString()),
-              subtitle: Text('${city['name_ru'] ?? ''} • ${_regionNameForCity(city)} • ${city['is_active'] == true ? 'Faol' : 'Nofaol'}'),
-              trailing: _canManageCatalog ? Row(mainAxisSize: MainAxisSize.min, children: [
-                IconButton(tooltip: 'Tahrirlash', onPressed: () => _editCity(city), icon: const Icon(Icons.edit_outlined)),
-                Switch(value: city['is_active'] == true, onChanged: (value) => _setCityActive(city, value)),
-              ]) : null,
-            )),
-          const SizedBox(height: 12),
-          Row(children: [
-            const Expanded(child: Text('Tariflar',
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800))),
-            if (_canManageCatalog) FilledButton.tonalIcon(onPressed: () => _editTariff(),
-              icon: const Icon(Icons.add), label: const Text('Qo‘shish')), 
-          ]),
-          if (_tariffs.isEmpty)
-            const Card(child: ListTile(title: Text('Hozircha tariflar kiritilmagan.'))),
-          for (final tariff in _tariffs)
-            Card(child: ListTile(
-              contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-              leading: const Icon(Icons.payments_outlined),
-              title: Text((tariff['name'] ?? '').toString()),
-              subtitle: Text('${tariff['route_type'] ?? ''} • ${tariff['included_weight_grams'] ?? 1000} g ichida • qo‘shimcha ${tariff['extra_kg_price_uzs'] ?? 0} so‘m/kg'),
-              trailing: _canManageCatalog ? SizedBox(width: 112,
-                child: Row(mainAxisAlignment: MainAxisAlignment.end, children: [
-                  IconButton(tooltip: 'Tahrirlash', onPressed: () => _editTariff(tariff), icon: const Icon(Icons.edit_outlined)),
-                  Switch(value: tariff['is_active'] == true, onChanged: (value) => _setTariffActive(tariff, value)),
-                ]),
-              ) : null,
-            )),
-        ],
-      ),
-    );
-  }
-}
