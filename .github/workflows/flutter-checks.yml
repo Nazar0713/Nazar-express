@@ -6,6 +6,7 @@ on:
       - main
     paths:
       - 'mobile/**'
+      - 'admin/**'
       - '.github/workflows/flutter-checks.yml'
       - '.github/workflows/build-test-apk.yml'
   push:
@@ -47,6 +48,14 @@ jobs:
       - name: Run Flutter tests
         working-directory: mobile
         run: flutter test
+
+      - name: Install standalone administrator dependencies
+        working-directory: admin
+        run: flutter pub get
+
+      - name: Analyze standalone administrator app
+        working-directory: admin
+        run: flutter analyze --no-fatal-infos
 
   build-test-apks:
     runs-on: ubuntu-latest
