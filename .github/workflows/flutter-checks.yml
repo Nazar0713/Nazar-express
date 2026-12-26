@@ -56,8 +56,8 @@ jobs:
       - name: Verify isolated staging Supabase configuration
         id: staging-config
         env:
-          STAGING_SUPABASE_URL: ${ vars.STAGING_SUPABASE_URL }}
-          STAGING_SUPABASE_PUBLISHABLE_KEY: ${ vars.STAGING_SUPABASE_PUBLISHABLE_KEY }}
+          STAGING_SUPABASE_URL: ${{ vars.STAGING_SUPABASE_URL }}
+          STAGING_SUPABASE_PUBLISHABLE_KEY: ${{ vars.STAGING_SUPABASE_PUBLISHABLE_KEY }}
         shell: bash
         run: |
           configured=true
@@ -101,8 +101,8 @@ jobs:
         if: steps.staging-config.outputs.configured == 'true'
         working-directory: mobile
         env:
-          SUPABASE_URL: ${ vars.STAGING_SUPABASE_URL }}
-          SUPABASE_PUBLISHABLE_KEY: ${ vars.STAGING_SUPABASE_PUBLISHABLE_KEY }}
+          SUPABASE_URL: ${{ vars.STAGING_SUPABASE_URL }}
+          SUPABASE_PUBLISHABLE_KEY: ${{ vars.STAGING_SUPABASE_PUBLISHABLE_KEY }}
         run: |
           flutter build apk --debug \
             --dart-define=ADMIN_APP=false \
@@ -141,8 +141,8 @@ jobs:
         if: steps.staging-config.outputs.configured == 'true'
         working-directory: mobile
         env:
-          SUPABASE_URL: ${ vars.STAGING_SUPABASE_URL }}
-          SUPABASE_PUBLISHABLE_KEY: ${ vars.STAGING_SUPABASE_PUBLISHABLE_KEY }}
+          SUPABASE_URL: ${{ vars.STAGING_SUPABASE_URL }}
+          SUPABASE_PUBLISHABLE_KEY: ${{ vars.STAGING_SUPABASE_PUBLISHABLE_KEY }}
         run: |
           flutter build apk --debug \
             --dart-define=ADMIN_APP=true \
