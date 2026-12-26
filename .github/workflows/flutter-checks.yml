@@ -4,6 +4,7 @@ on:
   pull_request:
     branches:
       - main
+      - fix/separate-admin-entrypoint
     paths:
       - 'mobile/**'
       - '.github/workflows/flutter-checks.yml'
