@@ -6,12 +6,18 @@ on:
       - test/telegram-webhook-retry-recovery
     paths:
       - "supabase/functions/nazar-telegram-bot/**"
+      - "supabase/migrations/*telegram_webhook_leases.sql"
+      - "supabase/tests/telegram_webhook_retry.sql"
+      - "docs/telegram-webhook-retry-test-plan.md"
       - ".github/workflows/telegram-webhook-tests.yml"
   pull_request:
     branches:
       - main
     paths:
       - "supabase/functions/nazar-telegram-bot/**"
+      - "supabase/migrations/*telegram_webhook_leases.sql"
+      - "supabase/tests/telegram_webhook_retry.sql"
+      - "docs/telegram-webhook-retry-test-plan.md"
       - ".github/workflows/telegram-webhook-tests.yml"
   workflow_dispatch:
 
@@ -26,5 +32,7 @@ jobs:
       - uses: denoland/setup-deno@v2
         with:
           deno-version: v2.x
+      - name: Check webhook source and tests
+        run: deno check supabase/functions/nazar-telegram-bot/index.ts supabase/functions/nazar-telegram-bot/webhook_retry_test.ts
       - name: Run webhook retry regression tests
         run: deno test supabase/functions/nazar-telegram-bot/webhook_retry_test.ts
