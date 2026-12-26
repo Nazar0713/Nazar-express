@@ -1,5 +1,5 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
-import { claimWebhookUpdate, completeWebhookUpdate, webhookClaimResponse, webhookCompletionFailure, webhookProcessingFailure } from "./webhook_retry.ts";
+import { claimWebhookUpdate, completeWebhookUpdate, createTelegramOrder, webhookClaimResponse, webhookCompletionFailure, webhookProcessingFailure } from "./webhook_retry.ts";
 
 const BOT_TOKEN = Deno.env.get("TELEGRAM_BOT_TOKEN") ?? "";
 const WEBHOOK_SECRET = Deno.env.get("TELEGRAM_WEBHOOK_SECRET") ?? "";
@@ -170,7 +170,7 @@ async function handleOrderStep(chatId: number, userId: string, current: any, raw
     await saveSession(chatId, userId, next[0], payload);
     return sendMessage(chatId, next[1]);
   }
-  const result = await rpc("telegram_bot_create_order", {
+  const result = await createTelegramOrder(updateId, {
     p_chat_id: chatId,
     p_pickup_address: payload.pickup,
     p_destination_address: payload.destination,
@@ -181,8 +181,7 @@ async function handleOrderStep(chatId: number, userId: string, current: any, raw
     p_sender_phone: payload.sender_phone,
     p_recipient_name: payload.recipient_name,
     p_recipient_phone: value,
-    p_update_id: updateId,
-  });
+  }, rpc);
   await clearSession(chatId);
   return sendMessage(chatId, `Buyurtma yaratildi.\nTrek-kod: ${result.tracking_code ?? "—"}\nHolatini /orders orqali ko‘rishingiz mumkin.`);
 }
