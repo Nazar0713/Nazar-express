@@ -1689,9 +1689,11 @@ class _CreateOrderPageState extends State<CreateOrderPage> {
             SelectableText(data['tracking_code'].toString(),
               style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 18)),
             const SizedBox(height: 14),
-            const Text('Qabul qiluvchiga yetkazish tasdiqlash kodini bering:'),
-            SelectableText((data['delivery_code'] ?? '').toString(),
-              style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 20, letterSpacing: 2)),
+            const Text(
+              'Yetkazib berish tasdiqlash kodi buyurtma topshirish bosqichida, '
+              'agar sozlamada yoqilgan bo‘lsa, mijozga ilova ichidagi bildirishnoma '
+              'orqali yuboriladi. Hozircha kodni ulashish shart emas.',
+            ),
           ],
         ),
         actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Yopish'))]));
