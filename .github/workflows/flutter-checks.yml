@@ -89,39 +89,36 @@ jobs:
           path: mobile/build/app/outputs/flutter-apk/app-debug.apk
           if-no-files-found: error
 
-      - name: Configure separate administrator app identity
-        working-directory: mobile
-        run: |
-          python3 - <<'PY'
-          from pathlib import Path
-          import re
-          gradle = Path("android/app/build.gradle.kts")
-          text = gradle.read_text(encoding="utf-8")
-          updated, count = re.subn(
-              r'applicationId\s*=\s*"[^"]+"',
-              'applicationId = "com.example.nazar_express_admin"',
-              text,
-              count=1,
-          )
-          if count != 1:
-              raise SystemExit("Could not safely set administrator applicationId.")
-          gradle.write_text(updated, encoding="utf-8")
-          PY
+      - name: Setup Flutter for standalone administrator app
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
 
-      - name: Build administrator test APK
-        working-directory: mobile
+      - name: Generate standalone administrator Android project if missing
+        working-directory: admin
+        run: |
+          if [ ! -d android ]; then
+            flutter create --platforms=android --org uz.nazarexpress --project-name nazar_express_admin .
+          fi
+
+      - name: Install administrator dependencies
+        working-directory: admin
+        run: flutter pub get
+
+      - name: Build standalone administrator test APK
+        working-directory: admin
         env:
           SUPABASE_URL: ${{ vars.SUPABASE_URL }}
           SUPABASE_PUBLISHABLE_KEY: ${{ vars.SUPABASE_PUBLISHABLE_KEY }}
         run: |
-          flutter build apk --debug \
-            --dart-define=ADMIN_APP=true \
-            --dart-define="SUPABASE_URL=${SUPABASE_URL}" \
+          flutter build apk --debug \\
+            --dart-define="SUPABASE_URL=${SUPABASE_URL}" \\
             --dart-define="SUPABASE_PUBLISHABLE_KEY=${SUPABASE_PUBLISHABLE_KEY}"
 
-      - name: Upload administrator test APK
+      - name: Upload standalone administrator test APK
         uses: actions/upload-artifact@v4
         with:
           name: nazar-express-admin-test-apk
-          path: mobile/build/app/outputs/flutter-apk/app-debug.apk
+          path: admin/build/app/outputs/flutter-apk/app-debug.apk
           if-no-files-found: error
