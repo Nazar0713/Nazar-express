@@ -40,8 +40,14 @@ begin
     raise exception 'Kuryer tasdiqlangan bo‘lishi kerak.';
   end if;
 
-  if v_order.status <> 'in_transit'::public.order_status then
-    raise exception 'Tasdiqlash kodi faqat buyurtma yo‘lda bo‘lganda so‘raladi.';
+  -- A fresh code may be requested while the order is in transit, or
+  -- after an earlier code has expired while the order awaits confirmation.
+  -- The active-code check below prevents resetting the five-attempt limit.
+  if v_order.status not in (
+    'in_transit'::public.order_status,
+    'awaiting_confirmation'::public.order_status
+  ) then
+    raise exception 'Tasdiqlash kodi faqat buyurtma yo‘lda yoki muddati tugagan kodni yangilash bosqichida so‘raladi.';
   end if;
 
   v_bytes := extensions.gen_random_bytes(4);
