@@ -10,8 +10,11 @@ on:
   push:
     branches:
       - main
+      - 'security/**'
     paths:
       - 'mobile/**'
+      - 'supabase/**'
+      - 'scripts/**'
       - '.github/workflows/flutter-checks.yml'
   workflow_dispatch:
 
