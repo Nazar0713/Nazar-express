@@ -81,12 +81,16 @@ export async function createTelegramOrder(
   updateId: number,
   order: Record<string, unknown>,
   rpc: RpcCall,
-): Promise<unknown> {
+): Promise<Record<string, unknown>> {
   if (!Number.isSafeInteger(updateId) || updateId <= 0) {
     throw new Error("Invalid Telegram update id for order creation");
   }
-  return await rpc("telegram_bot_create_order", {
+  const result = await rpc("telegram_bot_create_order", {
     ...order,
     p_update_id: updateId,
   });
+  if (!result || typeof result !== "object" || Array.isArray(result)) {
+    throw new Error("Unexpected Telegram order creation response");
+  }
+  return result as Record<string, unknown>;
 }
