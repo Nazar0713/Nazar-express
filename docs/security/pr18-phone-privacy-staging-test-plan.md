@@ -75,6 +75,12 @@ Additional staging tests:
 - Empty RPC result, network failure, and permission-denied responses do not crash the screen.
 - No remaining client code directly selects `order_contacts`.
 
+## Migration history reconciliation finding
+
+A read-only comparison on 2026-12-26 found 58 migration versions recorded in the Production Supabase migration history, while the current test branch contains 42 migration files. 27 recorded version identifiers do not have an exact filename-prefix match in the current repository tree.
+
+This does not prove that the SQL is missing: some migrations may have been renamed, consolidated, or removed after application. Do not re-run, rename, delete, or mark migrations as applied to reconcile this automatically. Before creating a fresh environment or applying further migrations, recover the original migration contents from Git history/deployment records and build a reviewed version-to-file mapping. Production migration history must remain unchanged during this investigation.
+
 ## Release gate
 
 Do not merge PR #18 or apply its migration to production until:
