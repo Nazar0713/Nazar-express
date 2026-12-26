@@ -76,3 +76,17 @@ export function webhookCompletionFailure(
   log(`Could not mark Telegram update ${updateId} complete`, error);
   return new Response("Temporary processing error", { status: 503 });
 }
+
+export async function createTelegramOrder(
+  updateId: number,
+  order: Record<string, unknown>,
+  rpc: RpcCall,
+): Promise<unknown> {
+  if (!Number.isSafeInteger(updateId) || updateId <= 0) {
+    throw new Error("Invalid Telegram update id for order creation");
+  }
+  return await rpc("telegram_bot_create_order", {
+    ...order,
+    p_update_id: updateId,
+  });
+}
