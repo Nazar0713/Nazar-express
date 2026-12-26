@@ -11,6 +11,7 @@ on:
     branches:
       - main
       - integration/ui-role-consolidation
+      - fix/separate-admin-entrypoint
     paths:
       - 'mobile/**'
       - '.github/workflows/flutter-checks.yml'
@@ -48,7 +49,6 @@ jobs:
         working-directory: mobile
         run: flutter test
 
-  # Environment-scoped vars are checked after the staging environment is attached.
   build-test-apks:
     environment: staging
     runs-on: ubuntu-latest
@@ -137,7 +137,7 @@ jobs:
           gradle.write_text(updated, encoding="utf-8")
           PY
 
-      - name: Build administrator test APK
+      - name: Build dedicated administrator test APK
         if: steps.staging-config.outputs.configured == 'true'
         working-directory: mobile
         env:
@@ -145,7 +145,7 @@ jobs:
           SUPABASE_PUBLISHABLE_KEY: ${{ vars.STAGING_SUPABASE_PUBLISHABLE_KEY }}
         run: |
           flutter build apk --debug \
-            --dart-define=ADMIN_APP=true \
+            --target lib/main_admin.dart \
             --dart-define="SUPABASE_URL=${SUPABASE_URL}" \
             --dart-define="SUPABASE_PUBLISHABLE_KEY=${SUPABASE_PUBLISHABLE_KEY}"
 
