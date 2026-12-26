@@ -2027,7 +2027,7 @@ class _CreateOrderPageState extends State<CreateOrderPage> {
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(14),
-          borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+          borderSide: BorderSide(color: Theme.of(context).colorScheme.outlineVariant),
         ),
       ),
     ),
@@ -2058,7 +2058,7 @@ class _CreateOrderPageState extends State<CreateOrderPage> {
                 Text(title, style: const TextStyle(
                   fontSize: 17, fontWeight: FontWeight.w800)),
                 const SizedBox(height: 2),
-                Text(subtitle, style: const TextStyle(
+                Text(subtitle, style: TextStyle(
                   color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 12)),
               ],
             )),
