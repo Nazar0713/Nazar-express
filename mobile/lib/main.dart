@@ -679,18 +679,22 @@ class _HomePageState extends State<HomePage> {
   Future<void> _loadAccountMode() async {
     try {
       final uid = _client.auth.currentUser?.id;
-      if (uid == null) return;
+      if (uid == null) {
+        if (mounted) setState(() => _accountLoading = false);
+        return;
+      }
       final profile = await _client.from('profiles')
           .select('role, courier_enabled').eq('id', uid).single();
       if (!mounted) return;
       final role = (profile['role'] ?? 'customer').toString();
       final isAdmin = role == 'admin';
+      final hasCourierAccess = role == 'courier' || profile['courier_enabled'] == true;
       final roleMatches = widget.initialCourierMode
-          ? role == 'courier'
+          ? hasCourierAccess
           : role == 'customer';
       if (!mounted) return;
       setState(() {
-        _hasCourier = role == 'courier';
+        _hasCourier = hasCourierAccess;
         _accountAllowed = roleMatches;
         _accountLoading = false;
         // Admin huquqi bo‘lmasa, yashirin Admin sahifasida qolib ketmasin.
@@ -839,7 +843,8 @@ class _HomePageState extends State<HomePage> {
           ),
         ],
       ),
-      bottomNavigationBar: NavigationBar(
+      bottomNavigationBar: _accountAllowed && !_accountLoading
+          ? NavigationBar(
         selectedIndex: _tab,
         onDestinationSelected: (value) => setState(() => _tab = value),
         destinations: [
@@ -864,7 +869,8 @@ class _HomePageState extends State<HomePage> {
               selectedIcon: Icon(Icons.map),
               label: 'Xarita'),
         ],
-      ),
+      )
+          : null,
     );
   }
 }
@@ -2011,6 +2017,39 @@ class _ProfilePageState extends State<ProfilePage> {
     }
   }
 
+  Future<void> _registerCourier() async {
+    if (_busy) return;
+    final nameLength = _name.text.trim().length;
+    final phoneDigits = _phone.text.replaceAll(RegExp(r'[^0-9]'), '');
+    final cityLength = _city.text.trim().length;
+    if (nameLength < 2 || nameLength > 100 ||
+        phoneDigits.length < 9 || phoneDigits.length > 15 ||
+        cityLength < 2 || cityLength > 100) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Ism va shahar 2–100 belgi, telefon esa 9–15 raqam bo‘lishi kerak.')));
+      return;
+    }
+    setState(() => _busy = true);
+    try {
+      final r = await _db.rpc('register_as_courier', params: {
+        'p_full_name': _name.text.trim(),
+        'p_phone': _phone.text.trim(),
+        'p_city': _city.text.trim(),
+      });
+      final data = Map<String, dynamic>.from(r as Map);
+      if (data['success'] != true) throw Exception('Kuryer ro‘yxati yaratilmadi');
+      _hasCourier = true;
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Kuryer profili yaratildi. Endi hisobdan chiqing va tashqi oynadan Kuryer bo‘limini tanlang.')));
+      await _loadProfile();
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Ro‘yxatdan o‘tish xatosi: $e')));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
   Future<void> _setAvailability(bool value) async {
     if (_busy) return;
     setState(() => _busy = true);
@@ -2152,7 +2191,19 @@ class _ProfilePageState extends State<ProfilePage> {
           padding: EdgeInsets.all(20), child: CircularProgressIndicator()))
         else if (_error != null) Card(child: Padding(
           padding: const EdgeInsets.all(14), child: Text('Profilni yuklash xatosi: $_error')))
-        else if (isCourier) ...[
+        else if (_role == 'customer' && !_hasCourier) ...[
+          const SizedBox(height: 14),
+          const Text('Kuryer bo‘lish',
+              style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
+          const SizedBox(height: 6),
+          const Text('Kuryer sifatida ro‘yxatdan o‘tish uchun ma’lumotlaringizni yuboring. Kuryer bo‘limiga kirish uchun hisobdan chiqib, tashqi tanlovdan Kuryer ni tanlang.'),
+          const SizedBox(height: 12),
+          FilledButton.icon(
+            onPressed: _busy ? null : _registerCourier,
+            icon: _busy ? const SizedBox(width:18,height:18,child:CircularProgressIndicator(strokeWidth:2,color:Colors.white)) : const Icon(Icons.local_shipping_outlined),
+            label: Text(_busy ? 'Saqlanmoqda...' : 'Kuryer sifatida ro‘yxatdan o‘tish'),
+            style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(50))),
+        ] else if (isCourier) ...[
           const SizedBox(height: 14),
           Card(child: Padding(
             padding: const EdgeInsets.all(14),
