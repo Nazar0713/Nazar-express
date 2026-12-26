@@ -109,3 +109,21 @@ Production migration history reports these relevant entries:
 
 The repository's `main` branch has colliding filename versions `20261221150000` and `20261221160000`. The migration-history listing exposes version/name metadata, not the SQL body that was applied. Therefore the matching names are not sufficient proof that the SQL contents are identical. Do not rename, delete, re-stamp, or re-apply these migrations until the exact deployed SQL is recovered from the authoritative repository history or deployment artifacts and compared. The duplicate versions block a safe CLI migration preflight.
 
+
+
+## 9. Read-only reconciliation of legacy migration effects (2026-12-26)
+
+Compared the four current `main` migration files with Production catalog state. This is an effects comparison, not proof of the exact historical SQL bytes recorded by Supabase:
+
+| Repository migration | Observed Production effect | Assessment |
+|---|---|---|
+| `20261221150000_restrict_direct_order_inserts.sql` | `authenticated` has no INSERT grant on `orders` or `order_contacts` in the role-grant listing. | Effect appears present; policy/function history still needs exact audit. |
+| `20261221150000_super_admin_order_history_soft_delete.sql` | `orders.deleted_at/deleted_by/deletion_reason` exist; `orders_not_deleted_created_idx` exists; the three named read policies exist; `super_admin_delete_order(uuid,text)` exists and is executable by authenticated but not anon. | Strong schema/function effect match. |
+| `20261221160000_align_profile_phone_validation.sql` | `update_my_profile(text,text,text)` and `register_as_courier(text,text,text)` exist; authenticated execute=true, anon=false. | Function/ACL effect match; exact function-body equivalence not yet hashed/compared. |
+| `20261221160000_super_admin_restore_deleted_orders.sql` | `super_admin_list_deleted_orders()` and `super_admin_restore_order(uuid)` exist; authenticated execute=true, anon=false. | Function/ACL effect match. |
+
+The Production ledger still reports two rows named `super_admin_order_history_soft_delete`, while the repository has one soft-delete file and a separate restore file. Catalog effects confirm that both delete and restore capabilities exist in Production, but do not prove which ledger row corresponds to which SQL file. Do not repair ledger rows or rename migrations on this evidence alone.
+
+**Additional confirmed blocker:** the Production `contacts_read_customer_assigned_courier_admin` policy still allows customer/assigned-courier/admin rows, while authenticated retains table-level SELECT on `order_contacts` and phone-column SELECT. This remains a confirmed phone privacy exposure until a reviewed database fix is applied.
+
+All checks in this section were read-only. No SQL, migrations, production settings, or main-branch files were changed.
