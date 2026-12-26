@@ -13,6 +13,79 @@ Future<void> main() async {
   runApp(AdminApp(configured: configured));
 }
 
+ThemeData _adminBrandTheme() {
+  const forest = Color(0xFF001B08);
+  const panel = Color(0xFF062B10);
+  const neon = Color(0xFF39FF14);
+  const mutedGreen = Color(0xFF83C98A);
+  const white = Color(0xFFF4FFF5);
+  final scheme = ColorScheme.fromSeed(
+    seedColor: neon,
+    brightness: Brightness.dark,
+  ).copyWith(
+    primary: neon,
+    onPrimary: forest,
+    secondary: const Color(0xFF20C84B),
+    onSecondary: white,
+    surface: panel,
+    onSurface: white,
+    error: const Color(0xFFFF6B6B),
+  );
+  return ThemeData(
+    brightness: Brightness.dark,
+    colorScheme: scheme,
+    scaffoldBackgroundColor: forest,
+    appBarTheme: const AppBarTheme(
+      backgroundColor: forest,
+      foregroundColor: white,
+      elevation: 0,
+    ),
+    cardTheme: CardThemeData(
+      color: panel,
+      elevation: 0,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(22),
+        side: const BorderSide(color: Color(0xFF176B2A)),
+      ),
+    ),
+    inputDecorationTheme: InputDecorationTheme(
+      filled: true,
+      fillColor: const Color(0xFF0B3516),
+      labelStyle: const TextStyle(color: mutedGreen),
+      hintStyle: const TextStyle(color: mutedGreen),
+      border: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(16),
+        borderSide: const BorderSide(color: Color(0xFF176B2A)),
+      ),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(16),
+        borderSide: const BorderSide(color: Color(0xFF176B2A)),
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(16),
+        borderSide: const BorderSide(color: neon, width: 1.5),
+      ),
+    ),
+    filledButtonTheme: FilledButtonThemeData(
+      style: FilledButton.styleFrom(
+        backgroundColor: neon,
+        foregroundColor: forest,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        textStyle: const TextStyle(fontWeight: FontWeight.w800),
+      ),
+    ),
+    outlinedButtonTheme: OutlinedButtonThemeData(
+      style: OutlinedButton.styleFrom(
+        foregroundColor: neon,
+        side: const BorderSide(color: Color(0xFF2CBF43)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      ),
+    ),
+    dividerTheme: const DividerThemeData(color: Color(0xFF176B2A)),
+    useMaterial3: true,
+  );
+}
+
 class AdminApp extends StatelessWidget {
   const AdminApp({super.key, required this.configured});
   final bool configured;
