@@ -2222,6 +2222,7 @@ class _ProfilePageState extends State<ProfilePage> {
               ),
             ]),
           )),
+        ],
         const SizedBox(height: 18),
         OutlinedButton.icon(
           onPressed: () async { await _db.auth.signOut(); },
