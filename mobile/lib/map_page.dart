@@ -39,13 +39,13 @@ class MapPage extends StatelessWidget {
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Icon(Icons.location_on,
-                          color: Color(0xFFF36C21), size: 42),
+                          color: Color(0xFF39FF14), size: 42),
                         Text(
                           'Qarshi',
                           style: TextStyle(
                             fontSize: 11,
                             fontWeight: FontWeight.w800,
-                            color: Color(0xFF0B2454),
+                            color: Color(0xFF06210D),
                             backgroundColor: Colors.white,
                           ),
                         ),
@@ -75,11 +75,11 @@ class MapPage extends StatelessWidget {
                       width: 40,
                       height: 40,
                       decoration: BoxDecoration(
-                        color: Theme.of(context).colorScheme.primaryContainer,
+                        color: const Color(0xFF0B2A13),
                         borderRadius: BorderRadius.circular(13),
                       ),
                       child: Icon(Icons.map_outlined,
-                        color: Theme.of(context).colorScheme.primary),
+                        color: const Color(0xFF39FF14)),
                     ),
                     const SizedBox(width: 11),
                     const Expanded(
