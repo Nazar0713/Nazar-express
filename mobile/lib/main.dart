@@ -164,6 +164,16 @@ class _AuthGateState extends State<AuthGate> {
       stream: auth.onAuthStateChange,
       builder: (context, snapshot) {
         if (auth.currentSession == null) {
+          if (snapshot.data?.event == AuthChangeEvent.signedOut && _showLogin) {
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              if (mounted && _showLogin) {
+                setState(() {
+                  _showLogin = false;
+                  _courierEntry = false;
+                });
+              }
+            });
+          }
           if (_isAdminBuild) return const AuthPage();
           if (!_showLogin) {
             return RoleSelectionPage(onSelect: (courier) => setState(() {
@@ -657,6 +667,8 @@ class _HomePageState extends State<HomePage> {
   int _tab = 0;
   bool _checking = false;
   bool _connected = false;
+  bool _accountLoading = true;
+  bool _accountAllowed = false;
   String _connectionMessage = 'Ulanish hali tekshirilmagan';
   late final ValueNotifier<bool> _courierMode =
       ValueNotifier<bool>(widget.initialCourierMode);
@@ -671,22 +683,26 @@ class _HomePageState extends State<HomePage> {
       final profile = await _client.from('profiles')
           .select('role, courier_enabled').eq('id', uid).single();
       if (!mounted) return;
-      final isAdmin = profile['role'] == 'admin';
+      final role = (profile['role'] ?? 'customer').toString();
+      final isAdmin = role == 'admin';
+      final roleMatches = widget.initialCourierMode
+          ? role == 'courier'
+          : role == 'customer';
+      if (!mounted) return;
       setState(() {
-        _hasCourier = profile['role'] == 'courier' ||
-            profile['courier_enabled'] == true;
+        _hasCourier = role == 'courier';
+        _accountAllowed = roleMatches;
+        _accountLoading = false;
         // Admin huquqi bo‘lmasa, yashirin Admin sahifasida qolib ketmasin.
         if (!isAdmin && _tab > 3) _tab = 0;
       });
-      _courierMode.value = widget.initialCourierMode && _hasCourier;
+      _courierMode.value = widget.initialCourierMode;
     } catch (_) {
-      // Profil yuklanmasa, mijoz ko‘rinishi saqlanadi.
+      if (mounted) setState(() {
+        _accountAllowed = false;
+        _accountLoading = false;
+      });
     }
-  }
-
-  void _setAppMode(bool courier) {
-    if (!_hasCourier) return;
-    _courierMode.value = courier;
   }
 
   Future<void> _openCreateOrder() async {
@@ -772,45 +788,35 @@ class _HomePageState extends State<HomePage> {
           ),
         ],
       ),
-      body: Column(
-        children: [
-          if (_hasCourier)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 10, 16, 4),
-              child: Card(
-                margin: EdgeInsets.zero,
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: ValueListenableBuilder<bool>(
-                          valueListenable: _courierMode,
-                          builder: (context, isCourier, _) => SegmentedButton<bool>(
-                            showSelectedIcon: false,
-                            segments: const [
-                              ButtonSegment<bool>(
-                                value: false,
-                                icon: Icon(Icons.shopping_bag_outlined),
-                                label: Text('Mijoz'),
-                              ),
-                              ButtonSegment<bool>(
-                                value: true,
-                                icon: Icon(Icons.delivery_dining),
-                                label: Text('Kuryer'),
-                              ),
-                            ],
-                            selected: {isCourier},
-                            onSelectionChanged: (selection) =>
-                                _setAppMode(selection.first),
-                          ),
+      body: _accountLoading
+          ? const Center(child: CircularProgressIndicator())
+          : !_accountAllowed
+              ? Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(Icons.lock_outline, size: 48),
+                        const SizedBox(height: 12),
+                        Text(
+                          widget.initialCourierMode
+                              ? 'Bu hisob kuryer hisobiga tegishli emas. Kuryer hisobingiz bilan kiring.'
+                              : 'Bu hisob mijoz hisobiga tegishli emas. Mijoz hisobingiz bilan kiring.',
+                          textAlign: TextAlign.center,
                         ),
-                      ),
-                    ],
+                        const SizedBox(height: 16),
+                        FilledButton.icon(
+                          onPressed: () => _client.auth.signOut(),
+                          icon: const Icon(Icons.logout),
+                          label: const Text('Hisobdan chiqish'),
+                        ),
+                      ],
+                    ),
                   ),
-                ),
-              ),
-            ),
+                )
+              : Column(
+        children: [
           Expanded(
             child: IndexedStack(
               index: _tab,
@@ -2005,40 +2011,6 @@ class _ProfilePageState extends State<ProfilePage> {
     }
   }
 
-  Future<void> _registerCourier() async {
-    if (_busy) return;
-    final nameLength = _name.text.trim().length;
-    final phoneDigits = _phone.text.replaceAll(RegExp(r'[^0-9]'), '');
-    final cityLength = _city.text.trim().length;
-    if (nameLength < 2 || nameLength > 100 ||
-        phoneDigits.length < 9 || phoneDigits.length > 15 ||
-        cityLength < 2 || cityLength > 100) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Ism va shahar 2–100 belgi, telefon esa 9–15 raqam bo‘lishi kerak.')));
-      return;
-    }
-    setState(() => _busy = true);
-    try {
-      final r = await _db.rpc('register_as_courier', params: {
-        'p_full_name': _name.text.trim(),
-        'p_phone': _phone.text.trim(),
-        'p_city': _city.text.trim(),
-      });
-      final data = Map<String, dynamic>.from(r as Map);
-      if (data['success'] != true) throw Exception('Kuryer ro‘yxati yaratilmadi');
-      _hasCourier = true;
-      widget.courierMode.value = true;
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Kuryer profili yaratildi. Endi faol holatni yoqing.')));
-      await _loadProfile();
-    } catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Ro‘yxatdan o‘tish xatosi: $e')));
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
-  }
-
   Future<void> _setAvailability(bool value) async {
     if (_busy) return;
     setState(() => _busy = true);
@@ -2072,7 +2044,7 @@ class _ProfilePageState extends State<ProfilePage> {
           title: Text(user?.email ?? 'Foydalanuvchi'),
           subtitle: Text('Hisob turi: ' + (_role == 'admin'
               ? 'Administrator'
-              : (_hasCourier || _role == 'courier') ? 'Kuryer + Mijoz' : 'Mijoz')),
+              : _role == 'courier' ? 'Kuryer' : 'Mijoz')),
         )),
         const SizedBox(height: 12),
         Card(
@@ -2180,19 +2152,7 @@ class _ProfilePageState extends State<ProfilePage> {
           padding: EdgeInsets.all(20), child: CircularProgressIndicator()))
         else if (_error != null) Card(child: Padding(
           padding: const EdgeInsets.all(14), child: Text('Profilni yuklash xatosi: $_error')))
-        else if (_role == 'customer' && !_hasCourier) ...[
-          const SizedBox(height: 14),
-          const Text('Kuryer bo‘lish',
-              style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
-          const SizedBox(height: 6),
-          const Text('Mijoz akkauntingiz saqlanadi. Kuryer xizmatlari ham shu akkauntga qo‘shiladi.'),
-          const SizedBox(height: 12),
-          FilledButton.icon(
-            onPressed: _busy ? null : _registerCourier,
-            icon: _busy ? const SizedBox(width:18,height:18,child:CircularProgressIndicator(strokeWidth:2,color:Colors.white)) : const Icon(Icons.local_shipping_outlined),
-            label: Text(_busy ? 'Saqlanmoqda...' : 'Kuryer sifatida ro‘yxatdan o‘tish'),
-            style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(50))),
-        ] else if (isCourier) ...[
+        else if (isCourier) ...[
           const SizedBox(height: 14),
           Card(child: Padding(
             padding: const EdgeInsets.all(14),
@@ -2211,16 +2171,6 @@ class _ProfilePageState extends State<ProfilePage> {
               ),
             ]),
           )),
-        ] else if (_role == 'courier' && !isCourier) ...[
-          const SizedBox(height: 14),
-          const Card(
-            child: ListTile(
-              leading: Icon(Icons.shopping_bag_outlined, color: Color(0xFF1A73E8)),
-              title: Text('Mijoz rejimi'),
-              subtitle: Text('Buyurtma berish va jo‘natmalaringizni kuzatish uchun Buyurtmalar bo‘limiga o‘ting.'),
-            ),
-          ),
-        ],
         const SizedBox(height: 18),
         OutlinedButton.icon(
           onPressed: () async { await _db.auth.signOut(); },
