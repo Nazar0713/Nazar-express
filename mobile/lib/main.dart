@@ -14,7 +14,7 @@ bool canEnterSelectedAppRole({
   required bool courierEntry,
 }) {
   final role = profileRole.trim().toLowerCase();
-  if (role == 'courier') return true;
+  if (role == 'courier') return courierEntry;
   if (role == 'customer') return !courierEntry || courierEnabled;
   return false;
 }
