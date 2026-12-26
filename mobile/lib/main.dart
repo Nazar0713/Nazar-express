@@ -1401,7 +1401,7 @@ class _OrdersPageState extends State<OrdersPage> {
               SizedBox(width: double.infinity, child: FilledButton.icon(
                 onPressed: busy ? null : () => requestDeliveryConfirmation(id),
                 icon: const Icon(Icons.check_circle_outline),
-                label: const Text('Qabul qiluvchiga topshirildi'))),
+                label: const Text('Tasdiqlash kodini so‘rash'))),
             if (isCourier && o['courier_id'] == db.auth.currentUser?.id && s == 'awaiting_confirmation')
               SizedBox(width: double.infinity, child: FilledButton.icon(
                 onPressed: busy ? null : () => confirmDelivery(id),
