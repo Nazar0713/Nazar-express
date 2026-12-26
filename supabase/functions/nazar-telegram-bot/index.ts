@@ -19,7 +19,8 @@ async function telegram(method: string, body: unknown) {
   const data = await r.json().catch(() => ({}));
   return { httpOk: r.ok, data };
 }
-const MAIN_KEYBOARD = { keyboard: [[{ text: "📦 Buyurtma yaratish" }, { text: "📋 Buyurtmalarim" }], [{ text: "🚚 Ochiq yuklar" }, { text: "❌ Bekor qilish" }]], resize_keyboard: true, is_persistent: true };
+const MAIN_KEYBOARD = { keyboard: [[{ text: "📦 Buyurtma yaratish" }, { text: "📋 Buyurtmalarim" }], [{ text: "🚚 Ochiq yuklar" }, { text: "👤 Kuryer bo‘lish" }], [{ text: "🟢 Ishga chiqish" }, { text: "⚪ Dam olish" }], [{ text: "❌ Bekor qilish" }]], resize_keyboard: true, is_persistent: true };
+const REGISTER_KEYBOARD = { keyboard: [[{ text: "📱 Telefon raqamimni yuborish", request_contact: true }]], resize_keyboard: true, one_time_keyboard: true };
 
 async function sendMessage(chatId: number, message: string, extra: Record<string, unknown> = {}) {
   const result = await telegram("sendMessage", { chat_id: chatId, text: message, ...extra });
@@ -31,6 +32,9 @@ async function rpc(name: string, args: Record<string, unknown>) {
   });
   if (!response.ok) throw new Error(`${name} RPC failed: ${response.status}`);
   return response.json();
+}
+async function runtimeSecret(name: string): Promise<string> {
+  return await rpc("get_telegram_runtime_secret", { p_name: name });
 }
 async function rest(path: string, init: RequestInit = {}) {
   const response = await fetch(`${SUPABASE_URL}/rest/v1/${path}`, {
@@ -72,6 +76,45 @@ async function redeemLinkToken(token: string, chatId: number) {
   const tokenHash = Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, "0")).join("");
   return await rpc("consume_telegram_link_token", { p_token_hash: tokenHash, p_chat_id: chatId });
 }
+async function registerTelegramUser(chatId: number, telegramUserId: number, phone: string, fullName: string) {
+  const normalizedPhone = phone.replace(/[\s()-]/g, "");
+  if (!/^\+?[1-9]\d{7,14}$/.test(normalizedPhone)) {
+    throw new Error("Telegram contact phone number is invalid.");
+  }
+  const email = `telegram-${chatId}@telegram.nazar.invalid`;
+  // Supabase Auth admin user listing is paginated. Search every page so a
+  // retry can recover the existing synthetic account even after 1,000 users.
+  let user: any;
+  for (let page = 1; page <= 1000; page++) {
+    const usersResponse = await fetch(
+      `${SUPABASE_URL}/auth/v1/admin/users?page=${page}&per_page=1000`,
+      { method: "GET", headers: HEADERS },
+    );
+    const usersPayload = await usersResponse.json().catch(() => ({}));
+    if (!usersResponse.ok || !Array.isArray(usersPayload.users)) {
+      throw new Error("Could not check existing Telegram account.");
+    }
+    user = usersPayload.users.find((item: any) => item.email === email);
+    if (user || usersPayload.users.length < 1000) break;
+    if (page === 1000) {
+      throw new Error("Telegram account lookup exceeded the safe pagination limit.");
+    }
+  }
+  if (!user) {
+    const passwordBytes = crypto.getRandomValues(new Uint8Array(32));
+    const password = Array.from(passwordBytes, b => b.toString(16).padStart(2, "0")).join("") + "aA1!";
+    const response = await fetch(`${SUPABASE_URL}/auth/v1/admin/users`, {
+      method: "POST",
+      headers: HEADERS,
+      body: JSON.stringify({ email, password, email_confirm: true, user_metadata: { full_name: fullName, phone: normalizedPhone, telegram_user_id: telegramUserId, preferred_language: "uz", registration_source: "telegram" } }),
+    });
+    const result = await response.json().catch(() => ({}));
+    if (!response.ok || !result.id) throw new Error("Telegram registration failed: " + String(result.msg ?? result.message ?? response.status));
+    user = result;
+  }
+  await rpc("telegram_bot_link_chat", { p_chat_id: chatId, p_user_id: user.id });
+  return user.id as string;
+}
 async function linkedUser(chatId: number) {
   const rows = await rest(`telegram_chat_links?telegram_chat_id=eq.${chatId}&select=user_id`);
   return rows?.[0]?.user_id as string | undefined;
@@ -105,7 +148,7 @@ async function showMyOrders(chatId: number, userId: string) {
 async function showOpenOrders(chatId: number, userId: string) {
   const p = await profile(userId);
   if (!p || (p.role !== "courier" && p.courier_enabled !== true)) {
-    return sendMessage(chatId, "Yuklarni ko‘rish uchun Nazar Express ilovasida kuryer sifatida ro‘yxatdan o‘ting.");
+    return sendMessage(chatId, "Yuklarni ko‘rish uchun bot orqali kuryerlik arizasini yuboring.");
   }
   if (p.courier_review !== "approved" || p.is_available !== true) {
     return sendMessage(chatId, "Buyurtmalarni qabul qilish uchun profilingiz tasdiqlangan va ish holatingiz faol bo‘lishi kerak.");
@@ -177,9 +220,15 @@ async function handleOrderStep(chatId: number, userId: string, current: any, raw
 }
 async function handleText(chatId: number, rawText: string) {
   const text = rawText.trim();
-  const menuCommands: Record<string, string> = { "📦 buyurtma yaratish": "/new", "📋 buyurtmalarim": "/orders", "🚚 ochiq yuklar": "/open", "❌ bekor qilish": "/cancel" };
+  const menuCommands: Record<string, string> = { "📦 buyurtma yaratish": "/new", "📋 buyurtmalarim": "/orders", "🚚 ochiq yuklar": "/open", "👤 kuryer bo‘lish": "/courier", "🟢 ishga chiqish": "/available", "⚪ dam olish": "/offline", "❌ bekor qilish": "/cancel" };
   const normalizedText = menuCommands[text.toLowerCase()] ?? text;
   const command = normalizedText.split(/\s+/, 1)[0].split("@")[0].toLowerCase();
+  if (command === "/courier") {
+    const uid = await linkedUser(chatId);
+    if (!uid) return sendMessage(chatId, "Avval ro‘yxatdan o‘ting: /start buyrug‘ini yuboring.", { reply_markup: REGISTER_KEYBOARD });
+    try { await rpc("telegram_bot_request_courier", { p_chat_id: chatId }); return sendMessage(chatId, "Kuryerlik arizangiz qabul qilindi. Administrator tasdiqlagach, ochiq yuklarni ko‘ra olasiz.", { reply_markup: MAIN_KEYBOARD }); }
+    catch { return sendMessage(chatId, "Kuryerlik arizasini yuborishda xatolik. Keyinroq urinib ko‘ring."); }
+  }
   if (command === "/start") {
     const payload = text.match(/^\/start(?:@\w+)?\s+([a-f0-9]{64})$/i)?.[1];
     if (payload) {
@@ -187,18 +236,31 @@ async function handleText(chatId: number, rawText: string) {
         const linked = await redeemLinkToken(payload, chatId);
         await sendMessage(chatId, linked === true
           ? "Telegram akkauntingiz Nazar Express hisobiga bog‘landi."
-          : "Havola yaroqsiz yoki muddati tugagan. Ilovadan yangi havola oling.", { reply_markup: MAIN_KEYBOARD });
+          : "Havola yaroqsiz yoki muddati tugagan. /start orqali ro‘yxatdan o‘ting.", { reply_markup: MAIN_KEYBOARD });
       } catch { await sendMessage(chatId, "Ulanishda xatolik. Keyinroq qayta urinib ko‘ring."); }
     } else {
-      await sendMessage(chatId, "Assalomu alaykum! Nazar Express botiga xush kelibsiz.\n\nYuk egasi buyurtma yaratishi, kuryer esa ochiq yuklarni ko‘rishi mumkin. Avval ilovadagi Profil bo‘limidan Telegram akkauntingizni bog‘lang.", { reply_markup: MAIN_KEYBOARD });
+      const uid = await linkedUser(chatId);
+      if (uid) {
+        await sendMessage(chatId, "🚚 Nazar Express xizmatiga xush kelibsiz!\n📦 Shaharlararo va viloyatlararo posilkalarni bot orqali yuboring.\n📍 Buyurtmalaringiz holatini shu yerda kuzating.", { reply_markup: MAIN_KEYBOARD });
+      } else {
+        await sendMessage(chatId, "🚚 Nazar Express xizmatiga xush kelibsiz!\n📦 Buyurtma berish uchun avval telefon raqamingizni tasdiqlang. Pastdagi tugmani bosing va o‘z raqamingizni yuboring.", { reply_markup: REGISTER_KEYBOARD });
+      }
     }
     return;
   }
-  if (command === "/help") return sendMessage(chatId, "Buyruqlar:\n/new — yuk jo‘natish\n/orders — buyurtmalarim\n/open — kuryerlar uchun ochiq yuklar\n/cancel — joriy amalni bekor qilish\n\nAvval Telegram akkauntingizni Nazar Express ilovasiga bog‘lang.", { reply_markup: MAIN_KEYBOARD });
+  if (command === "/help") return sendMessage(chatId, "Buyruqlar:\n/new — yuk jo‘natish\n/orders — buyurtmalarim\n/open — kuryerlar uchun ochiq yuklar\n/courier — kuryerlik arizasi\n/available — ishga chiqish\n/offline — dam olish\n/cancel — joriy amalni bekor qilish", { reply_markup: MAIN_KEYBOARD });
   if (command === "/cancel") { await clearSession(chatId); return sendMessage(chatId, "Joriy amal bekor qilindi."); }
 
   const userId = await linkedUser(chatId);
-  if (!userId) return sendMessage(chatId, "Avval Nazar Express ilovasidagi Profil bo‘limidan Telegram akkauntingizni bog‘lang.");
+  if (!userId) return sendMessage(chatId, "Avval /start yuborib, telefon raqamingizni ulashing.", { reply_markup: REGISTER_KEYBOARD });
+  if (command === "/available" || command === "/offline") {
+    try {
+      const result = await rpc("telegram_bot_set_availability", { p_chat_id: chatId, p_available: command === "/available" });
+      return sendMessage(chatId, result.is_available ? "Siz ishga chiqdingiz. Endi ochiq yuklarni ko‘rishingiz mumkin." : "Siz dam olish holatiga o‘tdingiz. Yangi buyurtmalar kelmaydi.", { reply_markup: MAIN_KEYBOARD });
+    } catch {
+      return sendMessage(chatId, "Bu amal faqat administrator tasdiqlagan kuryerlar uchun. Avval «Kuryer bo‘lish» orqali ariza yuboring.");
+    }
+  }
   if (command === "/new") return beginOrder(chatId, userId);
   if (command === "/orders") return showMyOrders(chatId, userId);
   if (command === "/open") return showOpenOrders(chatId, userId);
@@ -220,7 +282,7 @@ async function handleCallback(chatId: number, userId: string | undefined, data: 
     try {
       const result = await rpc("telegram_bot_accept_order", { p_chat_id: chatId, p_order_id: orderId });
       await telegram("answerCallbackQuery", { callback_query_id: callbackId, text: result.success ? "Buyurtma sizga biriktirildi." : "Buyurtma endi mavjud emas.", show_alert: true });
-      if (result.success) await sendMessage(chatId, `Buyurtma qabul qilindi. Trek-kod: ${result.tracking_code ?? "—"}\nYetkazish holatini Nazar Express ilovasidan yangilang.`);
+      if (result.success) await sendMessage(chatId, `Buyurtma qabul qilindi. Trek-kod: ${result.tracking_code ?? "—"}\nYetkazish holatini hozircha bot orqali kuzating.`);
     } catch {
       await telegram("answerCallbackQuery", { callback_query_id: callbackId, text: "Sizda bu buyurtmani qabul qilish huquqi yo‘q yoki xatolik yuz berdi.", show_alert: true });
     }
@@ -228,9 +290,20 @@ async function handleCallback(chatId: number, userId: string | undefined, data: 
 }
 
 Deno.serve(async (req: Request) => {
-  if (!BOT_TOKEN || !WEBHOOK_SECRET || !SUPABASE_URL || !SERVICE_ROLE_KEY) {
+  if (!BOT_TOKEN || !SUPABASE_URL || !SERVICE_ROLE_KEY) {
     return Response.json({ ok: false, error: "Required server secrets are missing." }, { status: 503 });
   }
+  let WEBHOOK_SECRET: string;
+  let WORKER_SECRET: string;
+  try {
+    [WEBHOOK_SECRET, WORKER_SECRET] = await Promise.all([
+      runtimeSecret("telegram_webhook_secret"),
+      runtimeSecret("telegram_worker_secret"),
+    ]);
+  } catch {
+    return Response.json({ ok: false, error: "Runtime secrets are unavailable." }, { status: 503 });
+  }
+  if (!WEBHOOK_SECRET || !WORKER_SECRET) return Response.json({ ok: false, error: "Runtime secrets are unavailable." }, { status: 503 });
   const url = new URL(req.url);
   if (req.method === "GET") return new Response("Nazar Express Telegram bot is ready.", { status: 200 });
   if (url.searchParams.get("worker") === "1") {
@@ -274,11 +347,36 @@ Deno.serve(async (req: Request) => {
     } else {
       const message = update.message;
       const chatId = message?.chat?.id;
-      const text = message?.text;
-      if (typeof chatId === "number" && typeof text === "string") await handleText(chatId, text);
+      if (typeof chatId === "number" && message?.contact) {
+        const contact = message.contact;
+        const senderId = message.from?.id;
+        if (message.chat?.type !== "private" || chatId !== senderId) {
+          await sendMessage(chatId, "Ro‘yxatdan o‘tish uchun bot bilan shaxsiy chatdan foydalaning.");
+        } else if (await linkedUser(chatId)) {
+          await sendMessage(chatId, "Siz allaqachon ro‘yxatdan o‘tgansiz.", { reply_markup: MAIN_KEYBOARD });
+        } else if (contact.user_id !== senderId) {
+          await sendMessage(chatId, "Iltimos, faqat o‘zingizning telefon raqamingizni tugma orqali yuboring.", { reply_markup: REGISTER_KEYBOARD });
+        } else {
+          try {
+            const fullName = [message.from?.first_name, message.from?.last_name].filter(Boolean).join(" ").trim() || "Telegram foydalanuvchisi";
+            await registerTelegramUser(chatId, senderId, String(contact.phone_number ?? ""), fullName);
+            await sendMessage(chatId, "Ro‘yxatdan o‘tish muvaffaqiyatli yakunlandi. Endi buyurtma yaratishingiz mumkin.", { reply_markup: MAIN_KEYBOARD });
+          } catch (error) {
+            console.error("Telegram registration failed", error);
+            await sendMessage(chatId, "Ro‘yxatdan o‘tishda xatolik yuz berdi. /start orqali qayta urinib ko‘ring.", { reply_markup: REGISTER_KEYBOARD });
+          }
+        }
+      } else {
+        const text = message?.text;
+        if (typeof chatId === "number" && typeof text === "string") await handleText(chatId, text);
+      }
     }
   } catch (error) {
     console.error("Telegram update processing failed", error);
+    try { await rpc("release_telegram_update", { p_update_id: updateId }); } catch (releaseError) {
+      console.error("Could not release failed Telegram update", releaseError);
+    }
+    return new Response("Temporary processing error", { status: 503 });
   }
   return new Response("ok", { status: 200 });
 });
