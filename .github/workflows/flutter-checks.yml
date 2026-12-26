@@ -4,6 +4,8 @@ on:
   pull_request:
     branches:
       - main
+      - fix/separate-admin-entrypoint
+      - fix/login-feedback-timeout
     paths:
       - 'mobile/**'
       - '.github/workflows/flutter-checks.yml'
