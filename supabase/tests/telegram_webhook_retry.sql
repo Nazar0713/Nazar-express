@@ -1,7 +1,7 @@
 -- Run only against a disposable/staging database after the Telegram
 -- webhook lease migration has been applied. The transaction always rolls back.
 begin;
-select set_config('request.jwt.claim.role', 'service_role', true);
+select set_config('request.jwt.claims', '{"role":"service_role"}', true);
 
 do $schema_check$
 begin
