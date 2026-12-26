@@ -1020,7 +1020,7 @@ class _OrdersPageState extends State<OrdersPage> {
       final em = <String, List<Map<String, dynamic>>>{};
       if (ids.isNotEmpty) {
         final cr = await db.from('order_contacts')
-          .select('order_id, sender_name, sender_phone, recipient_name, recipient_phone')
+          .select('order_id, sender_name, recipient_name')
           .inFilter('order_id', ids);
         for (final c in cr) { cm[c['order_id'] as String] = Map<String, dynamic>.from(c); }
         final er = await db.from('order_events')
@@ -1222,8 +1222,8 @@ class _OrdersPageState extends State<OrdersPage> {
             _OrderText(label: 'Jo‘natma', value: (o['parcel_description'] ?? '').toString()),
             if (c != null) ...[
               const Divider(),
-              _OrderText(label: 'Jo‘natuvchi', value: c['sender_name'].toString() + ' • ' + c['sender_phone'].toString()),
-              _OrderText(label: 'Qabul qiluvchi', value: c['recipient_name'].toString() + ' • ' + c['recipient_phone'].toString()),
+              _OrderText(label: 'Jo‘natuvchi', value: (c['sender_name'] ?? '—').toString()),
+              _OrderText(label: 'Qabul qiluvchi', value: (c['recipient_name'] ?? '—').toString()),
             ],
             if ((events[id] ?? []).isNotEmpty)
               ExpansionTile(
