@@ -208,10 +208,10 @@ class RoleSelectionPage extends StatelessWidget {
             Container(
               width: 64, height: 64,
               decoration: BoxDecoration(
-                color: const Color(0xFF1A73E8).withOpacity(.12),
+                color: const Color(0xFF39FF14).withOpacity(.12),
                 borderRadius: BorderRadius.circular(18),
               ),
-              child: Icon(icon, size: 34, color: const Color(0xFF1A73E8)),
+              child: Icon(icon, size: 34, color: const Color(0xFF39FF14)),
             ),
             const SizedBox(width: 18),
             Expanded(child: Column(
@@ -521,7 +521,7 @@ class _AuthPageState extends State<AuthPage> {
                         decoration: BoxDecoration(
                           color: _isError
                               ? const Color(0xFFFFEBEE)
-                              : const Color(0xFFE8F5E9),
+                              : const Color(0xFF0B3516),
                           borderRadius: BorderRadius.circular(12),
                         ),
                         child: Text(_message!),
@@ -793,7 +793,7 @@ class Dashboard extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Icon(icon, size: 30, color: const Color(0xFF1769D2)),
+                Icon(icon, size: 30, color: const Color(0xFF39FF14)),
                 const SizedBox(height: 10),
                 Text(title, style: const TextStyle(fontWeight: FontWeight.w800)),
                 const SizedBox(height: 4),
@@ -816,10 +816,10 @@ class Dashboard extends StatelessWidget {
           Container(
             padding: const EdgeInsets.all(20),
             decoration: BoxDecoration(
-              color: const Color(0xFF0B2454),
+              color: const Color(0xFFF4FFF5),
               borderRadius: BorderRadius.circular(24),
               gradient: const LinearGradient(
-                colors: [Color(0xFF0B2454), Color(0xFF1769D2)],
+                colors: [Color(0xFFF4FFF5), Color(0xFF39FF14)],
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
               ),
@@ -840,14 +840,14 @@ class Dashboard extends StatelessWidget {
                   isCourier
                     ? 'Yangi jo‘natmalarni ko‘ring, qabul qiling va mijozga yetkazing.'
                     : 'Posilka va yuklaringizni O‘zbekiston bo‘ylab yuboring.',
-                  style: const TextStyle(color: Color(0xFFE6ECF7), fontSize: 14),
+                  style: const TextStyle(color: Color(0xFF062B10), fontSize: 14),
                 ),
                 const SizedBox(height: 14),
                 FilledButton(
                   onPressed: isCourier ? onOpenOrders : onCreateOrder,
                   style: FilledButton.styleFrom(
                     backgroundColor: Colors.white,
-                    foregroundColor: const Color(0xFF0B2454),
+                    foregroundColor: const Color(0xFFF4FFF5),
                   ),
                   child: Text(isCourier ? 'Buyurtmalarni ko‘rish' : 'Buyurtma berish'),
                 ),
@@ -910,7 +910,7 @@ class Dashboard extends StatelessWidget {
           Card(
             child: ListTile(
               leading: const Icon(Icons.shield_outlined,
-                color: Color(0xFF1769D2)),
+                color: Color(0xFF39FF14)),
               title: const Text('Tez. Ishonchli. Har doim siz bilan.',
                 style: TextStyle(fontWeight: FontWeight.w700)),
               subtitle: Text(isCourier
@@ -1237,7 +1237,7 @@ class _OrdersPageState extends State<OrdersPage> {
                       dense: true,
                       contentPadding: EdgeInsets.zero,
                       leading: const Icon(Icons.check_circle_outline,
-                        color: Color(0xFF1769D2), size: 20),
+                        color: Color(0xFF39FF14), size: 20),
                       title: Text(statusText((event['status'] ?? '').toString()),
                         style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
                       subtitle: Text([
@@ -1451,7 +1451,7 @@ class _NotificationsPageState extends State<NotificationsPage> {
             child: Align(
               alignment: Alignment.centerLeft,
               child: Text('O‘qilmagan xabarlar: $unread',
-                style: const TextStyle(color: Color(0xFF1769D2),
+                style: const TextStyle(color: Color(0xFF39FF14),
                   fontWeight: FontWeight.w700)),
             ),
           ),
@@ -1487,11 +1487,11 @@ class _NotificationsPageState extends State<NotificationsPage> {
                       final item = _items[index];
                       final read = item['is_read'] == true;
                       return Card(
-                        color: read ? null : const Color(0xFFEAF2FF),
+                        color: read ? null : const Color(0xFF0B3516),
                         child: ListTile(
                           leading: Icon(
                             read ? Icons.notifications_none : Icons.notifications_active,
-                            color: read ? Colors.black54 : const Color(0xFF1769D2)),
+                            color: read ? Colors.black54 : const Color(0xFF39FF14)),
                           title: Text((item['title'] ?? 'Xabar').toString(),
                             style: TextStyle(fontWeight:
                               read ? FontWeight.w500 : FontWeight.w800)),
@@ -1507,7 +1507,7 @@ class _NotificationsPageState extends State<NotificationsPage> {
                             ],
                           ),
                           trailing: read ? null : const Icon(
-                            Icons.circle, size: 10, color: Color(0xFF1769D2)),
+                            Icons.circle, size: 10, color: Color(0xFF39FF14)),
                           onTap: read ? null : () => _markRead(item['id'].toString()),
                         ),
                       );
@@ -1559,16 +1559,16 @@ class _CreateOrderPageState extends State<CreateOrderPage> {
       decoration: InputDecoration(
         labelText: label,
         hintText: hint,
-        prefixIcon: Icon(icon, color: const Color(0xFF1769D2)),
+        prefixIcon: Icon(icon, color: const Color(0xFF39FF14)),
         filled: true,
-        fillColor: const Color(0xFFF8FAFE),
+        fillColor: const Color(0xFF001B08),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(14),
-          borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+          borderSide: const BorderSide(color: Color(0xFF176B2A)),
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(14),
-          borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+          borderSide: const BorderSide(color: Color(0xFF176B2A)),
         ),
       ),
     ),
@@ -1587,10 +1587,10 @@ class _CreateOrderPageState extends State<CreateOrderPage> {
               width: 40,
               height: 40,
               decoration: BoxDecoration(
-                color: const Color(0xFFEAF2FF),
+                color: const Color(0xFF0B3516),
                 borderRadius: BorderRadius.circular(12),
               ),
-              child: Icon(icon, color: const Color(0xFF1769D2)),
+              child: Icon(icon, color: const Color(0xFF39FF14)),
             ),
             const SizedBox(width: 12),
             Expanded(child: Column(
@@ -1671,7 +1671,7 @@ class _CreateOrderPageState extends State<CreateOrderPage> {
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(22),
               gradient: const LinearGradient(
-                colors: [Color(0xFF0B2454), Color(0xFF1769D2)],
+                colors: [Color(0xFFF4FFF5), Color(0xFF39FF14)],
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
               ),
@@ -1688,7 +1688,7 @@ class _CreateOrderPageState extends State<CreateOrderPage> {
                       fontSize: 18, fontWeight: FontWeight.w800)),
                   SizedBox(height: 4),
                   Text('Ma’lumotlarni kiriting — kuryer topamiz.',
-                    style: TextStyle(color: Color(0xFFE6ECF7))),
+                    style: TextStyle(color: Color(0xFF062B10))),
                 ],
               )),
             ]),
@@ -1757,17 +1757,17 @@ class _CreateOrderPageState extends State<CreateOrderPage> {
             padding: const EdgeInsets.all(14),
             margin: const EdgeInsets.only(bottom: 14),
             decoration: BoxDecoration(
-              color: const Color(0xFFEAF2FF),
+              color: const Color(0xFF0B3516),
               borderRadius: BorderRadius.circular(16),
             ),
             child: const Row(children: [
               Icon(Icons.verified_user_outlined,
-                color: Color(0xFF1769D2)),
+                color: Color(0xFF39FF14)),
               SizedBox(width: 10),
               Expanded(child: Text(
                 'Buyurtma ma’lumotlari xavfsiz saqlanadi. '
                 'Kuzatuv raqami buyurtma yaratilgach beriladi.',
-                style: TextStyle(fontSize: 12, color: Color(0xFF263B5C)),
+                style: TextStyle(fontSize: 12, color: Color(0xFF83C98A)),
               )),
             ]),
           ),
