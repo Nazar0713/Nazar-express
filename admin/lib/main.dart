@@ -544,7 +544,7 @@ class _AdminPageState extends State<AdminPage> with WidgetsBindingObserver {
                       child: Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Icon(Icons.circle, size: 9, color: Color(0xFF1769D2)),
+                          const Icon(Icons.circle, size: 9, color: Color(0xFF39FF14)),
                           const SizedBox(width: 8),
                           Expanded(
                             child: Column(
@@ -963,7 +963,7 @@ class _AdminPageState extends State<AdminPage> with WidgetsBindingObserver {
       child: Padding(
         padding: const EdgeInsets.all(14),
         child: Row(children: [
-          Icon(icon, size: 28, color: const Color(0xFF1769D2)),
+          Icon(icon, size: 28, color: const Color(0xFF39FF14)),
           const SizedBox(width: 12),
           Expanded(child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
