@@ -151,7 +151,7 @@ begin
   if p_user_id is null or p_user_id = (select auth.uid()) then
     raise exception 'O‘z akkauntingizni bu funksiya orqali o‘zgartira olmaysiz.';
   end if;
-  if p_staff_role not in ('admin','operator','supervisor') then
+  if p_staff_role is null or p_staff_role not in ('admin','operator','supervisor') then
     raise exception 'Lavozim noto‘g‘ri.';
   end if;
   if p_is_active is null then
@@ -183,7 +183,7 @@ begin
     v_role_before_staff := v_profile_role;
   end if;
 
-  insert into public.admin_memberships(
+  insert into public.admin_memberships as existing_membership(
     user_id,staff_role,is_active,created_by,updated_at,profile_role_before_staff
   )
   values(
@@ -194,7 +194,7 @@ begin
         is_active = excluded.is_active,
         updated_at = pg_catalog.now(),
         profile_role_before_staff = coalesce(
-          public.admin_memberships.profile_role_before_staff,
+          existing_membership.profile_role_before_staff,
           excluded.profile_role_before_staff
         );
 
