@@ -21,16 +21,8 @@ class AdminApp extends StatelessWidget {
   Widget build(BuildContext context) => MaterialApp(
     title: 'Nazar Express Admin',
     debugShowCheckedModeBanner: false,
-    theme: ThemeData(
-      colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF1A73E8)),
-      scaffoldBackgroundColor: const Color(0xFFF7F8FC),
-      useMaterial3: true,
-    ),
-    darkTheme: ThemeData(
-      brightness: Brightness.dark,
-      colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF1A73E8), brightness: Brightness.dark),
-      useMaterial3: true,
-    ),
+    theme: _adminBrandTheme(),
+    darkTheme: _adminBrandTheme(),
     home: !configured ? const _SetupPage() : const _AdminAuthGate(),
   );
 }
