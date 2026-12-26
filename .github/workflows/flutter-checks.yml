@@ -12,6 +12,7 @@ on:
   push:
     branches:
       - main
+      - test/nazar-express-integration
     paths:
       - 'mobile/**'
       - '.github/workflows/flutter-checks.yml'
@@ -58,6 +59,8 @@ jobs:
         run: flutter analyze --no-fatal-infos
 
   build-test-apks:
+    if: ${{ vars.STAGING_SUPABASE_URL != '' && vars.STAGING_SUPABASE_PUBLISHABLE_KEY != '' && !contains(vars.STAGING_SUPABASE_URL, 'gngzbkqmgmouelsvtjqo') }}
+    environment: staging
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -83,8 +86,8 @@ jobs:
       - name: Build customer and courier test APK
         working-directory: mobile
         env:
-          SUPABASE_URL: ${{ vars.SUPABASE_URL }}
-          SUPABASE_PUBLISHABLE_KEY: ${{ vars.SUPABASE_PUBLISHABLE_KEY }}
+          SUPABASE_URL: ${{ vars.STAGING_SUPABASE_URL }}
+          SUPABASE_PUBLISHABLE_KEY: ${{ vars.STAGING_SUPABASE_PUBLISHABLE_KEY }}
         run: |
           flutter build apk --debug \
             --dart-define=ADMIN_APP=false \
