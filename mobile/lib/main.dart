@@ -24,6 +24,20 @@ Future<void> main() async {
   runApp(NazarExpressApp(configured: configured));
 }
 
+/// Determines whether a signed-in profile may enter the externally selected app area.
+/// Courier profiles retain customer access; customer profiles with courier access
+/// may enter either area. Staff and unknown roles are rejected here.
+bool canEnterSelectedAppRole({
+  required String profileRole,
+  required bool courierEnabled,
+  required bool courierEntry,
+}) {
+  final role = profileRole.trim().toLowerCase();
+  if (role == 'courier') return true;
+  if (role == 'customer') return !courierEntry || courierEnabled;
+  return false;
+}
+
 ThemeMode _themeModeFromString(String? value) {
   switch (value) {
     case 'light':
@@ -164,6 +178,16 @@ class _AuthGateState extends State<AuthGate> {
       stream: auth.onAuthStateChange,
       builder: (context, snapshot) {
         if (auth.currentSession == null) {
+          if (snapshot.data?.event == AuthChangeEvent.signedOut && _showLogin) {
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              if (mounted && _showLogin) {
+                setState(() {
+                  _showLogin = false;
+                  _courierEntry = false;
+                });
+              }
+            });
+          }
           if (_isAdminBuild) return const AuthPage();
           if (!_showLogin) {
             return RoleSelectionPage(onSelect: (courier) => setState(() {
@@ -538,6 +562,15 @@ class _AuthPageState extends State<AuthPage> {
                       textAlign: TextAlign.center,
                       style: const TextStyle(fontSize: 19),
                     ),
+                    if (widget.courierEntry) ...[
+                      const SizedBox(height: 14),
+                      const Text(
+                        'Yangi kuryer bo‘lsangiz, avval Mijoz bo‘limidan hisob yarating. '
+                        'Keyin Profil bo‘limida “Kuryer sifatida ro‘yxatdan o‘tish” orqali '
+                        'ariza yuboring. Ariza tasdiqlangach, hisobdan chiqib Kuryer bo‘limini tanlang.',
+                        textAlign: TextAlign.center,
+                      ),
+                    ],
                     const SizedBox(height: 26),
                     TextFormField(
                       controller: _email,
@@ -602,7 +635,7 @@ class _AuthPageState extends State<AuthPage> {
                             )
                           : Text(_isRegister ? 'Ro‘yxatdan o‘tish' : 'Kirish'),
                     ),
-                    if (!_isAdminBuild) TextButton(
+                    if (!_isAdminBuild && !widget.courierEntry) TextButton(
                       onPressed: _busy
                           ? null
                           : () => setState(() {
@@ -657,36 +690,45 @@ class _HomePageState extends State<HomePage> {
   int _tab = 0;
   bool _checking = false;
   bool _connected = false;
+  bool _accountLoading = true;
+  bool _accountAllowed = false;
   String _connectionMessage = 'Ulanish hali tekshirilmagan';
   late final ValueNotifier<bool> _courierMode =
       ValueNotifier<bool>(widget.initialCourierMode);
-  bool _hasCourier = false;
 
   SupabaseClient get _client => Supabase.instance.client;
 
   Future<void> _loadAccountMode() async {
     try {
       final uid = _client.auth.currentUser?.id;
-      if (uid == null) return;
+      if (uid == null) {
+        if (mounted) setState(() => _accountLoading = false);
+        return;
+      }
       final profile = await _client.from('profiles')
           .select('role, courier_enabled').eq('id', uid).single();
       if (!mounted) return;
-      final isAdmin = profile['role'] == 'admin';
+      final role = (profile['role'] ?? '').toString();
+      final isAdmin = role == 'admin';
+      final roleMatches = canEnterSelectedAppRole(
+        profileRole: role,
+        courierEnabled: profile['courier_enabled'] == true,
+        courierEntry: widget.initialCourierMode,
+      );
+      if (!mounted) return;
       setState(() {
-        _hasCourier = profile['role'] == 'courier' ||
-            profile['courier_enabled'] == true;
+        _accountAllowed = roleMatches;
+        _accountLoading = false;
         // Admin huquqi bo‘lmasa, yashirin Admin sahifasida qolib ketmasin.
         if (!isAdmin && _tab > 3) _tab = 0;
       });
-      _courierMode.value = widget.initialCourierMode && _hasCourier;
+      _courierMode.value = widget.initialCourierMode;
     } catch (_) {
-      // Profil yuklanmasa, mijoz ko‘rinishi saqlanadi.
+      if (mounted) setState(() {
+        _accountAllowed = false;
+        _accountLoading = false;
+      });
     }
-  }
-
-  void _setAppMode(bool courier) {
-    if (!_hasCourier) return;
-    _courierMode.value = courier;
   }
 
   Future<void> _openCreateOrder() async {
@@ -772,45 +814,35 @@ class _HomePageState extends State<HomePage> {
           ),
         ],
       ),
-      body: Column(
-        children: [
-          if (_hasCourier)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 10, 16, 4),
-              child: Card(
-                margin: EdgeInsets.zero,
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: ValueListenableBuilder<bool>(
-                          valueListenable: _courierMode,
-                          builder: (context, isCourier, _) => SegmentedButton<bool>(
-                            showSelectedIcon: false,
-                            segments: const [
-                              ButtonSegment<bool>(
-                                value: false,
-                                icon: Icon(Icons.shopping_bag_outlined),
-                                label: Text('Mijoz'),
-                              ),
-                              ButtonSegment<bool>(
-                                value: true,
-                                icon: Icon(Icons.delivery_dining),
-                                label: Text('Kuryer'),
-                              ),
-                            ],
-                            selected: {isCourier},
-                            onSelectionChanged: (selection) =>
-                                _setAppMode(selection.first),
-                          ),
+      body: _accountLoading
+          ? const Center(child: CircularProgressIndicator())
+          : !_accountAllowed
+              ? Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(Icons.lock_outline, size: 48),
+                        const SizedBox(height: 12),
+                        Text(
+                          widget.initialCourierMode
+                              ? 'Bu hisob kuryer hisobiga tegishli emas. Kuryer hisobingiz bilan kiring.'
+                              : 'Bu hisob mijoz hisobiga tegishli emas. Mijoz hisobingiz bilan kiring.',
+                          textAlign: TextAlign.center,
                         ),
-                      ),
-                    ],
+                        const SizedBox(height: 16),
+                        FilledButton.icon(
+                          onPressed: () => _client.auth.signOut(),
+                          icon: const Icon(Icons.logout),
+                          label: const Text('Hisobdan chiqish'),
+                        ),
+                      ],
+                    ),
                   ),
-                ),
-              ),
-            ),
+                )
+              : Column(
+        children: [
           Expanded(
             child: IndexedStack(
               index: _tab,
@@ -833,7 +865,8 @@ class _HomePageState extends State<HomePage> {
           ),
         ],
       ),
-      bottomNavigationBar: NavigationBar(
+      bottomNavigationBar: _accountAllowed && !_accountLoading
+          ? NavigationBar(
         selectedIndex: _tab,
         onDestinationSelected: (value) => setState(() => _tab = value),
         destinations: [
@@ -858,7 +891,8 @@ class _HomePageState extends State<HomePage> {
               selectedIcon: Icon(Icons.map),
               label: 'Xarita'),
         ],
-      ),
+      )
+          : null,
     );
   }
 }
@@ -2027,9 +2061,8 @@ class _ProfilePageState extends State<ProfilePage> {
       final data = Map<String, dynamic>.from(r as Map);
       if (data['success'] != true) throw Exception('Kuryer ro‘yxati yaratilmadi');
       _hasCourier = true;
-      widget.courierMode.value = true;
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Kuryer profili yaratildi. Endi faol holatni yoqing.')));
+        const SnackBar(content: Text('Kuryer profili yaratildi. Endi hisobdan chiqing va tashqi oynadan Kuryer bo‘limini tanlang.')));
       await _loadProfile();
     } catch (e) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(
@@ -2072,7 +2105,7 @@ class _ProfilePageState extends State<ProfilePage> {
           title: Text(user?.email ?? 'Foydalanuvchi'),
           subtitle: Text('Hisob turi: ' + (_role == 'admin'
               ? 'Administrator'
-              : (_hasCourier || _role == 'courier') ? 'Kuryer + Mijoz' : 'Mijoz')),
+              : _role == 'courier' ? 'Kuryer' : 'Mijoz')),
         )),
         const SizedBox(height: 12),
         Card(
@@ -2185,7 +2218,7 @@ class _ProfilePageState extends State<ProfilePage> {
           const Text('Kuryer bo‘lish',
               style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
           const SizedBox(height: 6),
-          const Text('Mijoz akkauntingiz saqlanadi. Kuryer xizmatlari ham shu akkauntga qo‘shiladi.'),
+          const Text('Kuryer sifatida ro‘yxatdan o‘tish uchun ma’lumotlaringizni yuboring. Kuryer bo‘limiga kirish uchun hisobdan chiqib, tashqi tanlovdan Kuryer ni tanlang.'),
           const SizedBox(height: 12),
           FilledButton.icon(
             onPressed: _busy ? null : _registerCourier,
@@ -2211,15 +2244,6 @@ class _ProfilePageState extends State<ProfilePage> {
               ),
             ]),
           )),
-        ] else if (_role == 'courier' && !isCourier) ...[
-          const SizedBox(height: 14),
-          const Card(
-            child: ListTile(
-              leading: Icon(Icons.shopping_bag_outlined, color: Color(0xFF1A73E8)),
-              title: Text('Mijoz rejimi'),
-              subtitle: Text('Buyurtma berish va jo‘natmalaringizni kuzatish uchun Buyurtmalar bo‘limiga o‘ting.'),
-            ),
-          ),
         ],
         const SizedBox(height: 18),
         OutlinedButton.icon(
