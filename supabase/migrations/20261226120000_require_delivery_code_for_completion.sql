@@ -52,6 +52,19 @@ begin
     + pg_catalog.get_byte(v_bytes, 3)::bigint;
   v_code := pg_catalog.lpad((v_number % 10000)::text, 4, '0');
 
+  -- Do not let repeated requests reset the five-attempt guessing limit.
+  -- An active code (including one whose attempts are exhausted) remains valid
+  -- or locked until expiry; only then may a fresh code be issued.
+  if exists (
+    select 1
+      from public.delivery_codes dc
+     where dc.order_id = p_order_id
+       and dc.consumed_at is null
+       and dc.expires_at > pg_catalog.now()
+  ) then
+    raise exception 'Tasdiqlash kodi hali amal qiladi yoki urinishlar limiti tugagan. Keyinroq qayta urinib ko‘ring.';
+  end if;
+
   delete from public.delivery_codes where order_id = p_order_id;
   insert into public.delivery_codes(order_id, code_hash, expires_at, attempts, consumed_at)
   values (
