@@ -116,3 +116,24 @@ Do not merge PR #18 or apply its migration to production until:
 3. Flutter analyzer and automated tests pass.
 4. Android customer, courier, operator, supervisor, and admin flows are manually verified.
 5. The migration is confirmed to preserve order creation and existing admin workflows.
+
+
+## Customer-controlled delivery confirmation preference (test-branch change, 2026-12-26)
+
+- The 4-digit recipient confirmation option is OFF by default for new profiles.
+- Customers can turn it on or off from the Profile screen; the preference is saved server-side.
+- The order-creation RPC reads the saved preference and snapshots it into `orders.requires_delivery_code`. Changing the profile preference later affects only new orders, not existing ones.
+- The legacy 8-character code is no longer generated or displayed at order creation. When confirmation is enabled, the assigned approved courier requests a fresh 4-digit code after the order is in transit; the code is sent to the customer's own notification.
+- When confirmation is disabled for an order, only the assigned approved courier can complete it through `complete_delivery_without_code`, and only from `in_transit`. The generic status RPC cannot bypass either path.
+- Existing non-terminal orders with legacy delivery-code rows are migrated to require confirmation; their old active codes are cleared so a fresh 4-digit code can be issued when the courier reaches the delivery step.
+
+Additional tests still required on an isolated Supabase database:
+- New profile preference defaults to false.
+- A customer can enable and disable only their own preference; anonymous callers and staff/admin accounts are denied.
+- Order creation snapshots true/false correctly and never returns a plaintext delivery code.
+- Changing the profile setting after order creation does not change the stored order setting.
+- Enabled orders reject code-free completion and accept only a valid, unexpired 4-digit code.
+- Disabled orders reject code requests and code confirmation, and allow only the assigned approved courier to complete from `in_transit`.
+- A courier cannot complete another courier's order, complete a deleted order, or use generic status advancement to bypass either policy.
+
+No Supabase staging database is available. The migration and Flutter changes have only been checked by GitHub CI so far; no database migration has been applied and no Android device test has been completed.
