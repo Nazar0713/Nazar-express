@@ -68,7 +68,7 @@ declare
   v_existing_status text;
   v_claimed boolean := false;
 begin
-  if coalesce(auth.role(), '') <> 'service_role' then
+  if coalesce(auth.jwt()->>'role', '') <> 'service_role' then
     raise exception 'service role required' using errcode = '42501';
   end if;
 
@@ -129,7 +129,7 @@ security definer
 set search_path = ''
 as $function$
 begin
-  if coalesce(auth.role(), '') <> 'service_role' then
+  if coalesce(auth.jwt()->>'role', '') <> 'service_role' then
     raise exception 'service role required' using errcode = '42501';
   end if;
 
@@ -160,7 +160,7 @@ security definer
 set search_path = ''
 as $function$
 begin
-  if coalesce(auth.role(), '') <> 'service_role' then
+  if coalesce(auth.jwt()->>'role', '') <> 'service_role' then
     raise exception 'service role required' using errcode = '42501';
   end if;
 
