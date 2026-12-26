@@ -10,6 +10,7 @@ on:
   push:
     branches:
       - main
+      - integration/ui-role-consolidation
     paths:
       - 'mobile/**'
       - '.github/workflows/flutter-checks.yml'
@@ -46,3 +47,112 @@ jobs:
       - name: Run Flutter tests
         working-directory: mobile
         run: flutter test
+
+  # Environment-scoped vars are checked after the staging environment is attached.
+  build-test-apks:
+    environment: staging
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verify isolated staging Supabase configuration
+        id: staging-config
+        env:
+          STAGING_SUPABASE_URL: ${{ vars.STAGING_SUPABASE_URL }}
+          STAGING_SUPABASE_PUBLISHABLE_KEY: ${{ vars.STAGING_SUPABASE_PUBLISHABLE_KEY }}
+        shell: bash
+        run: |
+          configured=true
+          if [[ -z "$STAGING_SUPABASE_URL" || -z "$STAGING_SUPABASE_PUBLISHABLE_KEY" ]]; then
+            echo "::warning::APK builds skipped: set STAGING_SUPABASE_URL and STAGING_SUPABASE_PUBLISHABLE_KEY in the staging Environment."
+            configured=false
+          elif [[ "$STAGING_SUPABASE_URL" != https://* ]]; then
+            echo "::warning::APK builds skipped: STAGING_SUPABASE_URL must use HTTPS."
+            configured=false
+          elif [[ "$STAGING_SUPABASE_URL" == *gngzbkqmgmouelsvtjqo* ]]; then
+            echo "::warning::APK builds blocked: the configured URL matches the known production Supabase project."
+            configured=false
+          fi
+          echo "configured=$configured" >> "$GITHUB_OUTPUT"
+
+      - name: Checkout repository
+        if: steps.staging-config.outputs.configured == 'true'
+        uses: actions/checkout@v4
+
+      - name: Setup Flutter
+        if: steps.staging-config.outputs.configured == 'true'
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Generate Android project files if missing
+        if: steps.staging-config.outputs.configured == 'true'
+        working-directory: mobile
+        run: |
+          if [ ! -d android ]; then
+            flutter create --platforms=android --project-name nazar_express_mobile .
+          fi
+
+      - name: Install dependencies
+        if: steps.staging-config.outputs.configured == 'true'
+        working-directory: mobile
+        run: flutter pub get
+
+      - name: Build customer and courier test APK
+        if: steps.staging-config.outputs.configured == 'true'
+        working-directory: mobile
+        env:
+          SUPABASE_URL: ${{ vars.STAGING_SUPABASE_URL }}
+          SUPABASE_PUBLISHABLE_KEY: ${{ vars.STAGING_SUPABASE_PUBLISHABLE_KEY }}
+        run: |
+          flutter build apk --debug \
+            --dart-define=ADMIN_APP=false \
+            --dart-define="SUPABASE_URL=${SUPABASE_URL}" \
+            --dart-define="SUPABASE_PUBLISHABLE_KEY=${SUPABASE_PUBLISHABLE_KEY}"
+
+      - name: Upload customer and courier test APK
+        if: steps.staging-config.outputs.configured == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: nazar-express-customer-courier-test-apk
+          path: mobile/build/app/outputs/flutter-apk/app-debug.apk
+          if-no-files-found: error
+
+      - name: Configure separate administrator app identity
+        if: steps.staging-config.outputs.configured == 'true'
+        working-directory: mobile
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          gradle = Path("android/app/build.gradle.kts")
+          text = gradle.read_text(encoding="utf-8")
+          updated, count = re.subn(
+            r'applicationId\s*=\s*"[^"]+"',
+            'applicationId = "com.example.nazar_express_admin"',
+            text,
+            count=1,
+          )
+          if count != 1:
+            raise SystemExit("Could not safely set administrator applicationId.")
+          gradle.write_text(updated, encoding="utf-8")
+          PY
+
+      - name: Build administrator test APK
+        if: steps.staging-config.outputs.configured == 'true'
+        working-directory: mobile
+        env:
+          SUPABASE_URL: ${{ vars.STAGING_SUPABASE_URL }}
+          SUPABASE_PUBLISHABLE_KEY: ${{ vars.STAGING_SUPABASE_PUBLISHABLE_KEY }}
+        run: |
+          flutter build apk --debug \
+            --dart-define=ADMIN_APP=true \
+            --dart-define="SUPABASE_URL=${SUPABASE_URL}" \
+            --dart-define="SUPABASE_PUBLISHABLE_KEY=${SUPABASE_PUBLISHABLE_KEY}"
+
+      - name: Upload administrator test APK
+        if: steps.staging-config.outputs.configured == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: nazar-express-admin-test-apk
+          path: mobile/build/app/outputs/flutter-apk/app-debug.apk
+          if-no-files-found: error
