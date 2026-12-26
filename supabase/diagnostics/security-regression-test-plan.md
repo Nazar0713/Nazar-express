@@ -56,3 +56,17 @@ Also perform an Android device test for customer and courier flows after the dev
 - Flutter CI for commit `7f1abf6bcf9bfef7bf4c0b6d2bed7b56d2bad507`: passed; rerun required after subsequent Admin RPC integration.
 - Supabase migration execution and role-based integration tests: pending a separately approved development branch.
 - Android device test: pending.
+
+
+## 5. Customer and courier role separation
+
+Use one customer profile, one courier profile, and staff/unknown-role test sessions.
+
+- A customer can enter the customer app.
+- A customer with courier access can enter the courier area only when the courier entry is selected.
+- A courier can enter the courier app but cannot enter the customer app.
+- Staff and unknown roles cannot enter either customer or courier app.
+- Calling `create_order(...)` as a courier is rejected by the database, even if the client UI is bypassed.
+- Calling `set_delivery_code_preference(...)` as a courier is rejected by the database.
+- A customer can create orders and change their delivery-code preference.
+- Confirm role matching remains case-insensitive and ignores surrounding whitespace.
