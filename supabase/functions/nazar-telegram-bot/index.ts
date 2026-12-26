@@ -1,5 +1,5 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
-import { webhookProcessingFailure } from "./webhook_retry.ts";
+import { claimWebhookUpdate, completeWebhookUpdate, webhookClaimResponse, webhookCompletionFailure, webhookProcessingFailure } from "./webhook_retry.ts";
 
 const BOT_TOKEN = Deno.env.get("TELEGRAM_BOT_TOKEN") ?? "";
 const WEBHOOK_SECRET = Deno.env.get("TELEGRAM_WEBHOOK_SECRET") ?? "";
@@ -68,9 +68,6 @@ async function deliverOutboxBatch() {
     }
   }
   return { claimed: rows?.length ?? 0, sent, retried };
-}
-async function claimWebhookUpdate(updateId: number) {
-  return await rpc("claim_telegram_update", { p_update_id: updateId }) === true;
 }
 async function redeemLinkToken(token: string, chatId: number) {
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(token));
@@ -309,12 +306,17 @@ Deno.serve(async (req: Request) => {
   try { update = await req.json(); } catch { return new Response("Invalid JSON", { status: 400 }); }
   const updateId = update?.update_id;
   if (!Number.isSafeInteger(updateId) || updateId <= 0) return new Response("Invalid update id", { status: 400 });
+  let claim;
   try {
-    const claimed = await claimWebhookUpdate(updateId);
-    if (!claimed) return new Response("ok", { status: 200 });
-  } catch {
+    claim = await claimWebhookUpdate(updateId, rpc);
+  } catch (error) {
+    console.error("Telegram update claim failed", error);
     return new Response("Temporary processing error", { status: 503 });
   }
+  const claimResponse = webhookClaimResponse(claim);
+  if (claimResponse) return claimResponse;
+  if (claim.status !== "claimed") return new Response("Temporary processing error", { status: 503 });
+
   try {
     if (update.callback_query) {
       const query = update.callback_query;
@@ -345,7 +347,17 @@ Deno.serve(async (req: Request) => {
     }
   } catch (error) {
     console.error("Telegram update processing failed", error);
-    return await webhookProcessingFailure(updateId, rpc);
+    return await webhookProcessingFailure(updateId, claim.claim_token, rpc);
   }
+
+  try {
+    const completed = await completeWebhookUpdate(updateId, claim.claim_token, rpc);
+    if (!completed) {
+      return webhookCompletionFailure(updateId, new Error("Completion RPC returned false"));
+    }
+  } catch (error) {
+    return webhookCompletionFailure(updateId, error);
+  }
+
   return new Response("ok", { status: 200 });
 });
