@@ -1,4 +1,5 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
+import { webhookProcessingFailure } from "./webhook_retry.ts";
 
 const BOT_TOKEN = Deno.env.get("TELEGRAM_BOT_TOKEN") ?? "";
 const WEBHOOK_SECRET = Deno.env.get("TELEGRAM_WEBHOOK_SECRET") ?? "";
@@ -344,13 +345,7 @@ Deno.serve(async (req: Request) => {
     }
   } catch (error) {
     console.error("Telegram update processing failed", error);
-    try {
-      await rpc("release_telegram_update", { p_update_id: updateId });
-    } catch (releaseError) {
-      console.error("Could not release failed Telegram update", releaseError);
-    }
-    // A non-2xx response asks Telegram to retry the webhook update.
-    return new Response("Temporary processing error", { status: 503 });
+    return await webhookProcessingFailure(updateId, rpc);
   }
   return new Response("ok", { status: 200 });
 });
