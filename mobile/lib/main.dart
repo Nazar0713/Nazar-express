@@ -1122,7 +1122,7 @@ class _OrdersPageState extends State<OrdersPage> {
       final em = <String, List<Map<String, dynamic>>>{};
       if (ids.isNotEmpty) {
         final cr = await db.from('order_contacts')
-          .select('order_id, sender_name, sender_phone, recipient_name, recipient_phone')
+          .select('order_id, sender_name, recipient_name')
           .inFilter('order_id', ids);
         for (final c in cr) { cm[c['order_id'] as String] = Map<String, dynamic>.from(c); }
         final er = await db.from('order_events')
@@ -1179,6 +1179,34 @@ class _OrdersPageState extends State<OrdersPage> {
     }
   }
 
+  Future<void> requestDeliveryConfirmation(String id) async {
+    if (busy) return;
+    setState(() => busy = true);
+    try {
+      final result = await db.rpc('request_delivery_confirmation', params: {
+        'p_order_id': id,
+      });
+      final data = Map<String, dynamic>.from(result as Map);
+      if (data['success'] != true) {
+        throw Exception((data['message'] ?? 'Yetkazish tasdig‘i so‘ralmadi').toString());
+      }
+      final message = data['status'] == 'completed'
+          ? 'Buyurtma yetkazildi va yakunlandi.'
+          : '4 xonali tasdiqlash kodi mijozga yuborildi.';
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+      }
+      await load();
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Yetkazishni tasdiqlash xatosi: $e')));
+      }
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
+  }
+
   Future<void> confirmDelivery(String id) async {
     if (busy) return;
     final codeController = TextEditingController();
@@ -1192,8 +1220,9 @@ class _OrdersPageState extends State<OrdersPage> {
           textCapitalization: TextCapitalization.characters,
           maxLength: 8,
           decoration: const InputDecoration(
-            labelText: 'Qabul qiluvchining 8 belgili kodi',
-            hintText: 'Masalan: 1A2B3C4D',
+            labelText: 'Qabul qiluvchining 4 xonali kodi',
+            hintText: 'Masalan: 1234',
+            helperText: 'Eski buyurtmalarda 8 belgili kod ham uchrashi mumkin.',
           ),
         ),
         actions: [
@@ -1324,8 +1353,8 @@ class _OrdersPageState extends State<OrdersPage> {
             _OrderText(label: 'Jo‘natma', value: (o['parcel_description'] ?? '').toString()),
             if (c != null) ...[
               const Divider(),
-              _OrderText(label: 'Jo‘natuvchi', value: c['sender_name'].toString() + ' • ' + c['sender_phone'].toString()),
-              _OrderText(label: 'Qabul qiluvchi', value: c['recipient_name'].toString() + ' • ' + c['recipient_phone'].toString()),
+              _OrderText(label: 'Jo‘natuvchi', value: (c['sender_name'] ?? '').toString()),
+              _OrderText(label: 'Qabul qiluvchi', value: (c['recipient_name'] ?? '').toString()),
             ],
             if ((events[id] ?? []).isNotEmpty)
               ExpansionTile(
@@ -1376,7 +1405,7 @@ class _OrdersPageState extends State<OrdersPage> {
                 label: const Text('Yo‘lga chiqdi'))),
             if (isCourier && o['courier_id'] == db.auth.currentUser?.id && s == 'in_transit')
               SizedBox(width: double.infinity, child: FilledButton.icon(
-                onPressed: busy ? null : () => advanceStatus(id, 'awaiting_confirmation'),
+                onPressed: busy ? null : () => requestDeliveryConfirmation(id),
                 icon: const Icon(Icons.check_circle_outline),
                 label: const Text('Qabul qiluvchiga topshirildi'))),
             if (isCourier && o['courier_id'] == db.auth.currentUser?.id && s == 'awaiting_confirmation')
@@ -1744,9 +1773,7 @@ class _CreateOrderPageState extends State<CreateOrderPage> {
             SelectableText(data['tracking_code'].toString(),
               style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 18)),
             const SizedBox(height: 14),
-            const Text('Qabul qiluvchiga yetkazish tasdiqlash kodini bering:'),
-            SelectableText((data['delivery_code'] ?? '').toString(),
-              style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 20, letterSpacing: 2)),
+            const Text('Agar mijoz kodni yoqqan bo‘lsa, 4 xonali tasdiqlash kodi topshirish vaqtida yuboriladi.'),
           ],
         ),
         actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Yopish'))]));
@@ -1910,6 +1937,7 @@ class _ProfilePageState extends State<ProfilePage> {
   bool _loading = true;
   bool _busy = false;
   bool _available = false;
+  bool _deliveryCodeEnabled = false;
   bool _hasCourier = false;
   String _role = 'customer';
   String _review = 'pending';
@@ -1936,7 +1964,7 @@ class _ProfilePageState extends State<ProfilePage> {
     try {
       final uid = _db.auth.currentUser!.id;
       final p = await _db.from('profiles')
-          .select('role, courier_enabled, full_name, phone, city, courier_review, is_available')
+          .select('role, courier_enabled, full_name, phone, city, courier_review, is_available, delivery_code_enabled')
           .eq('id', uid).single();
       if (!mounted) return;
       setState(() {
@@ -1944,6 +1972,7 @@ class _ProfilePageState extends State<ProfilePage> {
         _hasCourier = _role == 'courier' || p['courier_enabled'] == true;
         _review = (p['courier_review'] ?? 'pending').toString();
         _available = p['is_available'] == true;
+        _deliveryCodeEnabled = p['delivery_code_enabled'] == true;
         _name.text = (p['full_name'] ?? '').toString();
         _phone.text = (p['phone'] ?? '').toString();
         _city.text = (p['city'] ?? '').toString();
@@ -2047,11 +2076,40 @@ class _ProfilePageState extends State<ProfilePage> {
       if (mounted) setState(() => _available = value);
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(
         content: Text(value
-          ? 'Siz faol kuryersiz. Ochiq buyurtmalar ko‘rinadi.'
+          ? (_review == 'approved'
+              ? 'Siz faol kuryersiz. Ochiq buyurtmalar ko‘rinadi.'
+              : 'Faollik saqlandi. Buyurtmalar tasdiqlangandan keyin ko‘rinadi.')
           : 'Kuryer faoliyati vaqtincha to‘xtatildi.')));
     } catch (e) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('Holatni o‘zgartirish xatosi: $e')));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _setDeliveryCodePreference(bool value) async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    try {
+      final result = await _db.rpc('set_delivery_code_preference', params: {
+        'p_enabled': value,
+      });
+      final data = Map<String, dynamic>.from(result as Map);
+      if (data['success'] != true) throw Exception('Sozlama saqlanmadi');
+      if (mounted) {
+        setState(() => _deliveryCodeEnabled = value);
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(value
+              ? 'Yangi buyurtmalar uchun 4 xonali kod yoqildi.'
+              : 'Yangi buyurtmalar uchun kod o‘chirildi.'),
+        ));
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Kod sozlamasini saqlash xatosi: $e')));
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -2108,6 +2166,19 @@ class _ProfilePageState extends State<ProfilePage> {
             ),
           ),
         ),
+        if (!_loading && _error == null && _role != 'admin') ...[
+          const SizedBox(height: 12),
+          Card(
+            child: SwitchListTile(
+              contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+              secondary: const Icon(Icons.password_outlined),
+              title: const Text('4 xonali yetkazish kodi'),
+              subtitle: const Text('Yoqilsa, yangi buyurtma topshirilganda qabul qiluvchi kod bilan tasdiqlaydi.'),
+              value: _deliveryCodeEnabled,
+              onChanged: _busy ? null : _setDeliveryCodePreference,
+            ),
+          ),
+        ],
         if (!_loading && _error == null) ...[
           const SizedBox(height: 14),
           Card(
@@ -2201,11 +2272,15 @@ class _ProfilePageState extends State<ProfilePage> {
               const SizedBox(height: 8),
               Text('Ko‘rib chiqish holati: ' + (_review == 'approved' ? 'Tasdiqlangan' : _review == 'rejected' ? 'Rad etilgan' : 'Kutilmoqda')),
               const SizedBox(height: 6),
-              const Text('Ochiq buyurtmalarni ko‘rish va qabul qilish uchun faol holatni yoqing. Administrator tasdig‘i kutilayotgan bo‘lsa ham faol kuryer buyurtmalarni ko‘ra oladi.'),
+              const Text('Ochiq buyurtmalarni faqat administrator tasdiqlagan va faol kuryerlar ko‘ra oladi.'),
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
                 title: const Text('Kuryer faol'),
-                subtitle: Text(_available ? 'Ochiq buyurtmalarni qabul qilishingiz mumkin' : 'Hozir buyurtmalar ko‘rinmaydi'),
+                subtitle: Text(_available
+                    ? (_review == 'approved'
+                        ? 'Ochiq buyurtmalarni ko‘rishingiz mumkin'
+                        : 'Tasdiq kutilmoqda — buyurtmalar hozircha ko‘rinmaydi')
+                    : 'Hozir buyurtmalar ko‘rinmaydi'),
                 value: _available,
                 onChanged: _busy ? null : _setAvailability,
               ),
