@@ -37,17 +37,9 @@ void main() {
       );
     });
 
-    test('courier can enter either selected area', () {
-      for (final courierEntry in [false, true]) {
-        expect(
-          canEnterSelectedAppRole(
-            profileRole: 'courier',
-            courierEnabled: false,
-            courierEntry: courierEntry,
-          ),
-          isTrue,
-        );
-      }
+    test('courier can enter courier area but not customer area', () {
+      expect(canEnterSelectedAppRole(profileRole: 'courier', courierEnabled: false, courierEntry: true), isTrue);
+      expect(canEnterSelectedAppRole(profileRole: 'courier', courierEnabled: false, courierEntry: false), isFalse);
     });
 
     test('staff and unknown roles cannot enter client or courier apps', () {
