@@ -82,12 +82,24 @@ async function registerTelegramUser(chatId: number, telegramUserId: number, phon
     throw new Error("Telegram contact phone number is invalid.");
   }
   const email = `telegram-${chatId}@telegram.nazar.invalid`;
-  const usersResponse = await fetch(`${SUPABASE_URL}/auth/v1/admin/users?page=1&per_page=1000`, {
-    method: "GET", headers: HEADERS,
-  });
-  const usersPayload = await usersResponse.json().catch(() => ({}));
-  if (!usersResponse.ok) throw new Error("Could not check existing Telegram account.");
-  let user = (usersPayload.users ?? []).find((item: any) => item.email === email);
+  // Supabase Auth admin user listing is paginated. Search every page so a
+  // retry can recover the existing synthetic account even after 1,000 users.
+  let user: any;
+  for (let page = 1; page <= 1000; page++) {
+    const usersResponse = await fetch(
+      `${SUPABASE_URL}/auth/v1/admin/users?page=${page}&per_page=1000`,
+      { method: "GET", headers: HEADERS },
+    );
+    const usersPayload = await usersResponse.json().catch(() => ({}));
+    if (!usersResponse.ok || !Array.isArray(usersPayload.users)) {
+      throw new Error("Could not check existing Telegram account.");
+    }
+    user = usersPayload.users.find((item: any) => item.email === email);
+    if (user || usersPayload.users.length < 1000) break;
+    if (page === 1000) {
+      throw new Error("Telegram account lookup exceeded the safe pagination limit.");
+    }
+  }
   if (!user) {
     const passwordBytes = crypto.getRandomValues(new Uint8Array(32));
     const password = Array.from(passwordBytes, b => b.toString(16).padStart(2, "0")).join("") + "aA1!";
