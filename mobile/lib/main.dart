@@ -1179,6 +1179,28 @@ class _OrdersPageState extends State<OrdersPage> {
     }
   }
 
+  Future<void> requestDeliveryConfirmation(String id) async {
+    if (busy) return;
+    setState(() => busy = true);
+    try {
+      final result = await db.rpc('request_delivery_confirmation', params: {
+        'p_order_id': id,
+      });
+      final data = Map<String, dynamic>.from(result as Map);
+      if (data['success'] != true) {
+        throw Exception((data['message'] ?? 'Tasdiqlash kodi yuborilmadi').toString());
+      }
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('4 xonali tasdiqlash kodi mijozga yuborildi.')));
+      await load();
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Tasdiqlash kodini yuborish xatosi: $e')));
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
+  }
+
   Future<void> confirmDelivery(String id) async {
     if (busy) return;
     final codeController = TextEditingController();
@@ -1190,10 +1212,11 @@ class _OrdersPageState extends State<OrdersPage> {
           controller: codeController,
           autofocus: true,
           textCapitalization: TextCapitalization.characters,
-          maxLength: 8,
+          maxLength: 4,
+          keyboardType: TextInputType.number,
           decoration: const InputDecoration(
-            labelText: 'Qabul qiluvchining 8 belgili kodi',
-            hintText: 'Masalan: 1A2B3C4D',
+            labelText: 'Qabul qiluvchining 4 xonali kodi',
+            hintText: 'Masalan: 4821',
           ),
         ),
         actions: [
@@ -1376,7 +1399,7 @@ class _OrdersPageState extends State<OrdersPage> {
                 label: const Text('Yo‘lga chiqdi'))),
             if (isCourier && o['courier_id'] == db.auth.currentUser?.id && s == 'in_transit')
               SizedBox(width: double.infinity, child: FilledButton.icon(
-                onPressed: busy ? null : () => advanceStatus(id, 'awaiting_confirmation'),
+                onPressed: busy ? null : () => requestDeliveryConfirmation(id),
                 icon: const Icon(Icons.check_circle_outline),
                 label: const Text('Qabul qiluvchiga topshirildi'))),
             if (isCourier && o['courier_id'] == db.auth.currentUser?.id && s == 'awaiting_confirmation')
