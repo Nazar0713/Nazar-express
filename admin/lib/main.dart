@@ -248,23 +248,8 @@ class _AdminPageState extends State<AdminPage> with WidgetsBindingObserver {
       if (uid == null) {
         throw Exception('Admin panel uchun tizimga kiring.');
       }
-      final account = await _db.from('profiles')
-          .select('role')
-          .eq('id', uid)
-          .maybeSingle();
-      if (account == null || account['role'] != 'admin') {
-        if (mounted) {
-          setState(() {
-            _authorized = false;
-            _error = 'Bu bo‘lim faqat administrator uchun.';
-            _couriers = [];
-            _orders = [];
-            _regions = [];
-            _tariffs = [];
-          });
-        }
-        return;
-      }
+      // Admin vakolati profiles.role orqali emas, faqat serverdagi
+      // faol admin_memberships yozuvi orqali belgilanadi.
       final membership = await _db.rpc('get_my_admin_membership');
       final membershipRows = membership is List ? membership : [];
       final myMembership = membershipRows.isEmpty ? <String, dynamic>{} : Map<String, dynamic>.from(membershipRows.first as Map);
