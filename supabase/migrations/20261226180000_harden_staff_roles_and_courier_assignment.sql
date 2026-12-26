@@ -6,6 +6,29 @@ begin;
 alter table public.admin_memberships
   add column if not exists profile_role_before_staff public.app_role;
 
+-- Keep same-account customer+courier profiles consistent with the app role gate.
+-- A profile may remain role=customer while courier_enabled=true.
+create or replace function public.is_approved_available_courier()
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+set row_security = 'off'
+as $function$
+  select exists (
+    select 1
+      from public.profiles p
+     where p.id = (select auth.uid())
+       and (p.role = 'courier'::public.app_role or p.courier_enabled = true)
+       and p.courier_review = 'approved'::public.courier_review_status
+       and p.is_available = true
+  );
+$function$;
+
+revoke all on function public.is_approved_available_courier() from public, anon;
+grant execute on function public.is_approved_available_courier() to authenticated;
+
 create or replace function public.admin_manage_order(
   p_order_id uuid,
   p_action text,
