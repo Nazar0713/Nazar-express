@@ -64,6 +64,8 @@ Additional staging tests:
 - Only the assigned, approved courier can request delivery confirmation.
 - The valid 4-digit code completes the order exactly once.
 - Invalid codes increment the attempt counter; after five attempts, further attempts are rejected.
+- Re-requesting a code while an unconsumed code is active is rejected, so a courier cannot reset the five-attempt guessing limit by repeatedly requesting new codes.
+- After code expiry, a new code may be issued; verify that old codes remain unusable.
 - Expired and already-consumed codes cannot complete an order.
 - A courier cannot complete an order by calling any status-update RPC without the recipient code.
 
