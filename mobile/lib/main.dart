@@ -562,6 +562,15 @@ class _AuthPageState extends State<AuthPage> {
                       textAlign: TextAlign.center,
                       style: const TextStyle(fontSize: 19),
                     ),
+                    if (widget.courierEntry) ...[
+                      const SizedBox(height: 14),
+                      const Text(
+                        'Yangi kuryer bo‘lsangiz, avval Mijoz bo‘limidan hisob yarating. '
+                        'Keyin Profil bo‘limida “Kuryer sifatida ro‘yxatdan o‘tish” orqali '
+                        'ariza yuboring. Ariza tasdiqlangach, hisobdan chiqib Kuryer bo‘limini tanlang.',
+                        textAlign: TextAlign.center,
+                      ),
+                    ],
                     const SizedBox(height: 26),
                     TextFormField(
                       controller: _email,
@@ -626,7 +635,7 @@ class _AuthPageState extends State<AuthPage> {
                             )
                           : Text(_isRegister ? 'Ro‘yxatdan o‘tish' : 'Kirish'),
                     ),
-                    if (!_isAdminBuild) TextButton(
+                    if (!_isAdminBuild && !widget.courierEntry) TextButton(
                       onPressed: _busy
                           ? null
                           : () => setState(() {
