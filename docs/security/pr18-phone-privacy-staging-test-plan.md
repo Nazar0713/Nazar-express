@@ -53,6 +53,20 @@ For customers and assigned couriers, assert both phone fields are SQL NULL. For 
 - Deleted orders return no contacts.
 - The RPC's function owner, EXECUTE grants, and SECURITY DEFINER search_path are reviewed.
 
+## Delivery confirmation security finding
+
+The production database review found that the current `advance_delivery_status` implementation can move an order directly to `completed` when the caller sends `awaiting_confirmation`. This bypasses the intended recipient-code check.
+
+A test-branch migration, `20261226120000_require_delivery_code_for_completion.sql`, now restricts `advance_delivery_status` to the `picked_up` and `in_transit` transitions only. The courier app now calls `request_delivery_confirmation` to request the 4-digit recipient code, then calls `confirm_delivery_code` to complete the order. The production database has not been changed.
+
+Additional staging tests:
+- Calling `advance_delivery_status` with `awaiting_confirmation` or `completed` is rejected.
+- Only the assigned, approved courier can request delivery confirmation.
+- The valid 4-digit code completes the order exactly once.
+- Invalid codes increment the attempt counter; after five attempts, further attempts are rejected.
+- Expired and already-consumed codes cannot complete an order.
+- A courier cannot complete an order by calling any status-update RPC without the recipient code.
+
 ## Flutter regression checks
 
 - Customer/courier order screens show names but not phone numbers.
