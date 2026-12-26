@@ -57,7 +57,7 @@ For customers and assigned couriers, assert both phone fields are SQL NULL. For 
 
 The production database review found that the current `advance_delivery_status` implementation can move an order directly to `completed` when the caller sends `awaiting_confirmation`. This bypasses the intended recipient-code check.
 
-A test-branch migration, `20261226120000_require_delivery_code_for_completion.sql`, now restricts `advance_delivery_status` to the `picked_up` and `in_transit` transitions only. The courier app now calls `request_delivery_confirmation` to request the 4-digit recipient code, then calls `confirm_delivery_code` to complete the order. The production database has not been changed.
+A test-branch migration, `20261226120000_require_delivery_code_for_completion.sql`, now restricts `advance_delivery_status` to the `picked_up` and `in_transit` transitions only. It also defines the 4-digit `request_delivery_confirmation` and `confirm_delivery_code` RPCs and grants execution to `authenticated` only. The courier app calls the request RPC to send the code to the customer, then the confirm RPC to complete the order. The production database has not been changed.
 
 Additional staging tests:
 - Calling `advance_delivery_status` with `awaiting_confirmation` or `completed` is rejected.
