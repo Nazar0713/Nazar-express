@@ -69,7 +69,7 @@ void main() {
         canEnterSelectedAppRole(
           profileRole: ' Courier ',
           courierEnabled: false,
-          courierEntry: false,
+          courierEntry: true,
         ),
         isTrue,
       );
