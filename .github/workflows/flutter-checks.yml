@@ -15,6 +15,9 @@ on:
       - test/nazar-express-integration
     paths:
       - 'mobile/**'
+      - 'admin/**'
+      - 'supabase/migrations/**'
+      - 'supabase/diagnostics/**'
       - '.github/workflows/flutter-checks.yml'
   workflow_dispatch:
 
@@ -59,7 +62,7 @@ jobs:
         run: flutter analyze --no-fatal-infos
 
   build-test-apks:
-    if: ${{ vars.STAGING_SUPABASE_URL != '' && vars.STAGING_SUPABASE_PUBLISHABLE_KEY != '' && !contains(vars.STAGING_SUPABASE_URL, 'gngzbkqmgmouelsvtjqo') }}
+    if: ${{ startsWith(vars.STAGING_SUPABASE_URL, 'https://') && vars.STAGING_SUPABASE_PUBLISHABLE_KEY != '' && !contains(vars.STAGING_SUPABASE_URL, 'gngzbkqmgmouelsvtjqo') }}
     environment: staging
     runs-on: ubuntu-latest
     steps:
