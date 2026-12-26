@@ -3064,6 +3064,7 @@ class _AdminPageState extends State<AdminPage> with WidgetsBindingObserver {
     );
   }
 
+  String _statusLabel(String value) {
     const labels = {
       'pending': 'Yangi',
       'assigned': 'Kuryer biriktirilgan',
