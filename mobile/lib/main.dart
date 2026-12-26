@@ -485,10 +485,13 @@ class RoleSelectionPage extends StatelessWidget {
                       size: 16,
                       color: Theme.of(context).colorScheme.onSurfaceVariant),
                     const SizedBox(width: 7),
-                    Text(
-                      'Xavfsiz va nazorat qilinadigan xizmat',
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    Flexible(
+                      child: Text(
+                        'Xavfsiz va nazorat qilinadigan xizmat',
+                        textAlign: TextAlign.center,
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
+                        ),
                       ),
                     ),
                   ],
