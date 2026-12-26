@@ -183,7 +183,8 @@ async function handleOrderStep(chatId: number, userId: string, current: any, raw
     p_recipient_phone: value,
   }, rpc);
   await clearSession(chatId);
-  return sendMessage(chatId, `Buyurtma yaratildi.\nTrek-kod: ${result.tracking_code ?? "—"}\nHolatini /orders orqali ko‘rishingiz mumkin.`);
+  const trackingCode = typeof result.tracking_code === "string" ? result.tracking_code : "—";
+  return sendMessage(chatId, `Buyurtma yaratildi.\nTrek-kod: ${trackingCode}\nHolatini /orders orqali ko‘rishingiz mumkin.`);
 }
 async function handleText(chatId: number, rawText: string, updateId: number) {
   const text = rawText.trim();
