@@ -39,6 +39,7 @@ begin
   if position('SECURITY DEFINER' in upper(v_definition)) = 0
      or position('has_staff_role' in v_definition) = 0
      or position('super_admin' in v_definition) = 0
+     or position('admin' in v_definition) = 0
      or position('operator' in v_definition) = 0
      or position('supervisor' in v_definition) = 0 then
     raise exception 'FAIL: staff contact RPC is missing its expected privilege boundary';
