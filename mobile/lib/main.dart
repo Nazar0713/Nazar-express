@@ -2720,10 +2720,13 @@ class _AdminPageState extends State<AdminPage> with WidgetsBindingObserver {
     Map<String, dynamic>? contacts;
     List<Map<String, dynamic>> history = [];
     try {
-      contacts = await _db.from('order_contacts')
-          .select('sender_name, sender_phone, recipient_name, recipient_phone')
-          .eq('order_id', orderId)
-          .maybeSingle();
+      final result = await _db.rpc(
+        'admin_get_order_contact_details',
+        params: {'p_order_id': orderId},
+      );
+      contacts = result is Map
+          ? Map<String, dynamic>.from(result)
+          : null;
     } catch (_) {
       contacts = null;
     }
@@ -2782,7 +2785,7 @@ class _AdminPageState extends State<AdminPage> with WidgetsBindingObserver {
                       child: Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Icon(Icons.circle, size: 9, color: Color(0xFF1769D2)),
+                          const Icon(Icons.circle, size: 9, color: Color(0xFF39FF14)),
                           const SizedBox(width: 8),
                           Expanded(
                             child: Column(
