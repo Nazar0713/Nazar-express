@@ -1,5 +1,6 @@
--- Keep participant phone numbers server-side. Only super admins and admins
--- can retrieve raw contact numbers; customers/couriers receive names only.
+-- Keep participant phone numbers server-side. Staff (super admins, admins,
+-- operators, supervisors) can retrieve all order contacts; customers/couriers
+-- receive names only for their own orders.
 create or replace function public.get_order_contacts(p_order_ids uuid[])
 returns table (
   order_id uuid,
@@ -24,7 +25,9 @@ begin
     raise exception 'Too many order IDs';
   end if;
 
-  v_can_view_phones := public.has_staff_role(array['super_admin','admin']::text[]);
+  v_can_view_phones := public.has_staff_role(
+    array['super_admin','admin','operator','supervisor']::text[]
+  );
 
   return query
   select
