@@ -1,6 +1,6 @@
--- Keep participant phone numbers server-side. Staff (super admins, admins,
--- operators, supervisors) can retrieve all order contacts; customers/couriers
--- receive names only for their own orders.
+-- Keep participant phone numbers server-side. All active staff can retrieve
+-- names for all active orders; only super admins and admins can retrieve phones.
+-- Customers/couriers receive names only for their own orders.
 create or replace function public.get_order_contacts(p_order_ids uuid[])
 returns table (
   order_id uuid,
@@ -15,6 +15,7 @@ set search_path = ''
 as $function$
 declare
   v_uid uuid := (select auth.uid());
+  v_can_view_all_contacts boolean;
   v_can_view_phones boolean;
 begin
   if v_uid is null then
@@ -25,8 +26,11 @@ begin
     raise exception 'Too many order IDs';
   end if;
 
-  v_can_view_phones := public.has_staff_role(
+  v_can_view_all_contacts := public.has_staff_role(
     array['super_admin','admin','operator','supervisor']::text[]
+  );
+  v_can_view_phones := public.has_staff_role(
+    array['super_admin','admin']::text[]
   );
 
   return query
@@ -43,7 +47,7 @@ begin
     and (
       o.customer_id = v_uid
       or o.courier_id = v_uid
-      or v_can_view_phones
+      or v_can_view_all_contacts
     );
 end;
 $function$;
