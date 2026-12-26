@@ -126,8 +126,8 @@ jobs:
       - name: Build standalone administrator test APK
         working-directory: admin
         env:
-          SUPABASE_URL: ${{ vars.SUPABASE_URL }}
-          SUPABASE_PUBLISHABLE_KEY: ${{ vars.SUPABASE_PUBLISHABLE_KEY }}
+          SUPABASE_URL: ${{ vars.STAGING_SUPABASE_URL }}
+          SUPABASE_PUBLISHABLE_KEY: ${{ vars.STAGING_SUPABASE_PUBLISHABLE_KEY }}
         run: |
           flutter build apk --debug \
             --dart-define="SUPABASE_URL=${SUPABASE_URL}" \
