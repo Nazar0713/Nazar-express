@@ -83,6 +83,12 @@ A read-only comparison on 2026-12-26 found 58 migration versions recorded in the
 
 This does not prove that the SQL is missing: some migrations may have been renamed, consolidated, or removed after application. Do not re-run, rename, delete, or mark migrations as applied to reconcile this automatically. Before creating a fresh environment or applying further migrations, recover the original migration contents from Git history/deployment records and build a reviewed version-to-file mapping. Production migration history must remain unchanged during this investigation.
 
+## Delivery-code hash strength finding (read-only review, 2026-12-26)
+
+Production and the current test-branch migration hash the four-digit delivery code with plain SHA-256. A four-digit numeric code has only 10,000 possibilities; if an attacker obtains a database copy containing `delivery_codes.code_hash`, offline guessing is feasible even though the code is not stored in plaintext in that table.
+
+A per-row salt alone does not solve the small search space. The stronger design is a keyed HMAC with a dedicated high-entropy secret stored in Supabase Vault (or another server-only secret store), never in the app, SQL migration, or repository. Do not reuse the existing Telegram secrets. No dedicated delivery-code secret currently exists in Vault, so this improvement is documented but not implemented. Provisioning a secret and changing the hashing functions require a separate controlled test plan and real database execution tests.
+
 ## Production-to-repository migration reconciliation (read-only, 2026-12-26)
 
 - Production migration history: 58 entries.
