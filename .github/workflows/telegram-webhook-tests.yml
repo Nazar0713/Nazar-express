@@ -6,7 +6,7 @@ on:
       - test/telegram-webhook-retry-recovery
     paths:
       - "supabase/functions/nazar-telegram-bot/**"
-      - "supabase/migrations/*telegram_webhook_leases.sql"
+      - "supabase/migrations/*telegram_webhook*.sql"
       - "supabase/tests/telegram_webhook_retry.sql"
       - "docs/telegram-webhook-retry-test-plan.md"
       - ".github/workflows/telegram-webhook-tests.yml"
