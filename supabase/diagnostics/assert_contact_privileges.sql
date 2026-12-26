@@ -9,6 +9,10 @@ declare
   v_config text[];
   v_definition text;
 begin
+  if has_table_privilege('authenticated', 'public.order_contacts', 'select') then
+    raise exception 'FAIL: authenticated clients still have table-level SELECT on order_contacts';
+  end if;
+
   if has_column_privilege('authenticated', 'public.order_contacts', 'sender_phone', 'select')
      or has_column_privilege('authenticated', 'public.order_contacts', 'recipient_phone', 'select') then
     raise exception 'FAIL: authenticated clients still have direct phone-column access';
