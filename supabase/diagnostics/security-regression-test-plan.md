@@ -70,3 +70,17 @@ Use one customer profile, one courier profile, and staff/unknown-role test sessi
 - Calling `set_delivery_code_preference(...)` as a courier is rejected by the database.
 - A customer can create orders and change their delivery-code preference.
 - Confirm role matching remains case-insensitive and ignores surrounding whitespace.
+
+
+## 6. Same-account courier eligibility and migration preflight
+
+- A customer profile with `courier_enabled = true`, `courier_review = approved`, and `is_available = true` is recognized by `is_approved_available_courier()` and may see the open-order feed.
+- The same profile with review pending/rejected or unavailable receives no open-order feed.
+- A regular customer with `courier_enabled = false` is not treated as an active courier.
+- A courier-role profile remains subject to the same approved-and-available checks.
+- Before any database apply, enumerate migration versions and reject duplicate version identifiers.
+- Compare repository migration versions with the target database migration history; do not rename or reorder already-deployed migrations without checking the actual database history first.
+
+## Migration preflight finding
+
+The repository currently contains duplicate timestamp/version prefixes among existing migration filenames, including the `20261221150000` and `20261221160000` groups. This is a migration-history blocker that must be reconciled against the target database before running Supabase CLI migration push. No migration was applied as part of this review.
