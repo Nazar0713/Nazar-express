@@ -3279,13 +3279,53 @@ class _AdminPageState extends State<AdminPage> with WidgetsBindingObserver {
       child: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          Row(children: [
-            const Expanded(child: Text('Administrator paneli',
-              style: TextStyle(fontSize: 23, fontWeight: FontWeight.w900))),
-            IconButton(onPressed: _loading ? null : _load,
-              icon: const Icon(Icons.refresh), tooltip: 'Yangilash'),
-          ]),
-          const Text('Nazar Express boshqaruv markazi'),
+          Card(
+            clipBehavior: Clip.antiAlias,
+            child: Container(
+              decoration: const BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.centerLeft,
+                  end: Alignment.centerRight,
+                  colors: [Color(0xFF06210D), Color(0xFF087A2B), Color(0xFF13C943)],
+                ),
+              ),
+              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 18),
+              child: Row(children: [
+                Container(
+                  width: 52,
+                  height: 52,
+                  decoration: BoxDecoration(
+                    color: Colors.black.withOpacity(.22),
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(color: const Color(0xFF8CFF55).withOpacity(.6)),
+                  ),
+                  child: const Icon(Icons.delivery_dining, color: Color(0xFF8CFF55), size: 31),
+                ),
+                const SizedBox(width: 14),
+                const Expanded(child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('NAZAR EXPRESS', style: TextStyle(
+                      color: Colors.white, fontSize: 12, fontWeight: FontWeight.w900, letterSpacing: 1.4)),
+                    SizedBox(height: 3),
+                    Text('Administrator paneli', style: TextStyle(
+                      color: Colors.white, fontSize: 21, fontWeight: FontWeight.w900)),
+                    Text('Boshqaruv va nazorat markazi', style: TextStyle(
+                      color: Color(0xFFE5FFE1), fontSize: 12)),
+                  ],
+                )),
+                IconButton(
+                  onPressed: _loading ? null : _load,
+                  tooltip: 'Yangilash',
+                  style: IconButton.styleFrom(
+                    foregroundColor: Colors.white,
+                    backgroundColor: Colors.black.withOpacity(.18),
+                  ),
+                  icon: const Icon(Icons.refresh),
+                ),
+              ]),
+            ),
+          ),
           Padding(padding: const EdgeInsets.only(top: 6), child: Text('Vakolat: ${{'super_admin': 'Super Admin', 'admin': 'Administrator', 'operator': 'Operator', 'supervisor': 'Nazoratchi'}[_staffRole] ?? 'Noma’lum'}', style: const TextStyle(fontWeight: FontWeight.w700))),
           if (_error != null) Card(
             color: Theme.of(context).colorScheme.errorContainer,
