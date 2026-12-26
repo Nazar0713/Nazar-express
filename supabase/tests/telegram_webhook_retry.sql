@@ -3,6 +3,17 @@
 begin;
 select set_config('request.jwt.claim.role', 'service_role', true);
 
+do $schema_check$
+begin
+  if to_regclass('public.telegram_order_requests') is null then
+    raise exception 'telegram_order_requests table is missing';
+  end if;
+  if to_regprocedure('public.telegram_bot_create_order(bigint,text,text,text,integer,text,text,text,text,text,bigint)') is null then
+    raise exception 'idempotent telegram_bot_create_order signature is missing';
+  end if;
+end;
+$schema_check$;
+
 do $test$
 declare
   v_result jsonb;
