@@ -67,7 +67,7 @@ begin
      set delivery_code_enabled = p_enabled,
          updated_at = pg_catalog.now()
    where id = (select auth.uid())
-     and role <> 'admin'::public.app_role;
+     and role = 'customer'::public.app_role;
 
   if not found then
     raise exception 'Customer profile not found';
@@ -116,8 +116,11 @@ begin
     raise exception 'Foydalanuvchi profili topilmadi';
   end if;
 
-  if public.is_admin() then
-    raise exception 'Administrator akkaunti orqali mijoz buyurtmasi yaratib bo‘lmaydi';
+  if not exists (
+    select 1 from public.profiles p
+     where p.id = v_uid and p.role = 'customer'::public.app_role
+  ) then
+    raise exception 'Buyurtma faqat mijoz akkaunti orqali yaratilishi mumkin';
   end if;
 
   if pg_catalog.length(pg_catalog.btrim(coalesce(p_pickup_address, ''))) not between 5 and 300
