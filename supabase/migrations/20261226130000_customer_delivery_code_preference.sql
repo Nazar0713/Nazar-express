@@ -20,6 +20,16 @@ update public.orders o
      select 1 from public.delivery_codes dc where dc.order_id = o.id
    );
 
+-- Legacy orders already waiting for the old 8-character code must return
+-- to in_transit so the courier can request a new 4-digit code after this migration.
+update public.orders o
+   set status = 'in_transit'::public.order_status,
+       updated_at = pg_catalog.now()
+ where o.status = 'awaiting_confirmation'::public.order_status
+   and exists (
+     select 1 from public.delivery_codes dc where dc.order_id = o.id
+   );
+
 delete from public.delivery_codes dc
  using public.orders o
  where o.id = dc.order_id
