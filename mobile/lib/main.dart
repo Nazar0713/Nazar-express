@@ -498,7 +498,6 @@ class _AuthPageState extends State<AuthPage> {
       _isError = isError;
     });
   }
-
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -997,8 +996,7 @@ class Dashboard extends StatelessWidget {
                   Text(message),
                   const SizedBox(height: 8),
                   Align(
-                    alignment: Alignment.centerLeft,
-                    child: OutlinedButton.icon(
+                    alignment: Alignment.centerLeft,                    child: OutlinedButton.icon(
                       onPressed: checking ? null : onCheck,
                       icon: const Icon(Icons.refresh),
                       label: const Text('Ulanishni tekshirish'),
@@ -1108,7 +1106,7 @@ class _OrdersPageState extends State<OrdersPage> {
       // Filtrlashni serverda bajaramiz: aks holda so‘nggi 100 ta
       // global buyurtma ichida foydalanuvchining buyurtmalari qolib ketishi mumkin.
       final select = db.from('orders').select(
-        'id, tracking_code, customer_id, courier_id, pickup_address, destination_address, parcel_description, status, created_at');
+        'id, tracking_code, customer_id, courier_id, pickup_address, destination_address, parcel_description, requires_delivery_code, status, created_at');
       final dynamic filteredQuery = isCourier
           ? select.or('courier_id.eq.$uid,and(status.eq.pending,courier_id.is.null)')
           : select.eq('customer_id', uid);
@@ -1174,6 +1172,28 @@ class _OrdersPageState extends State<OrdersPage> {
     } catch (e) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('Holatni yangilash xatosi: $e')));
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
+  }
+
+  Future<void> completeDeliveryWithoutCode(String id) async {
+    if (busy) return;
+    setState(() => busy = true);
+    try {
+      final result = await db.rpc('complete_delivery_without_code', params: {
+        'p_order_id': id,
+      });
+      final data = Map<String, dynamic>.from(result as Map);
+      if (data['success'] != true) {
+        throw Exception((data['message'] ?? 'Buyurtma yakunlanmadi').toString());
+      }
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Buyurtma yetkazilgan deb belgilandi.')));
+      await load();
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Buyurtmani yakunlash xatosi: $e')));
     } finally {
       if (mounted) setState(() => busy = false);
     }
@@ -1397,11 +1417,18 @@ class _OrdersPageState extends State<OrdersPage> {
                 onPressed: busy ? null : () => advanceStatus(id, 'in_transit'),
                 icon: const Icon(Icons.local_shipping_outlined),
                 label: const Text('Yo‘lga chiqdi'))),
-            if (isCourier && o['courier_id'] == db.auth.currentUser?.id && s == 'in_transit')
+            if (isCourier && o['courier_id'] == db.auth.currentUser?.id &&
+                s == 'in_transit' && o['requires_delivery_code'] == true)
               SizedBox(width: double.infinity, child: FilledButton.icon(
                 onPressed: busy ? null : () => requestDeliveryConfirmation(id),
+                icon: const Icon(Icons.password_outlined),
+                label: const Text('4 xonali kodni so‘rash'))),
+            if (isCourier && o['courier_id'] == db.auth.currentUser?.id &&
+                s == 'in_transit' && o['requires_delivery_code'] != true)
+              SizedBox(width: double.infinity, child: FilledButton.icon(
+                onPressed: busy ? null : () => completeDeliveryWithoutCode(id),
                 icon: const Icon(Icons.check_circle_outline),
-                label: const Text('Tasdiqlash kodini so‘rash'))),
+                label: const Text('Yetkazib berildi'))),
             if (isCourier && o['courier_id'] == db.auth.currentUser?.id && s == 'awaiting_confirmation')
               SizedBox(width: double.infinity, child: FilledButton.icon(
                 onPressed: busy ? null : () => confirmDelivery(id),
@@ -1497,8 +1524,7 @@ class _NotificationsPageState extends State<NotificationsPage> {
   }
 
   Future<void> _markRead(String id) async {
-    if (_busy) return;
-    final user = _db.auth.currentUser;
+    if (_busy) return;    final user = _db.auth.currentUser;
     if (user == null) return;
     setState(() => _busy = true);
     try {
@@ -1767,9 +1793,9 @@ class _CreateOrderPageState extends State<CreateOrderPage> {
             SelectableText(data['tracking_code'].toString(),
               style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 18)),
             const SizedBox(height: 14),
-            const Text('Qabul qiluvchiga yetkazish tasdiqlash kodini bering:'),
-            SelectableText((data['delivery_code'] ?? '').toString(),
-              style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 20, letterSpacing: 2)),
+            Text(data['requires_delivery_code'] == true
+              ? '4 xonali tasdiqlash kodi kuryer buyurtmani yo‘lga chiqarganda mijozga yuboriladi.'
+              : 'Bu buyurtmada mijoz tasdiqlash kodini o‘chirgan. Kuryer yetkazishni kodsiz yakunlaydi.'),
           ],
         ),
         actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Yopish'))]));
@@ -1930,6 +1956,7 @@ class _ProfilePageState extends State<ProfilePage> {
   final _name = TextEditingController();
   final _phone = TextEditingController();
   final _city = TextEditingController();
+  bool _requiresDeliveryCode = false;
   bool _loading = true;
   bool _busy = false;
   bool _available = false;
@@ -1959,7 +1986,7 @@ class _ProfilePageState extends State<ProfilePage> {
     try {
       final uid = _db.auth.currentUser!.id;
       final p = await _db.from('profiles')
-          .select('role, courier_enabled, full_name, phone, city, courier_review, is_available')
+          .select('role, courier_enabled, full_name, phone, city, courier_review, is_available, requires_delivery_code')
           .eq('id', uid).single();
       if (!mounted) return;
       setState(() {
@@ -1967,6 +1994,7 @@ class _ProfilePageState extends State<ProfilePage> {
         _hasCourier = _role == 'courier' || p['courier_enabled'] == true;
         _review = (p['courier_review'] ?? 'pending').toString();
         _available = p['is_available'] == true;
+        _requiresDeliveryCode = p['requires_delivery_code'] == true;
         _name.text = (p['full_name'] ?? '').toString();
         _phone.text = (p['phone'] ?? '').toString();
         _city.text = (p['city'] ?? '').toString();
@@ -1997,8 +2025,7 @@ class _ProfilePageState extends State<ProfilePage> {
     }
     if (_city.text.trim().isNotEmpty &&
         (_city.text.trim().length < 2 || _city.text.trim().length > 100)) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Shahar nomi 2–100 belgi oralig‘ida bo‘lsin.')),
+      ScaffoldMessenger.of(context).showSnackBar(        const SnackBar(content: Text('Shahar nomi 2–100 belgi oralig‘ida bo‘lsin.')),
       );
       return;
     }
@@ -2023,6 +2050,33 @@ class _ProfilePageState extends State<ProfilePage> {
           SnackBar(content: Text('Profilni saqlash xatosi: $e')),
         );
       }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _setDeliveryCodePreference(bool enabled) async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    try {
+      final result = await _db.rpc('set_delivery_code_preference', params: {
+        'p_enabled': enabled,
+      });
+      final data = Map<String, dynamic>.from(result as Map);
+      if (data['success'] != true) {
+        throw Exception('Tasdiqlash kodi sozlamasi saqlanmadi');
+      }
+      if (mounted) {
+        setState(() => _requiresDeliveryCode = enabled);
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(enabled
+            ? '4 xonali tasdiqlash kodi yoqildi. Yangi buyurtmalarga qo‘llanadi.'
+            : '4 xonali tasdiqlash kodi o‘chirildi. Yangi buyurtmalarga qo‘llanadi.'),
+        ));
+      }
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Sozlamani saqlash xatosi: $e')));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -2182,6 +2236,21 @@ class _ProfilePageState extends State<ProfilePage> {
                   ),
                 ],
               ),
+            ),
+          ),
+        ],
+        if (!_loading && _error == null && _role != 'admin') ...[
+          const SizedBox(height: 14),
+          Card(
+            child: SwitchListTile(
+              contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+              value: _requiresDeliveryCode,
+              onChanged: _busy ? null : _setDeliveryCodePreference,
+              title: const Text('4 xonali yetkazish tasdiqlash kodi'),
+              subtitle: Text(_requiresDeliveryCode
+                ? 'Yoqilgan: kuryer buyurtmani yakunlashdan oldin mijoz kodini kiritadi.'
+                : 'O‘chiq: kuryer buyurtmani kodsiz yakunlaydi. Istalgan vaqtda yoqishingiz mumkin.'),
+              secondary: const Icon(Icons.verified_user_outlined),
             ),
           ),
         ],
@@ -2497,8 +2566,7 @@ class _AdminPageState extends State<AdminPage> with WidgetsBindingObserver {
     if (!_authorized) return;
     final orderId = order['id'].toString();
     Map<String, dynamic>? contacts;
-    List<Map<String, dynamic>> history = [];
-    try {
+    List<Map<String, dynamic>> history = [];    try {
       final contactRows = await _db.rpc('get_order_contacts', params: {
         'p_order_ids': [orderId],
       });
@@ -2998,340 +3066,3 @@ class _AdminPageState extends State<AdminPage> with WidgetsBindingObserver {
 
   String _statusLabel(String value) {
     const labels = {
-      'pending': 'Yangi',
-      'assigned': 'Kuryer biriktirilgan',
-      'picked_up': 'Olib ketildi',
-      'in_transit': 'Yo‘lda',
-      'awaiting_confirmation': 'Tasdiq kutilmoqda',
-      'completed': 'Yakunlangan',
-      'cancelled': 'Bekor qilingan',
-      'failed': 'Muvaffaqiyatsiz',
-    };
-    return labels[value] ?? value;
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final pending = _couriers.where((c) => c['courier_review'] == 'pending').toList();
-    final visibleOrders = _orders.where((order) {
-      final status = (order['status'] ?? '').toString();
-      final query = _orderSearch.trim().toLowerCase();
-      final searchable = [
-        order['tracking_code'],
-        order['pickup_address'],
-        order['destination_address'],
-        order['parcel_description'],
-      ].map((value) => (value ?? '').toString().toLowerCase()).join(' ');
-      final matchesSearch = query.isEmpty || searchable.contains(query);
-      final matchesStatus = _orderStatusFilter == 'all' || status == _orderStatusFilter;
-      return matchesSearch && matchesStatus;
-    }).toList();
-
-    if (!_loading && !_authorized) {
-      return Center(
-        child: Card(
-          child: Padding(
-            padding: const EdgeInsets.all(20),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: const [
-                Icon(Icons.lock_outline, size: 42),
-                SizedBox(height: 10),
-                Text('Bu bo‘lim faqat administrator uchun.',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(fontWeight: FontWeight.w700)),
-              ],
-            ),
-          ),
-        ),
-      );
-    }
-    if (_loading && !_authorized) {
-      return const Center(child: CircularProgressIndicator());
-    }
-
-    return RefreshIndicator(
-      onRefresh: _load,
-      child: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          Row(children: [
-            const Expanded(child: Text('Administrator paneli',
-              style: TextStyle(fontSize: 23, fontWeight: FontWeight.w900))),
-            IconButton(onPressed: _loading ? null : _load,
-              icon: const Icon(Icons.refresh), tooltip: 'Yangilash'),
-          ]),
-          const Text('Nazar Express boshqaruv markazi'),
-          Padding(padding: const EdgeInsets.only(top: 6), child: Text('Vakolat: ${{'super_admin': 'Super Admin', 'admin': 'Administrator', 'operator': 'Operator', 'supervisor': 'Nazoratchi'}[_staffRole] ?? 'Noma’lum'}', style: const TextStyle(fontWeight: FontWeight.w700))),
-          if (_error != null) Card(
-            color: Theme.of(context).colorScheme.errorContainer,
-            child: Padding(padding: const EdgeInsets.all(12),
-              child: Text('Ma’lumot yuklanmadi: $_error')),
-          ),
-          if (_loading) const LinearProgressIndicator(),
-          const SizedBox(height: 8),
-          GridView.count(
-            crossAxisCount: 2,
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            childAspectRatio: 2.45,
-            children: [
-              _metric('Jami kuryer', '${_summary['total_couriers'] ?? _couriers.length}', Icons.delivery_dining),
-              _metric('Onlayn kuryer', '${_summary['available_couriers'] ?? 0}', Icons.wifi_tethering),
-              _metric('Tasdiq kutmoqda', '${_summary['pending_couriers'] ?? pending.length}', Icons.pending_actions),
-              _metric('Jami buyurtma', '${_summary['total_orders'] ?? _orders.length}', Icons.inventory_2_outlined),
-              _metric('Yangi buyurtma', '${_summary['new_orders'] ?? 0}', Icons.fiber_new_outlined),
-              _metric('Faol buyurtma', '${_summary['active_orders'] ?? 0}', Icons.local_shipping_outlined),
-            ],
-          ),
-          const SizedBox(height: 12),
-          if (['super_admin', 'admin', 'supervisor'].contains(_staffRole)) ...[
-            ExpansionTile(
-              leading: const Icon(Icons.groups_outlined),
-              title: Text('Kuryerlar ro‘yxati (${_couriers.length} ta, oxirgi 50)'),
-              children: [for (final courier in _couriers)
-                ListTile(
-                  leading: Icon(courier['is_available'] == true ? Icons.wifi : Icons.wifi_off, color: courier['is_available'] == true ? Colors.green : Colors.grey),
-                  title: Text((courier['full_name'] ?? 'Ismsiz kuryer').toString()),
-                  subtitle: Text('${courier['city'] ?? 'Shahar yo‘q'} • ${courier['phone'] ?? 'Telefon yo‘q'} • ${{'pending': 'Tekshiruvda', 'approved': 'Tasdiqlangan', 'rejected': 'Rad etilgan'}[courier['courier_review']] ?? 'Noma’lum'}'),
-                  trailing: _canReviewCouriers
-                      ? Switch(value: courier['is_available'] == true, onChanged: (value) => _setCourierAvailability(courier, value))
-                      : Text(courier['is_available'] == true ? 'Onlayn' : 'Oflayn'),
-                ),
-              ],
-            ),
-          ],
-          if (_canReviewCouriers) ...[
-          const Text('Kuryerlarni tekshirish',
-            style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
-          if (pending.isEmpty)
-            const Card(child: ListTile(
-              leading: Icon(Icons.verified_outlined, color: Colors.green),
-              title: Text('Tasdiq kutayotgan kuryer yo‘q'),
-            )),
-          for (final courier in pending)
-            Card(child: Padding(
-              padding: const EdgeInsets.all(12),
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text((courier['full_name'] ?? 'Ismsiz kuryer').toString(),
-                  style: const TextStyle(fontWeight: FontWeight.w800)),
-                Text([
-                  if ((courier['city'] ?? '').toString().isNotEmpty) courier['city'].toString(),
-                  if ((courier['phone'] ?? '').toString().isNotEmpty) courier['phone'].toString(),
-                ].join(' • ')),
-                const SizedBox(height: 8),
-                Row(children: [
-                  Expanded(child: OutlinedButton.icon(
-                    onPressed: () => _reviewCourier(courier['id'].toString(), 'rejected'),
-                    icon: const Icon(Icons.close), label: const Text('Rad etish'))),
-                  const SizedBox(width: 8),
-                  Expanded(child: FilledButton.icon(
-                    onPressed: () => _reviewCourier(courier['id'].toString(), 'approved'),
-                    icon: const Icon(Icons.check), label: const Text('Tasdiqlash'))),
-                ]),
-              ]),
-            )),
-          ],
-          const SizedBox(height: 12),
-          const Text('Buyurtmalarni boshqarish',
-            style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
-          const SizedBox(height: 8),
-          TextField(
-            decoration: const InputDecoration(
-              hintText: 'Trek-kod, manzil yoki jo‘natma bo‘yicha qidirish',
-              prefixIcon: Icon(Icons.search),
-              border: OutlineInputBorder(),
-              filled: true,
-            ),
-            onChanged: (value) => setState(() => _orderSearch = value),
-          ),
-          const SizedBox(height: 8),
-          DropdownButtonFormField<String>(
-            value: _orderStatusFilter,
-            decoration: const InputDecoration(
-              labelText: 'Buyurtma holati',
-              border: OutlineInputBorder(),
-              filled: true,
-            ),
-            items: const [
-              DropdownMenuItem(value: 'all', child: Text('Barcha holatlar')),
-              DropdownMenuItem(value: 'pending', child: Text('Yangi')),
-              DropdownMenuItem(value: 'assigned', child: Text('Kuryer biriktirilgan')),
-              DropdownMenuItem(value: 'picked_up', child: Text('Olib ketildi')),
-              DropdownMenuItem(value: 'in_transit', child: Text('Yo‘lda')),
-              DropdownMenuItem(value: 'awaiting_confirmation', child: Text('Tasdiq kutilmoqda')),
-              DropdownMenuItem(value: 'completed', child: Text('Yakunlangan')),
-              DropdownMenuItem(value: 'cancelled', child: Text('Bekor qilingan')),
-              DropdownMenuItem(value: 'failed', child: Text('Muvaffaqiyatsiz')),
-            ],
-            onChanged: (value) => setState(() => _orderStatusFilter = value ?? 'all'),
-          ),
-          const SizedBox(height: 6),
-          Text('Topildi: ${visibleOrders.length} ta',
-            style: Theme.of(context).textTheme.bodySmall),
-          if (_orders.isEmpty) const Card(child: ListTile(
-            title: Text('Hozircha buyurtmalar yo‘q'))),
-          if (_orders.isNotEmpty && visibleOrders.isEmpty)
-            const Card(child: ListTile(
-              leading: Icon(Icons.search_off),
-              title: Text('Mos buyurtma topilmadi'),
-              subtitle: Text('Qidiruv so‘zini yoki holat filtrini o‘zgartiring.'),
-            )),
-          for (final order in visibleOrders.take(50))
-            Card(child: ListTile(
-              onTap: () => _manageOrder(order),
-              leading: const Icon(Icons.local_shipping_outlined),
-              title: Text((order['tracking_code'] ?? 'Buyurtma').toString()),
-              subtitle: Text('${_statusLabel((order['status'] ?? '').toString())} • Batafsil ko‘rish'),
-              trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-                Text('${order['price_uzs'] ?? 0} so‘m'),
-                const Icon(Icons.chevron_right),
-              ]),
-            )),
-          if (visibleOrders.length > 50)
-            const Padding(
-              padding: EdgeInsets.all(8),
-              child: Text('Ro‘yxatda dastlabki 50 ta mos buyurtma ko‘rsatilmoqda.'),
-            ),
-          if (_hasMoreOrders || _loadingMoreOrders)
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 10),
-              child: OutlinedButton.icon(
-                onPressed: _loadingMoreOrders ? null : _loadMoreOrders,
-                icon: _loadingMoreOrders
-                    ? const SizedBox(width: 18, height: 18,
-                        child: CircularProgressIndicator(strokeWidth: 2))
-                    : const Icon(Icons.expand_more),
-                label: Text(_loadingMoreOrders
-                    ? 'Yuklanmoqda...'
-                    : 'Yana 100 ta buyurtmani yuklash'),
-              ),
-            ),
-          if (_staffRole == 'super_admin') ...[
-            const SizedBox(height: 12),
-            Card(
-              clipBehavior: Clip.antiAlias,
-              child: ExpansionTile(
-                leading: const Icon(Icons.security_outlined),
-                title: const Text('Xavfsizlik va audit jurnali',
-                    style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
-                subtitle: const Text('O‘chirilgan buyurtmalar va administrator amallari'),
-                tilePadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-                childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-                children: [
-                  const Align(
-                    alignment: Alignment.centerLeft,
-                    child: Text('O‘chirilgan buyurtmalar',
-                        style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
-                  ),
-                  const SizedBox(height: 6),
-                  const Align(
-                    alignment: Alignment.centerLeft,
-                    child: Text('Faqat Super Admin ko‘radi. Kerakli buyurtmani tarixga qaytarish mumkin.'),
-                  ),
-                  if (_deletedOrders.isEmpty)
-                    const Card(child: ListTile(title: Text('O‘chirilgan buyurtmalar yo‘q.'))),
-                  for (final deletedOrder in _deletedOrders)
-                    Card(child: ListTile(
-                      leading: const Icon(Icons.restore_from_trash_outlined),
-                      title: Text((deletedOrder['tracking_code'] ?? 'Buyurtma').toString()),
-                      subtitle: Text('O‘chirilgan: ${DateTime.tryParse((deletedOrder['deleted_at'] ?? '').toString())?.toLocal().toString().substring(0, 16) ?? ''} • Sabab: ${deletedOrder['deletion_reason'] ?? 'Ko‘rsatilmagan'}'),
-                      trailing: IconButton(tooltip: 'Tiklash', onPressed: () => _restoreOrder(deletedOrder), icon: const Icon(Icons.restore)),
-                    )),
-                  const SizedBox(height: 12),
-                  const Align(
-                    alignment: Alignment.centerLeft,
-                    child: Text('Audit jurnali',
-                        style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
-                  ),
-                  const SizedBox(height: 6),
-                  const Align(
-                    alignment: Alignment.centerLeft,
-                    child: Text('Oxirgi 100 ta imtiyozli amal. Bu yozuvlar faqat Super Adminga ko‘rinadi.'),
-                  ),
-                  if (_auditLogs.isEmpty)
-                    const Card(child: ListTile(title: Text('Audit yozuvlari hozircha yo‘q.'))),
-                  for (final log in _auditLogs)
-                    Card(child: ListTile(
-                      leading: const Icon(Icons.history),
-                      title: Text((log['action'] ?? 'Amal').toString()),
-                      subtitle: Text('${DateTime.tryParse((log['created_at'] ?? '').toString())?.toLocal().toString().substring(0, 16) ?? ''} • ${log['target_user_id'] == null ? 'Tizim yozuvi' : 'Maqsadli foydalanuvchi'}'),
-                      onTap: () => showDialog<void>(context: context, builder: (context) => AlertDialog(title: Text((log['action'] ?? 'Audit').toString()), content: SingleChildScrollView(child: SelectableText((log['details'] ?? {}).toString())), actions: [TextButton(onPressed: () => Navigator.pop(context), child: const Text('Yopish'))])),
-                    )),
-                ],
-              ),
-            ),
-            const SizedBox(height: 12),
-            Row(children: [const Expanded(child: Text('Xodimlarni boshqarish', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800))), FilledButton.tonalIcon(onPressed: () => _manageStaff(), icon: const Icon(Icons.person_add_alt_1), label: const Text('Tayinlash'))]),
-            const Text('Faqat oldindan ro‘yxatdan o‘tgan foydalanuvchilar xodim etib tayinlanadi.'),
-            if (_staff.isEmpty) const Card(child: ListTile(title: Text('Hozircha boshqa xodim tayinlanmagan.'))),
-            for (final member in _staff) Builder(builder: (context) {
-              Map<String, dynamic>? profile;
-              for (final candidate in _allProfiles) { if (candidate['id']?.toString() == member['user_id']?.toString()) { profile = candidate; break; } }
-              final label = {'admin': 'Administrator', 'operator': 'Operator', 'supervisor': 'Nazoratchi', 'super_admin': 'Super Admin'}[member['staff_role']] ?? member['staff_role'].toString();
-              return Card(child: ListTile(leading: Icon(member['is_active'] == true ? Icons.verified_user_outlined : Icons.block, color: member['is_active'] == true ? Colors.green : Colors.grey), title: Text((profile?['full_name'] ?? 'Foydalanuvchi').toString()), subtitle: Text('$label • ${profile?['phone'] ?? ''} • ${member['is_active'] == true ? 'Faol' : 'Bloklangan'}'), trailing: member['staff_role'] == 'super_admin' ? const Icon(Icons.shield) : IconButton(tooltip: 'Tahrirlash', onPressed: () => _manageStaff({...member, 'full_name': profile?['full_name'], 'phone': profile?['phone']}), icon: const Icon(Icons.edit_outlined))));
-            }),
-          ],
-          const SizedBox(height: 12),
-          Row(children: [
-            const Expanded(child: Text('Xizmat hududlari',
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800))),
-            if (_canManageCatalog) FilledButton.tonalIcon(onPressed: () => _editRegion(),
-              icon: const Icon(Icons.add), label: const Text('Qo‘shish')), 
-          ]),
-          if (_regions.isEmpty)
-            const Card(child: ListTile(title: Text('Hozircha xizmat hududlari kiritilmagan.'))),
-          for (final region in _regions)
-            Card(child: ListTile(
-              title: Text((region['name_uz'] ?? '').toString()),
-              subtitle: Text('${region['name_ru'] ?? ''} • ${region['code'] ?? 'Kod yo‘q'} • ${region['is_active'] == true ? 'Faol' : 'Nofaol'}'),
-              trailing: _canManageCatalog ? Row(mainAxisSize: MainAxisSize.min, children: [
-                IconButton(tooltip: 'Tahrirlash', onPressed: () => _editRegion(region), icon: const Icon(Icons.edit_outlined)),
-                Switch(value: region['is_active'] == true, onChanged: (value) => _setRegionActive(region, value)),
-              ]) : null,
-            )), 
-          const SizedBox(height: 12),
-          Row(children: [
-            const Expanded(child: Text('Shaharlar va tumanlar',
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800))),
-            if (_canManageCatalog) FilledButton.tonalIcon(onPressed: () => _editCity(),
-              icon: const Icon(Icons.add), label: const Text('Qo‘shish')),
-          ]),
-          if (_cities.isEmpty)
-            const Card(child: ListTile(title: Text('Hozircha shaharlar kiritilmagan.'))),
-          for (final city in _cities)
-            Card(child: ListTile(
-              title: Text((city['name_uz'] ?? '').toString()),
-              subtitle: Text('${city['name_ru'] ?? ''} • ${_regionNameForCity(city)} • ${city['is_active'] == true ? 'Faol' : 'Nofaol'}'),
-              trailing: _canManageCatalog ? Row(mainAxisSize: MainAxisSize.min, children: [
-                IconButton(tooltip: 'Tahrirlash', onPressed: () => _editCity(city), icon: const Icon(Icons.edit_outlined)),
-                Switch(value: city['is_active'] == true, onChanged: (value) => _setCityActive(city, value)),
-              ]) : null,
-            )),
-          const SizedBox(height: 12),
-          Row(children: [
-            const Expanded(child: Text('Tariflar',
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800))),
-            if (_canManageCatalog) FilledButton.tonalIcon(onPressed: () => _editTariff(),
-              icon: const Icon(Icons.add), label: const Text('Qo‘shish')), 
-          ]),
-          if (_tariffs.isEmpty)
-            const Card(child: ListTile(title: Text('Hozircha tariflar kiritilmagan.'))),
-          for (final tariff in _tariffs)
-            Card(child: ListTile(
-              contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-              leading: const Icon(Icons.payments_outlined),
-              title: Text((tariff['name'] ?? '').toString()),
-              subtitle: Text('${tariff['route_type'] ?? ''} • ${tariff['included_weight_grams'] ?? 1000} g ichida • qo‘shimcha ${tariff['extra_kg_price_uzs'] ?? 0} so‘m/kg'),
-              trailing: _canManageCatalog ? SizedBox(width: 112,
-                child: Row(mainAxisAlignment: MainAxisAlignment.end, children: [
-                  IconButton(tooltip: 'Tahrirlash', onPressed: () => _editTariff(tariff), icon: const Icon(Icons.edit_outlined)),
-                  Switch(value: tariff['is_active'] == true, onChanged: (value) => _setTariffActive(tariff, value)),
-                ]),
-              ) : null,
-            )),
-        ],
-      ),
-    );
-  }
-}
