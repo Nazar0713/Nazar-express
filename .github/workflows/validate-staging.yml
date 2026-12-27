@@ -1,6 +1,9 @@
 name: Validate Nazar Express Staging
 
 on:
+  push:
+    branches:
+      - test/staging-config-fix
   workflow_dispatch:
 
 permissions:
@@ -84,7 +87,7 @@ jobs:
           import re
           gradle = Path("android/app/build.gradle.kts")
           text = gradle.read_text(encoding="utf-8")
-          updated, count = re.subn(r'applicationId\\s*=\\s*"[^"]+"', 'applicationId = "com.example.nazar_express_admin"', text, count=1)
+          updated, count = re.subn(r'applicationId\s*=\s*"[^"]+"', 'applicationId = "com.example.nazar_express_admin"', text, count=1)
           if count != 1:
               raise SystemExit("Could not safely set administrator applicationId.")
           gradle.write_text(updated, encoding="utf-8")
