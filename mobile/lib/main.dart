@@ -45,6 +45,8 @@ ThemeMode _themeModeFromString(String? value) {
       return ThemeMode.light;
     case 'dark':
       return ThemeMode.dark;
+    case 'system':
+      return ThemeMode.system;
     default:
       return ThemeMode.dark;
   }
