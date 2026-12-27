@@ -47,7 +47,7 @@ begin
   select pg_catalog.pg_get_functiondef('public.admin_get_order_contact_details(uuid)'::regprocedure)
     into v_staff_contact;
 
-  if position('is_approved_available_courier' in v_advance) = 0
+  if position('is_eligible_assigned_courier' in v_advance) = 0
      or position('picked_up' in v_advance) = 0
      or position('in_transit' in v_advance) = 0
      or position('completed' in v_advance) > 0 then
@@ -57,14 +57,14 @@ begin
   if position('delivery_code_required' in v_request) = 0
      or position('awaiting_confirmation' in v_request) = 0
      or position('completed' in v_request) = 0
-     or position('is_approved_available_courier' in v_request) = 0 then
+     or position('is_eligible_assigned_courier' in v_request) = 0 then
     raise exception 'FAIL: handover RPC does not enforce the order preference and courier eligibility';
   end if;
 
   if position('attempts >= 5' in v_confirm) = 0
      or position('consumed_at' in v_confirm) = 0
      or position('expires_at' in v_confirm) = 0
-     or position('is_approved_available_courier' in v_confirm) = 0 then
+     or position('is_eligible_assigned_courier' in v_confirm) = 0 then
     raise exception 'FAIL: confirmation RPC is missing expiry, attempt, consumption, or courier checks';
   end if;
 
@@ -84,6 +84,22 @@ begin
     raise exception 'FAIL: staff contact RPC role gate is incomplete';
   end if;
 
-  raise notice 'PASS: static delivery, customer-role, and contact-privacy assertions.';
+  if to_regprocedure('public.is_eligible_assigned_courier()') is null then
+    raise exception 'FAIL: assigned-courier eligibility helper is missing';
+  end if;
+
+  if position('is_available' in pg_catalog.pg_get_functiondef(
+       'public.is_eligible_assigned_courier()'::regprocedure
+     )) > 0 then
+    raise exception 'FAIL: assigned-courier helper must not depend on availability';
+  end if;
+
+  if position('is_approved_available_courier' in pg_catalog.pg_get_functiondef(
+       'public.is_active_courier()'::regprocedure
+     )) = 0 then
+    raise exception 'FAIL: open-feed eligibility must continue to require availability';
+  end if;
+
+  raise notice 'PASS: static delivery, assigned-courier eligibility, customer-role, and contact-privacy assertions.';
 end;
 $test$;
