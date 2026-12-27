@@ -334,7 +334,7 @@ class _AdminRoleGateState extends State<AdminRoleGate> {
                 const SizedBox(height: 12),
                 Text(
                   snapshot.hasError
-                      ? 'Ruxsatni tekshirishda aloqa xatosi yuz berdi. Internetni tekshirib qayta urinib ko‘ring.'
+                      ? 'Admin ruxsatini tekshirishda xatolik: ${snapshot.error}'
                       : 'Bu ilova faqat faol administratorlar uchun. Administrator akkaunti bilan kiring.',
                   textAlign: TextAlign.center,
                 ),
