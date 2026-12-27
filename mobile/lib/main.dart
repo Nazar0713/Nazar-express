@@ -7,6 +7,10 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 const _supabaseUrl = String.fromEnvironment('SUPABASE_URL');
 const _supabaseKey = String.fromEnvironment('SUPABASE_PUBLISHABLE_KEY');
 const bool _isAdminBuild = bool.fromEnvironment('ADMIN_APP', defaultValue: false);
+const _brandPrimary = Color(0xFF0B3D2E);
+const _brandSecondary = Color(0xFF28694D);
+const _brandInk = Color(0xFF10251C);
+const _brandSoft = Color(0xFFE8F1EB);
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -72,29 +76,29 @@ class NazarExpressApp extends StatelessWidget {
 
   ThemeData _lightTheme() {
     final scheme = ColorScheme.fromSeed(
-      seedColor: const Color(0xFF1A73E8),
+      seedColor: _brandPrimary,
       brightness: Brightness.light,
     ).copyWith(
-      primary: const Color(0xFF1A73E8),
-      secondary: const Color(0xFFF36C21),
+      primary: _brandPrimary,
+      secondary: _brandSecondary,
       surface: Colors.white,
     );
     return ThemeData(
       colorScheme: scheme,
-      scaffoldBackgroundColor: const Color(0xFFF7F8FC),
+      scaffoldBackgroundColor: const Color(0xFFF5F8F5),
       appBarTheme: const AppBarTheme(
         backgroundColor: Colors.white,
-        foregroundColor: Color(0xFF0B2454),
+        foregroundColor: _brandInk,
         elevation: 0,
         centerTitle: false,
       ),
       cardTheme: CardThemeData(
         color: Colors.white,
         elevation: 1.5,
-        shadowColor: const Color(0x180B2454),
+        shadowColor: const Color(0x1810251C),
         shape: RoundedRectangleBorder(
           borderRadius: const BorderRadius.all(Radius.circular(20)),
-          side: const BorderSide(color: Color(0xFFE9EDF4)),
+          side: const BorderSide(color: Color(0xFFE3EBE5)),
         ),
       ),
       useMaterial3: true,
@@ -103,50 +107,50 @@ class NazarExpressApp extends StatelessWidget {
 
   ThemeData _darkTheme() {
     final scheme = ColorScheme.fromSeed(
-      seedColor: const Color(0xFF1A73E8),
+      seedColor: _brandPrimary,
       brightness: Brightness.dark,
     ).copyWith(
-      primary: const Color(0xFF78AEFF),
-      secondary: const Color(0xFFFFA56E),
-      surface: const Color(0xFF171D2A),
+      primary: const Color(0xFF83C7A1),
+      secondary: const Color(0xFFB7D9C2),
+      surface: const Color(0xFF14221A),
     );
     return ThemeData(
       brightness: Brightness.dark,
       colorScheme: scheme,
-      scaffoldBackgroundColor: const Color(0xFF101522),
+      scaffoldBackgroundColor: const Color(0xFF09130E),
       appBarTheme: const AppBarTheme(
-        backgroundColor: Color(0xFF171D2A),
-        foregroundColor: Color(0xFFF4F7FC),
+        backgroundColor: Color(0xFF14221A),
+        foregroundColor: Color(0xFFF0F5F1),
         elevation: 0,
         centerTitle: false,
       ),
       cardTheme: CardThemeData(
-        color: const Color(0xFF171D2A),
+        color: const Color(0xFF14221A),
         elevation: 1.5,
         shadowColor: Colors.black26,
         shape: RoundedRectangleBorder(
           borderRadius: const BorderRadius.all(Radius.circular(20)),
-          side: const BorderSide(color: Color(0xFF303A4D)),
+          side: const BorderSide(color: Color(0xFF2B4033)),
         ),
       ),
       dialogTheme: const DialogThemeData(
-        backgroundColor: Color(0xFF171D2A),
+        backgroundColor: Color(0xFF14221A),
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
-        fillColor: const Color(0xFF202A3A),
-        labelStyle: const TextStyle(color: Color(0xFFB8C5D8)),
-        hintStyle: const TextStyle(color: Color(0xFF91A0B5)),
+        fillColor: const Color(0xFF1C2C22),
+        labelStyle: const TextStyle(color: Color(0xFFBDD0C2)),
+        hintStyle: const TextStyle(color: Color(0xFF95AA9A)),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(14),
-          borderSide: const BorderSide(color: Color(0xFF3B4960)),
+          borderSide: const BorderSide(color: Color(0xFF3B5142)),
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(14),
-          borderSide: const BorderSide(color: Color(0xFF3B4960)),
+          borderSide: const BorderSide(color: Color(0xFF3B5142)),
         ),
       ),
-      dividerTheme: const DividerThemeData(color: Color(0xFF303A4D)),
+      dividerTheme: const DividerThemeData(color: Color(0xFF2B4033)),
       useMaterial3: true,
     );
   }
@@ -221,10 +225,10 @@ class RoleSelectionPage extends StatelessWidget {
             Container(
               width: 64, height: 64,
               decoration: BoxDecoration(
-                color: const Color(0xFF1A73E8).withOpacity(.12),
+                color: _brandPrimary.withOpacity(.12),
                 borderRadius: BorderRadius.circular(18),
               ),
-              child: Icon(icon, size: 34, color: const Color(0xFF1A73E8)),
+              child: Icon(icon, size: 34, color: _brandPrimary),
             ),
             const SizedBox(width: 18),
             Expanded(child: Column(
@@ -449,7 +453,11 @@ class _AuthPageState extends State<AuthPage> {
   final _formKey = GlobalKey<FormState>();
   final _email = TextEditingController();
   final _password = TextEditingController();
+  final _phone = TextEditingController();
+  final _otp = TextEditingController();
+  late bool _usePhoneAuth = !_isAdminBuild;
   bool _isRegister = false;
+  bool _otpSent = false;
   bool _busy = false;
   bool _obscurePassword = true;
   String? _message;
@@ -461,7 +469,22 @@ class _AuthPageState extends State<AuthPage> {
   void dispose() {
     _email.dispose();
     _password.dispose();
+    _phone.dispose();
+    _otp.dispose();
     super.dispose();
+  }
+
+  String? _validatePhone(String? value) {
+    final digits = (value ?? '').replaceAll(RegExp(r'[^0-9]'), '');
+    if (digits.length == 9 || (digits.length == 12 && digits.startsWith('998'))) {
+      return null;
+    }
+    return 'O‘zbekiston raqamini +998 bilan yoki 9 xonali ko‘rinishda kiriting';
+  }
+
+  String _normalizedPhone(String value) {
+    final digits = value.replaceAll(RegExp(r'[^0-9]'), '');
+    return digits.length == 9 ? '+998$digits' : '+$digits';
   }
 
   String? _validateEmail(String? value) {
@@ -480,6 +503,14 @@ class _AuthPageState extends State<AuthPage> {
   }
 
   Future<void> _submit() async {
+    if (_usePhoneAuth) {
+      if (_otpSent) {
+        await _verifyPhoneOtp();
+      } else {
+        await _requestPhoneOtp();
+      }
+      return;
+    }
     if (!_formKey.currentState!.validate() || _busy) return;
     setState(() {
       _busy = true;
@@ -507,6 +538,59 @@ class _AuthPageState extends State<AuthPage> {
           password: _password.text,
         );
       }
+    } on AuthException catch (error) {
+      if (mounted) _showMessage(error.message, isError: true);
+    } catch (error) {
+      if (mounted) {
+        _showMessage('Kutilmagan xatolik: $error', isError: true);
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _requestPhoneOtp() async {
+    if (!_formKey.currentState!.validate() || _busy) return;
+    setState(() {
+      _busy = true;
+      _message = null;
+    });
+    try {
+      await _client.auth.signInWithOtp(
+        phone: _normalizedPhone(_phone.text.trim()),
+        shouldCreateUser: _isRegister,
+      );
+      if (!mounted) return;
+      setState(() => _otpSent = true);
+      _showMessage('SMS orqali tasdiqlash kodi yuborildi.');
+    } on AuthException catch (error) {
+      if (mounted) _showMessage(error.message, isError: true);
+    } catch (error) {
+      if (mounted) {
+        _showMessage('Kutilmagan xatolik: $error', isError: true);
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _verifyPhoneOtp() async {
+    if (!_formKey.currentState!.validate() || _busy) return;
+    final token = _otp.text.trim();
+    if (!RegExp(r'^\d{6,8}$').hasMatch(token)) {
+      _showMessage('SMS kodini to‘g‘ri kiriting.', isError: true);
+      return;
+    }
+    setState(() {
+      _busy = true;
+      _message = null;
+    });
+    try {
+      await _client.auth.verifyOTP(
+        phone: _normalizedPhone(_phone.text.trim()),
+        token: token,
+        type: OtpType.sms,
+      );
     } on AuthException catch (error) {
       if (mounted) _showMessage(error.message, isError: true);
     } catch (error) {
@@ -594,40 +678,108 @@ class _AuthPageState extends State<AuthPage> {
                       style: const TextStyle(fontSize: 19),
                     ),
                     const SizedBox(height: 26),
-                    TextFormField(
-                      controller: _email,
-                      keyboardType: TextInputType.emailAddress,
-                      autofillHints: const [AutofillHints.email],
-                      decoration: const InputDecoration(
-                        labelText: 'Email',
-                        prefixIcon: Icon(Icons.email_outlined),
-                        border: OutlineInputBorder(),
+                    if (!_isAdminBuild) ...[
+                      Wrap(
+                        alignment: WrapAlignment.center,
+                        spacing: 8,
+                        children: [
+                          ChoiceChip(
+                            label: const Text('Telefon (SMS kod)'),
+                            selected: _usePhoneAuth,
+                            onSelected: _busy
+                                ? null
+                                : (_) => setState(() {
+                                      _usePhoneAuth = true;
+                                      _otpSent = false;
+                                      _otp.clear();
+                                      _message = null;
+                                    }),
+                          ),
+                          ChoiceChip(
+                            label: const Text('Email va parol'),
+                            selected: !_usePhoneAuth,
+                            onSelected: _busy || _isRegister
+                                ? null
+                                : (_) => setState(() {
+                                      _usePhoneAuth = false;
+                                      _otpSent = false;
+                                      _message = null;
+                                    }),
+                          ),
+                        ],
                       ),
-                      validator: _validateEmail,
-                    ),
-                    const SizedBox(height: 14),
-                    TextFormField(
-                      controller: _password,
-                      obscureText: _obscurePassword,
-                      autofillHints: _isRegister
-                          ? const [AutofillHints.newPassword]
-                          : const [AutofillHints.password],
-                      decoration: InputDecoration(
-                        labelText: 'Parol',
-                        prefixIcon: const Icon(Icons.lock_outline),
-                        border: const OutlineInputBorder(),
-                        suffixIcon: IconButton(
-                          onPressed: () => setState(
-                              () => _obscurePassword = !_obscurePassword),
-                          icon: Icon(_obscurePassword
-                              ? Icons.visibility
-                              : Icons.visibility_off),
+                      const SizedBox(height: 14),
+                    ],
+                    if (_usePhoneAuth) ...[
+                      TextFormField(
+                        controller: _phone,
+                        keyboardType: TextInputType.phone,
+                        autofillHints: const [AutofillHints.telephoneNumber],
+                        decoration: const InputDecoration(
+                          labelText: 'Telefon raqami',
+                          hintText: '+998 90 123 45 67',
+                          prefixIcon: Icon(Icons.phone_outlined),
+                          border: OutlineInputBorder(),
                         ),
+                        validator: _validatePhone,
                       ),
-                      validator: _validatePassword,
-                      onFieldSubmitted: (_) => _submit(),
-                    ),
-                    if (!_isRegister)
+                      if (_otpSent) ...[
+                        const SizedBox(height: 14),
+                        TextFormField(
+                          controller: _otp,
+                          keyboardType: TextInputType.number,
+                          autofillHints: const [AutofillHints.oneTimeCode],
+                          maxLength: 8,
+                          decoration: const InputDecoration(
+                            labelText: 'SMS tasdiqlash kodi',
+                            prefixIcon: Icon(Icons.password_outlined),
+                            border: OutlineInputBorder(),
+                          ),
+                        ),
+                        Align(
+                          alignment: Alignment.centerRight,
+                          child: TextButton(
+                            onPressed: _busy ? null : _requestPhoneOtp,
+                            child: const Text('Kodni qayta yuborish'),
+                          ),
+                        ),
+                      ],
+                    ] else ...[
+                      TextFormField(
+                        controller: _email,
+                        keyboardType: TextInputType.emailAddress,
+                        autofillHints: const [AutofillHints.email],
+                        decoration: const InputDecoration(
+                          labelText: 'Email',
+                          prefixIcon: Icon(Icons.email_outlined),
+                          border: OutlineInputBorder(),
+                        ),
+                        validator: _validateEmail,
+                      ),
+                      const SizedBox(height: 14),
+                      TextFormField(
+                        controller: _password,
+                        obscureText: _obscurePassword,
+                        autofillHints: _isRegister
+                            ? const [AutofillHints.newPassword]
+                            : const [AutofillHints.password],
+                        decoration: InputDecoration(
+                          labelText: 'Parol',
+                          prefixIcon: const Icon(Icons.lock_outline),
+                          border: const OutlineInputBorder(),
+                          suffixIcon: IconButton(
+                            onPressed: () => setState(
+                                () => _obscurePassword = !_obscurePassword),
+                            icon: Icon(_obscurePassword
+                                ? Icons.visibility
+                                : Icons.visibility_off),
+                          ),
+                        ),
+                        validator: _validatePassword,
+                        onFieldSubmitted: (_) => _submit(),
+                      ),
+                    ],
+                    if (!_isRegister && !_usePhoneAuth)
                       Align(
                         alignment: Alignment.centerRight,
                         child: TextButton(
@@ -635,7 +787,7 @@ class _AuthPageState extends State<AuthPage> {
                           child: const Text('Parolni unutdingizmi?'),
                         ),
                       )
-                    else
+                    else if (_isRegister && !_usePhoneAuth)
                       const Padding(
                         padding: EdgeInsets.only(top: 10),
                         child: Text(
@@ -655,18 +807,27 @@ class _AuthPageState extends State<AuthPage> {
                               child: CircularProgressIndicator(
                                   strokeWidth: 2, color: Colors.white),
                             )
-                          : Text(_isRegister ? 'Ro‘yxatdan o‘tish' : 'Kirish'),
+                        : Text(_usePhoneAuth
+                            ? (_otpSent
+                                ? 'Kodni tasdiqlash'
+                                : 'SMS kodni yuborish')
+                            : (_isRegister
+                                ? 'Ro‘yxatdan o‘tish'
+                                : 'Kirish')),
                     ),
                     if (!_isAdminBuild) TextButton(
                       onPressed: _busy
                           ? null
                           : () => setState(() {
                                 _isRegister = !_isRegister;
+                                if (_isRegister) _usePhoneAuth = true;
+                                _otpSent = false;
+                                _otp.clear();
                                 _message = null;
                               }),
                       child: Text(_isRegister
                           ? 'Hisobingiz bormi? Kirish'
-                          : 'Hisobingiz yo‘qmi? Ro‘yxatdan o‘tish'),
+                          : 'Yangi hisob yaratish'),
                     ),
                     if (_message != null) ...[
                       const SizedBox(height: 10),
@@ -682,12 +843,15 @@ class _AuthPageState extends State<AuthPage> {
                       ),
                     ],
                     const SizedBox(height: 18),
-                    const Text(
-                      'Hozircha email va parol orqali kirish ishlatiladi. '
-                      'Telefon OTP keyinchalik haqiqiy SMS provayder ulangach '
-                      'faollashtiriladi.',
+                    Text(
+                      _usePhoneAuth
+                          ? 'SMS kodi Supabase Auth orqali yuboriladi. '
+                              'Ishlashi uchun Supabase loyihasida telefon '
+                              'autentifikatsiyasi va SMS provayderi sozlangan bo‘lishi kerak.'
+                          : 'Email va parol orqali kirish mavjud hisoblar uchun saqlangan.',
                       textAlign: TextAlign.center,
-                      style: TextStyle(fontSize: 12, color: Colors.black54),
+                      style: const TextStyle(
+                          fontSize: 12, color: Colors.black54),
                     ),
                   ],
                 ),
@@ -950,7 +1114,7 @@ class Dashboard extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Icon(icon, size: 30, color: const Color(0xFF1769D2)),
+                Icon(icon, size: 30, color: _brandPrimary),
                 const SizedBox(height: 10),
                 Text(title, style: const TextStyle(fontWeight: FontWeight.w800)),
                 const SizedBox(height: 4),
@@ -973,10 +1137,10 @@ class Dashboard extends StatelessWidget {
           Container(
             padding: const EdgeInsets.all(20),
             decoration: BoxDecoration(
-              color: const Color(0xFF0B2454),
+              color: _brandInk,
               borderRadius: BorderRadius.circular(24),
               gradient: const LinearGradient(
-                colors: [Color(0xFF0B2454), Color(0xFF1769D2)],
+                colors: [_brandInk, _brandPrimary],
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
               ),
@@ -997,14 +1161,14 @@ class Dashboard extends StatelessWidget {
                   isCourier
                     ? 'Yangi jo‘natmalarni ko‘ring, qabul qiling va mijozga yetkazing.'
                     : 'Posilka va yuklaringizni O‘zbekiston bo‘ylab yuboring.',
-                  style: const TextStyle(color: Color(0xFFE6ECF7), fontSize: 14),
+                  style: const TextStyle(color: Color(0xFFE7F1EB), fontSize: 14),
                 ),
                 const SizedBox(height: 14),
                 FilledButton(
                   onPressed: isCourier ? onOpenOrders : onCreateOrder,
                   style: FilledButton.styleFrom(
                     backgroundColor: Colors.white,
-                    foregroundColor: const Color(0xFF0B2454),
+                    foregroundColor: _brandInk,
                   ),
                   child: Text(isCourier ? 'Buyurtmalarni ko‘rish' : 'Buyurtma berish'),
                 ),
@@ -1067,7 +1231,7 @@ class Dashboard extends StatelessWidget {
           Card(
             child: ListTile(
               leading: const Icon(Icons.shield_outlined,
-                color: Color(0xFF1769D2)),
+                color: _brandPrimary),
               title: const Text('Tez. Ishonchli. Har doim siz bilan.',
                 style: TextStyle(fontWeight: FontWeight.w700)),
               subtitle: Text(isCourier
@@ -1176,9 +1340,9 @@ class _OrdersPageState extends State<OrdersPage> {
       final cm = <String, Map<String, dynamic>>{};
       final em = <String, List<Map<String, dynamic>>>{};
       if (ids.isNotEmpty) {
-        final cr = await db.from('order_contacts')
-          .select('order_id, sender_name, sender_phone, recipient_name, recipient_phone')
-          .inFilter('order_id', ids);
+        final cr = await db.rpc('get_order_contacts', params: {
+          'p_order_ids': ids,
+        });
         for (final c in cr) { cm[c['order_id'] as String] = Map<String, dynamic>.from(c); }
         final er = await db.from('order_events')
           .select('order_id, status, note, created_at')
@@ -1379,8 +1543,14 @@ class _OrdersPageState extends State<OrdersPage> {
             _OrderText(label: 'Jo‘natma', value: (o['parcel_description'] ?? '').toString()),
             if (c != null) ...[
               const Divider(),
-              _OrderText(label: 'Jo‘natuvchi', value: c['sender_name'].toString() + ' • ' + c['sender_phone'].toString()),
-              _OrderText(label: 'Qabul qiluvchi', value: c['recipient_name'].toString() + ' • ' + c['recipient_phone'].toString()),
+              _OrderText(
+                label: 'Jo‘natuvchi',
+                value: '${c['sender_name']} • ${c['sender_phone'] ?? 'Raqam maxfiy'}',
+              ),
+              _OrderText(
+                label: 'Qabul qiluvchi',
+                value: '${c['recipient_name']} • ${c['recipient_phone'] ?? 'Raqam maxfiy'}',
+              ),
             ],
             if ((events[id] ?? []).isNotEmpty)
               ExpansionTile(
@@ -1394,7 +1564,7 @@ class _OrdersPageState extends State<OrdersPage> {
                       dense: true,
                       contentPadding: EdgeInsets.zero,
                       leading: const Icon(Icons.check_circle_outline,
-                        color: Color(0xFF1769D2), size: 20),
+                        color: _brandPrimary, size: 20),
                       title: Text(statusText((event['status'] ?? '').toString()),
                         style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
                       subtitle: Text([
@@ -1608,7 +1778,7 @@ class _NotificationsPageState extends State<NotificationsPage> {
             child: Align(
               alignment: Alignment.centerLeft,
               child: Text('O‘qilmagan xabarlar: $unread',
-                style: const TextStyle(color: Color(0xFF1769D2),
+                style: const TextStyle(color: _brandPrimary,
                   fontWeight: FontWeight.w700)),
             ),
           ),
@@ -1644,11 +1814,11 @@ class _NotificationsPageState extends State<NotificationsPage> {
                       final item = _items[index];
                       final read = item['is_read'] == true;
                       return Card(
-                        color: read ? null : const Color(0xFFEAF2FF),
+                        color: read ? null : _brandSoft,
                         child: ListTile(
                           leading: Icon(
                             read ? Icons.notifications_none : Icons.notifications_active,
-                            color: read ? Colors.black54 : const Color(0xFF1769D2)),
+                            color: read ? Colors.black54 : _brandPrimary),
                           title: Text((item['title'] ?? 'Xabar').toString(),
                             style: TextStyle(fontWeight:
                               read ? FontWeight.w500 : FontWeight.w800)),
@@ -1664,7 +1834,7 @@ class _NotificationsPageState extends State<NotificationsPage> {
                             ],
                           ),
                           trailing: read ? null : const Icon(
-                            Icons.circle, size: 10, color: Color(0xFF1769D2)),
+                            Icons.circle, size: 10, color: _brandPrimary),
                           onTap: read ? null : () => _markRead(item['id'].toString()),
                         ),
                       );
@@ -1716,16 +1886,16 @@ class _CreateOrderPageState extends State<CreateOrderPage> {
       decoration: InputDecoration(
         labelText: label,
         hintText: hint,
-        prefixIcon: Icon(icon, color: const Color(0xFF1769D2)),
+        prefixIcon: Icon(icon, color: _brandPrimary),
         filled: true,
-        fillColor: const Color(0xFFF8FAFE),
+        fillColor: const Color(0xFFF6F9F6),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(14),
-          borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+          borderSide: const BorderSide(color: Color(0xFFE0E8E2)),
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(14),
-          borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+          borderSide: const BorderSide(color: Color(0xFFE0E8E2)),
         ),
       ),
     ),
@@ -1744,10 +1914,10 @@ class _CreateOrderPageState extends State<CreateOrderPage> {
               width: 40,
               height: 40,
               decoration: BoxDecoration(
-                color: const Color(0xFFEAF2FF),
+                color: _brandSoft,
                 borderRadius: BorderRadius.circular(12),
               ),
-              child: Icon(icon, color: const Color(0xFF1769D2)),
+              child: Icon(icon, color: _brandPrimary),
             ),
             const SizedBox(width: 12),
             Expanded(child: Column(
@@ -1828,7 +1998,7 @@ class _CreateOrderPageState extends State<CreateOrderPage> {
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(22),
               gradient: const LinearGradient(
-                colors: [Color(0xFF0B2454), Color(0xFF1769D2)],
+                colors: [_brandInk, _brandPrimary],
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
               ),
@@ -1845,7 +2015,7 @@ class _CreateOrderPageState extends State<CreateOrderPage> {
                       fontSize: 18, fontWeight: FontWeight.w800)),
                   SizedBox(height: 4),
                   Text('Ma’lumotlarni kiriting — kuryer topamiz.',
-                    style: TextStyle(color: Color(0xFFE6ECF7))),
+                    style: TextStyle(color: Color(0xFFE7F1EB))),
                 ],
               )),
             ]),
@@ -1914,17 +2084,17 @@ class _CreateOrderPageState extends State<CreateOrderPage> {
             padding: const EdgeInsets.all(14),
             margin: const EdgeInsets.only(bottom: 14),
             decoration: BoxDecoration(
-              color: const Color(0xFFEAF2FF),
+              color: _brandSoft,
               borderRadius: BorderRadius.circular(16),
             ),
             child: const Row(children: [
               Icon(Icons.verified_user_outlined,
-                color: Color(0xFF1769D2)),
+                color: _brandPrimary),
               SizedBox(width: 10),
               Expanded(child: Text(
                 'Buyurtma ma’lumotlari xavfsiz saqlanadi. '
                 'Kuzatuv raqami buyurtma yaratilgach beriladi.',
-                style: TextStyle(fontSize: 12, color: Color(0xFF263B5C)),
+                style: TextStyle(fontSize: 12, color: _brandInk),
               )),
             ]),
           ),
@@ -2270,7 +2440,7 @@ class _ProfilePageState extends State<ProfilePage> {
           const SizedBox(height: 14),
           const Card(
             child: ListTile(
-              leading: Icon(Icons.shopping_bag_outlined, color: Color(0xFF1A73E8)),
+              leading: Icon(Icons.shopping_bag_outlined, color: _brandPrimary),
               title: Text('Mijoz rejimi'),
               subtitle: Text('Buyurtma berish va jo‘natmalaringizni kuzatish uchun Buyurtmalar bo‘limiga o‘ting.'),
             ),
@@ -2531,12 +2701,19 @@ class _AdminPageState extends State<AdminPage> with WidgetsBindingObserver {
     Map<String, dynamic>? contacts;
     List<Map<String, dynamic>> history = [];
     try {
-      contacts = await _db.from('order_contacts')
-          .select('sender_name, sender_phone, recipient_name, recipient_phone')
-          .eq('order_id', orderId)
-          .maybeSingle();
-    } catch (_) {
-      contacts = null;
+      final contactRows = await _db.rpc('get_order_contacts', params: {
+        'p_order_ids': [orderId],
+      });
+      if (contactRows is List && contactRows.isNotEmpty) {
+        contacts = Map<String, dynamic>.from(contactRows.first as Map);
+      }
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Aloqa ma’lumotlari yuklanmadi: $error')),
+        );
+      }
+      return;
     }
     try {
       final rows = await _db.from('order_events')
@@ -2578,8 +2755,8 @@ class _AdminPageState extends State<AdminPage> with WidgetsBindingObserver {
                   Text('Vazn: ${order['weight_grams'] == null ? 'Ko‘rsatilmagan' : '${order['weight_grams']} g'}'),
                   const SizedBox(height: 10),
                   const Text('Aloqa ma’lumotlari', style: TextStyle(fontWeight: FontWeight.w800)),
-                  Text('Jo‘natuvchi: ${contacts?['sender_name'] ?? '—'} • ${contacts?['sender_phone'] ?? '—'}'),
-                  Text('Qabul qiluvchi: ${contacts?['recipient_name'] ?? '—'} • ${contacts?['recipient_phone'] ?? '—'}'),
+                  Text('Jo‘natuvchi: ${contacts?['sender_name'] ?? '—'} • ${contacts?['sender_phone'] ?? 'Raqam maxfiy'}'),
+                  Text('Qabul qiluvchi: ${contacts?['recipient_name'] ?? '—'} • ${contacts?['recipient_phone'] ?? 'Raqam maxfiy'}'),
                   const SizedBox(height: 12),
                   const Text('Buyurtma tarixi', style: TextStyle(fontWeight: FontWeight.w800)),
                   if (history.isEmpty)
@@ -2593,7 +2770,7 @@ class _AdminPageState extends State<AdminPage> with WidgetsBindingObserver {
                       child: Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Icon(Icons.circle, size: 9, color: Color(0xFF1769D2)),
+                          const Icon(Icons.circle, size: 9, color: _brandPrimary),
                           const SizedBox(width: 8),
                           Expanded(
                             child: Column(
@@ -3012,7 +3189,7 @@ class _AdminPageState extends State<AdminPage> with WidgetsBindingObserver {
       child: Padding(
         padding: const EdgeInsets.all(14),
         child: Row(children: [
-          Icon(icon, size: 28, color: const Color(0xFF1769D2)),
+          Icon(icon, size: 28, color: _brandPrimary),
           const SizedBox(width: 12),
           Expanded(child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
