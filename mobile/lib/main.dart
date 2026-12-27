@@ -1484,12 +1484,54 @@ class _OrdersPageState extends State<OrdersPage> {
     'completed':'Yakunlangan','cancelled':'Bekor qilingan','failed':'Yetkazilmadi'
   }[s] ?? s;
 
+  Color _statusColor(String status) => switch (status) {
+    'completed' => const Color(0xFF16E34A),
+    'cancelled' || 'failed' => const Color(0xFFE05252),
+    'in_transit' || 'picked_up' => const Color(0xFF55B7FF),
+    'awaiting_confirmation' => const Color(0xFFFFC857),
+    'assigned' => const Color(0xFF9B8CFF),
+    _ => const Color(0xFF16E34A),
+  };
+
+  Widget _statusBadge(String status) {
+    final color = _statusColor(status);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.13),
+        borderRadius: BorderRadius.circular(30),
+        border: Border.all(color: color.withValues(alpha: 0.35)),
+      ),
+      child: Text(statusText(status),
+        style: TextStyle(color: color, fontSize: 11,
+          fontWeight: FontWeight.w800)),
+    );
+  }
+
   @override
   Widget build(BuildContext context) => Column(children: [
-    Padding(padding: const EdgeInsets.fromLTRB(14, 14, 14, 8), child: Row(children: [
-      Expanded(child: Text(isCourier ? 'Buyurtmalar' : 'Mening buyurtmalarim', style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800))),
-      IconButton(onPressed: loading ? null : load, tooltip: 'Yangilash', icon: const Icon(Icons.refresh)),
-    ])),
+    Padding(
+      padding: const EdgeInsets.fromLTRB(16, 16, 12, 10),
+      child: Row(children: [
+        Expanded(child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(isCourier ? 'Topshiriqlar' : 'Mening jo‘natmalarim',
+              style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                fontWeight: FontWeight.w900)),
+            const SizedBox(height: 3),
+            Text(isCourier ? 'Yangi va faol yetkazmalar'
+                : 'Barcha buyurtmalaringiz bir joyda',
+              style: Theme.of(context).textTheme.bodySmall),
+          ],
+        )),
+        IconButton.filledTonal(
+          onPressed: loading ? null : load,
+          tooltip: 'Yangilash',
+          icon: const Icon(Icons.refresh_rounded),
+        ),
+      ]),
+    ),
     if (!isCourier && role != 'admin')
       Padding(
         padding: const EdgeInsets.fromLTRB(14, 0, 14, 10),
@@ -1509,15 +1551,52 @@ class _OrdersPageState extends State<OrdersPage> {
       ),
     Expanded(child: loading ? const Center(child: CircularProgressIndicator())
       : error != null ? Center(child: Padding(padding: const EdgeInsets.all(20), child: Text('Yuklash xatosi: ' + error!, textAlign: TextAlign.center)))
-      : orders.isEmpty ? Center(child: Text(isCourier ? 'Ochiq buyurtmalar hozircha yo‘q.' : 'Buyurtmalar yo‘q. Yangi tugmasini bosing.', textAlign: TextAlign.center))
+      : orders.isEmpty ? Center(
+        child: Padding(
+          padding: const EdgeInsets.all(28),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 76, height: 76,
+                decoration: BoxDecoration(
+                  color: const Color(0xFF16E34A).withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(24)),
+                child: Icon(
+                  isCourier ? Icons.local_shipping_outlined
+                      : Icons.inventory_2_outlined,
+                  size: 38, color: const Color(0xFF16E34A)),
+              ),
+              const SizedBox(height: 16),
+              Text(isCourier ? 'Hozircha topshiriq yo‘q'
+                  : 'Hali jo‘natma yubormagansiz',
+                style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                  fontWeight: FontWeight.w900)),
+              const SizedBox(height: 6),
+              Text(isCourier
+                  ? 'Yangi buyurtmalar paydo bo‘lganda shu yerda ko‘rinadi.'
+                  : 'Birinchi buyurtmangizni yarating — yetkazib berishni boshlaymiz.',
+                textAlign: TextAlign.center,
+                style: Theme.of(context).textTheme.bodySmall),
+            ],
+          ),
+        ),
+      )
       : RefreshIndicator(onRefresh: load, child: ListView.builder(
         padding: const EdgeInsets.all(12), itemCount: orders.length,
         itemBuilder: (context, i) {
           final o = orders[i]; final id = o['id'] as String;
           final c = contacts[id]; final s = (o['status'] ?? '').toString();
           final open = s == 'pending' && o['courier_id'] == null;
-          return Card(child: Padding(padding: const EdgeInsets.all(14), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Row(children: [Expanded(child: Text('Buyurtma ' + (o['tracking_code'] ?? '').toString(), style: const TextStyle(fontWeight: FontWeight.bold))), Chip(label: Text(statusText(s)))]),
+          return Card(
+            clipBehavior: Clip.antiAlias,
+            margin: const EdgeInsets.only(bottom: 12),
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+            Row(children: [Expanded(child: Text('Buyurtma ' + (o['tracking_code'] ?? '').toString(), style: const TextStyle(fontWeight: FontWeight.bold))), _statusBadge(s)]),
             _OrderText(label: 'Olib ketish', value: (o['pickup_address'] ?? '').toString()),
             _OrderText(label: 'Yetkazish', value: (o['destination_address'] ?? '').toString()),
             _OrderText(label: 'Jo‘natma', value: (o['parcel_description'] ?? '').toString()),
