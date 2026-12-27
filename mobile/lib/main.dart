@@ -90,11 +90,36 @@ class NazarExpressApp extends StatelessWidget {
       ),
       cardTheme: CardThemeData(
         color: Colors.white,
-        elevation: 1.5,
-        shadowColor: const Color(0x180B2454),
+        elevation: 1,
+        shadowColor: const Color(0x16092313),
         shape: RoundedRectangleBorder(
           borderRadius: const BorderRadius.all(Radius.circular(20)),
           side: const BorderSide(color: Color(0xFFD9F4E0)),
+        ),
+      ),
+      filledButtonTheme: FilledButtonThemeData(
+        style: FilledButton.styleFrom(
+          backgroundColor: const Color(0xFF16E34A),
+          foregroundColor: const Color(0xFF04150A),
+          minimumSize: const Size(48, 48),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+          textStyle: const TextStyle(fontWeight: FontWeight.w800),
+        ),
+      ),
+      inputDecorationTheme: InputDecorationTheme(
+        filled: true,
+        fillColor: const Color(0xFFF0FFF3),
+        border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(14),
+          borderSide: const BorderSide(color: Color(0xFFD0EBD7)),
+        ),
+      ),
+      navigationBarTheme: NavigationBarThemeData(
+        backgroundColor: Colors.white,
+        indicatorColor: const Color(0xFFD9FBE1),
+        labelTextStyle: WidgetStateProperty.all(
+          const TextStyle(fontSize: 11, fontWeight: FontWeight.w700),
         ),
       ),
       useMaterial3: true,
@@ -147,6 +172,22 @@ class NazarExpressApp extends StatelessWidget {
         ),
       ),
       dividerTheme: const DividerThemeData(color: Color(0xFF1D4930)),
+      filledButtonTheme: FilledButtonThemeData(
+        style: FilledButton.styleFrom(
+          backgroundColor: const Color(0xFF16E34A),
+          foregroundColor: const Color(0xFF04150A),
+          minimumSize: const Size(48, 48),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+          textStyle: const TextStyle(fontWeight: FontWeight.w800),
+        ),
+      ),
+      navigationBarTheme: NavigationBarThemeData(
+        backgroundColor: const Color(0xFF071A12),
+        indicatorColor: const Color(0xFF174B29),
+        labelTextStyle: WidgetStateProperty.all(
+          const TextStyle(fontSize: 11, fontWeight: FontWeight.w700),
+        ),
+      ),
       useMaterial3: true,
     );
   }
@@ -815,15 +856,10 @@ class _HomePageState extends State<HomePage> {
           ],
         ),
         actions: [
-          Padding(
-            padding: const EdgeInsets.only(right: 12),
-            child: Chip(
-              avatar: Icon(
-                _connected ? Icons.cloud_done : Icons.cloud_off,
-                color: _connected ? Colors.green : Colors.orange,
-              ),
-              label: Text(_connected ? 'ONLINE' : 'ULANISH'),
-            ),
+          IconButton(
+            tooltip: 'Bildirishnomalar',
+            onPressed: () => setState(() => _tab = 2),
+            icon: const Icon(Icons.notifications_none_rounded),
           ),
         ],
       ),
@@ -889,29 +925,25 @@ class _HomePageState extends State<HomePage> {
         ],
       ),
       bottomNavigationBar: NavigationBar(
-        selectedIndex: _tab,
+        selectedIndex: _tab.clamp(0, 3),
         onDestinationSelected: (value) => setState(() => _tab = value),
-        destinations: [
-          const NavigationDestination(
+        destinations: const [
+          NavigationDestination(
               icon: Icon(Icons.home_outlined),
-              selectedIcon: Icon(Icons.home),
-              label: 'Bosh sahifa'),
-          const NavigationDestination(
+              selectedIcon: Icon(Icons.home_rounded),
+              label: 'Asosiy'),
+          NavigationDestination(
               icon: Icon(Icons.inventory_2_outlined),
-              selectedIcon: Icon(Icons.inventory_2),
+              selectedIcon: Icon(Icons.inventory_2_rounded),
               label: 'Buyurtmalar'),
-          const NavigationDestination(
-              icon: Icon(Icons.notifications_none),
-              selectedIcon: Icon(Icons.notifications),
+          NavigationDestination(
+              icon: Icon(Icons.notifications_none_rounded),
+              selectedIcon: Icon(Icons.notifications_rounded),
               label: 'Xabarlar'),
-          const NavigationDestination(
-              icon: Icon(Icons.person_outline),
-              selectedIcon: Icon(Icons.person),
+          NavigationDestination(
+              icon: Icon(Icons.person_outline_rounded),
+              selectedIcon: Icon(Icons.person_rounded),
               label: 'Profil'),
-          const NavigationDestination(
-              icon: Icon(Icons.map_outlined),
-              selectedIcon: Icon(Icons.map),
-              label: 'Xarita'),
         ],
       ),
     );
@@ -1031,37 +1063,6 @@ class Dashboard extends StatelessWidget {
                 onOpenOrders,
               ),
             ],
-          ),
-          const SizedBox(height: 14),
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(children: [
-                    Icon(connected ? Icons.cloud_done_outlined : Icons.cloud_off,
-                      color: connected ? Colors.green : Colors.orange),
-                    const SizedBox(width: 8),
-                    const Text('Tizim holati',
-                      style: TextStyle(fontWeight: FontWeight.w800)),
-                    const Spacer(),
-                    Chip(label: Text(connected ? 'ONLINE' : 'TEKSHIRISH')),
-                  ]),
-                  const SizedBox(height: 8),
-                  Text(message),
-                  const SizedBox(height: 8),
-                  Align(
-                    alignment: Alignment.centerLeft,
-                    child: OutlinedButton.icon(
-                      onPressed: checking ? null : onCheck,
-                      icon: const Icon(Icons.refresh),
-                      label: const Text('Ulanishni tekshirish'),
-                    ),
-                  ),
-                ],
-              ),
-            ),
           ),
           const SizedBox(height: 14),
           Card(
