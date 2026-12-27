@@ -94,6 +94,25 @@ begin
     raise exception 'FAIL: assigned-courier helper must not depend on availability';
   end if;
 
+  if has_function_privilege('anon', 'public.is_eligible_assigned_courier()', 'execute')
+     or not has_function_privilege('authenticated', 'public.is_eligible_assigned_courier()', 'execute') then
+    raise exception 'FAIL: assigned-courier helper EXECUTE grants are incorrect';
+  end if;
+
+  if not exists (
+    select 1
+      from pg_catalog.pg_proc p
+      join pg_catalog.pg_namespace n on n.oid = p.pronamespace
+     where n.nspname = 'public'
+       and p.proname = 'is_eligible_assigned_courier'
+       and p.prosecdef = true
+       and coalesce(array_to_string(p.proconfig, ','), '') like '%search_path=%'
+       and coalesce(array_to_string(p.proconfig, ','), '') like '%search_path=""%'
+       and coalesce(array_to_string(p.proconfig, ','), '') like '%row_security=off%'
+  ) then
+    raise exception 'FAIL: assigned-courier helper must be SECURITY DEFINER with empty search_path and row_security off';
+  end if;
+
   if position('is_approved_available_courier' in pg_catalog.pg_get_functiondef(
        'public.is_active_courier()'::regprocedure
      )) = 0 then
