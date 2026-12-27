@@ -55,8 +55,8 @@ Also perform an Android device test for customer and courier flows after the dev
 
 - Static source review: completed for the current security migration set.
 - Contact-number access: test-branch column-level grants and staff-only RPC are authored; database/JWT role tests are pending.
-- Delivery workflow: test-branch guarded RPC definitions are authored; database/JWT role tests are pending.
-- Staff/courier hardening: migration and static assertions are authored; runtime role matrix is pending.
+- Delivery workflow: guarded RPC definitions and the separate assigned-courier eligibility migration are authored on the test branch; database/JWT role tests are pending.
+- Staff/courier hardening: migration and static assertions are authored; runtime role matrix is pending. Assigned-order progress now has a separate approved-courier helper that intentionally ignores availability, while feed/assignment eligibility still requires availability.
 - Flutter CI run `51987977775`, run #249, for commit `d8ff748b4de63b439ac9268d364a769d00a48a17`: `analyze-and-test` passed (Setup Flutter, dependency install, Dart analysis, Flutter tests, Admin dependency install and Admin analysis).
 - Android APK job: skipped because staging URL/key are not configured.
 - Supabase migration execution and role-based integration tests: pending a separately approved isolated development database. No Supabase development branch currently exists.
@@ -82,6 +82,22 @@ Use one customer profile, one courier profile, and staff/unknown-role test sessi
 - The same profile with review pending/rejected or unavailable receives no open-order feed.
 - A regular customer with `courier_enabled = false` is not treated as an active courier.
 - A courier-role profile remains subject to the same approved-and-available checks.
+
+## 6A. Assigned-order progress when courier availability changes
+
+Use an approved courier account and a separate pending/rejected courier account. Prepare an order assigned to the approved courier before changing availability.
+
+- An approved, available courier can see the open-order feed and accept/receive a new assignment.
+- An approved courier marked unavailable cannot see open orders and cannot accept or receive a new assignment.
+- If an approved courier becomes unavailable after an order is assigned, that same courier can still move the assigned order from `assigned` to `picked_up`, then from `picked_up` to `in_transit`.
+- The same approved-but-unavailable assigned courier can request delivery confirmation for their own `in_transit` order.
+- If the order requires a code, the same approved-but-unavailable assigned courier can submit the code; success completes the order and consumes the code.
+- If the order does not require a code, only the same approved-but-unavailable assigned courier can complete it through the handover RPC.
+- A different approved courier cannot advance, request confirmation for, or confirm another courier's assigned order.
+- A pending or rejected courier cannot advance, request confirmation for, or confirm an order even if the order's courier_id is manually set to that account in a disposable test fixture.
+- Availability remains required for open-order visibility and assignment; this migration must not weaken `is_approved_available_courier()`.
+- Confirm the three delivery RPCs still reject direct transition to `completed` through `advance_delivery_status`, preserve the 24-hour expiry, five-attempt limit, consumed-code check, and legacy eight-character hash support.
+
 - Before any database apply, enumerate migration versions and reject duplicate version identifiers.
 - Compare repository migration versions with the target database migration history; do not rename or reorder already-deployed migrations without checking the actual database history first.
 
