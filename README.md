@@ -18,6 +18,7 @@ O‘zbekiston bo‘ylab kuryerlik xizmatini tashkil qilish uchun platforma.
 - Backend: Supabase
 - Ma’lumotlar bazasi: Supabase PostgreSQL + RLS
 - CI: GitHub Actions
+- Brend rangi: to‘q yashil `#0B3D2E`, och yashil yordamchi ranglar va oq interfeys
 
 ## Loyiha maqsadi
 
