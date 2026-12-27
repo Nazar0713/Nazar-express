@@ -36,13 +36,13 @@ class MapPage extends StatelessWidget {
                 child: const Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Icon(Icons.location_on, color: Color(0xFFF36C21), size: 42),
+                    Icon(Icons.location_on, color: Color(0xFF39FF14), size: 42),
                     Text(
                       'Qarshi',
                       style: TextStyle(
                         fontSize: 11,
                         fontWeight: FontWeight.w800,
-                        color: Color(0xFF0B2454),
+                        color: Color(0xFFF4FFF5),
                         backgroundColor: Colors.white,
                       ),
                     ),
