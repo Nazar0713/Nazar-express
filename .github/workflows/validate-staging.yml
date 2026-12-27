@@ -1,0 +1,115 @@
+name: Validate Nazar Express Staging
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nazar-express-staging-validation
+  cancel-in-progress: false
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    environment: staging
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Prepare Android project
+        working-directory: mobile
+        run: |
+          if [ ! -d android ]; then
+            flutter create --platforms=android --project-name nazar_express_mobile .
+          fi
+
+      - name: Install dependencies
+        working-directory: mobile
+        run: flutter pub get
+
+      - name: Verify staging Supabase configuration
+        env:
+          SUPABASE_URL: ${{ vars.STAGING_SUPABASE_URL }}
+          SUPABASE_PUBLISHABLE_KEY: ${{ vars.STAGING_SUPABASE_PUBLISHABLE_KEY }}
+        run: |
+          set -euo pipefail
+          test -n "$SUPABASE_URL" || (echo "Missing staging variable: STAGING_SUPABASE_URL" && exit 1)
+          test -n "$SUPABASE_PUBLISHABLE_KEY" || (echo "Missing staging variable: STAGING_SUPABASE_PUBLISHABLE_KEY" && exit 1)
+          test "$SUPABASE_URL" = "https://lmzadwexvlpwvgdovhmc.supabase.co" || (echo "Staging URL does not match the approved staging project." && exit 1)
+          case "$SUPABASE_PUBLISHABLE_KEY" in
+            sb_publishable_*) ;;
+            *) echo "Staging key must be an sb_publishable_ key." ; exit 1 ;;
+          esac
+          echo "Staging URL and publishable-key format verified; key value is not printed."
+
+      - name: Analyze Flutter source
+        working-directory: mobile
+        run: flutter analyze --no-fatal-infos
+
+      - name: Run Flutter tests
+        working-directory: mobile
+        run: flutter test --reporter expanded
+
+      - name: Build customer and courier debug APK
+        working-directory: mobile
+        env:
+          SUPABASE_URL: ${{ vars.STAGING_SUPABASE_URL }}
+          SUPABASE_PUBLISHABLE_KEY: ${{ vars.STAGING_SUPABASE_PUBLISHABLE_KEY }}
+        run: |
+          flutter build apk --debug \
+            --dart-define=ADMIN_APP=false \
+            --dart-define="SUPABASE_URL=$SUPABASE_URL" \
+            --dart-define="SUPABASE_PUBLISHABLE_KEY=$SUPABASE_PUBLISHABLE_KEY"
+
+      - name: Upload customer and courier staging APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: nazar-express-staging-customer-courier-apk
+          path: mobile/build/app/outputs/flutter-apk/app-debug.apk
+          if-no-files-found: error
+
+      - name: Configure separate administrator app identity
+        working-directory: mobile
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          gradle = Path("android/app/build.gradle.kts")
+          text = gradle.read_text(encoding="utf-8")
+          updated, count = re.subn(r'applicationId\\s*=\\s*"[^"]+"', 'applicationId = "com.example.nazar_express_admin"', text, count=1)
+          if count != 1:
+              raise SystemExit("Could not safely set administrator applicationId.")
+          gradle.write_text(updated, encoding="utf-8")
+          manifest = Path("android/app/src/main/AndroidManifest.xml")
+          text = manifest.read_text(encoding="utf-8")
+          updated, count = re.subn(r'android:label="[^"]+"', 'android:label="Nazar Express Admin"', text, count=1)
+          if count != 1:
+              raise SystemExit("Could not safely set administrator app label.")
+          manifest.write_text(updated, encoding="utf-8")
+          PY
+
+      - name: Build administrator staging debug APK
+        working-directory: mobile
+        env:
+          SUPABASE_URL: ${{ vars.STAGING_SUPABASE_URL }}
+          SUPABASE_PUBLISHABLE_KEY: ${{ vars.STAGING_SUPABASE_PUBLISHABLE_KEY }}
+        run: |
+          flutter build apk --debug \
+            --dart-define=ADMIN_APP=true \
+            --dart-define="SUPABASE_URL=$SUPABASE_URL" \
+            --dart-define="SUPABASE_PUBLISHABLE_KEY=$SUPABASE_PUBLISHABLE_KEY"
+
+      - name: Upload administrator staging APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: nazar-express-staging-admin-apk
+          path: mobile/build/app/outputs/flutter-apk/app-debug.apk
+          if-no-files-found: error
