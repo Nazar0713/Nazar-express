@@ -1,0 +1,72 @@
+name: Staging contact privacy check
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm_staging_only:
+        description: Confirm this run will modify only the dedicated staging database
+        required: true
+        type: choice
+        options:
+          - apply-to-staging-only
+
+permissions:
+  contents: read
+
+concurrency:
+  group: staging-contact-privacy
+  cancel-in-progress: false
+
+jobs:
+  apply-and-check:
+    if: inputs.confirm_staging_only == 'apply-to-staging-only'
+    runs-on: ubuntu-latest
+    environment: supabase-staging
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Install PostgreSQL client
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql-client
+
+      - name: Verify the staging database target
+        env:
+          STAGING_DB_URL: ${{ secrets.STAGING_DB_URL }}
+        run: |
+          set -euo pipefail
+          test -n "$STAGING_DB_URL" || {
+            echo "Configure STAGING_DB_URL in the supabase-staging environment."
+            exit 1
+          }
+          python3 - <<'PY'
+          import os
+          from urllib.parse import unquote, urlparse
+
+          expected_ref = "lmzadwexvlpwvgdovhmc"
+          parsed = urlparse(os.environ["STAGING_DB_URL"])
+          host = (parsed.hostname or "").lower()
+          username = unquote(parsed.username or "")
+          direct_host = f"db.{expected_ref}.supabase.co"
+          is_direct = host == direct_host
+          is_pooler = (
+              host.endswith(".pooler.supabase.com")
+              and username.endswith(f".{expected_ref}")
+          )
+          if parsed.scheme not in {"postgres", "postgresql"} or not (is_direct or is_pooler):
+              raise SystemExit("STAGING_DB_URL does not identify the approved staging project.")
+          print("Staging database target verified.")
+          PY
+
+      - name: Apply contact privacy migration and assert database grants
+        env:
+          PGSSLMODE: require
+          STAGING_DB_URL: ${{ secrets.STAGING_DB_URL }}
+        run: |
+          set -euo pipefail
+          psql "$STAGING_DB_URL" \
+            --single-transaction \
+            --set ON_ERROR_STOP=1 \
+            --file supabase/migrations/20261227170000_restrict_order_contact_phone_access.sql \
+            --file supabase/diagnostics/assert_order_contact_privacy.sql

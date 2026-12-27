@@ -14,9 +14,10 @@ O‘zbekiston bo‘ylab kuryerlik xizmatini tashkil qilish uchun platforma.
 
 ## Texnologiyalar
 
-- Frontend: keyingi bosqichda tanlanadi
-- Backend: keyingi bosqichda tanlanadi
-- Ma’lumotlar bazasi: keyingi bosqichda tanlanadi
+- Frontend: Flutter / Android
+- Backend: Supabase
+- Ma’lumotlar bazasi: Supabase PostgreSQL + RLS
+- CI: GitHub Actions
 
 ## Loyiha maqsadi
 
