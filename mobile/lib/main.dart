@@ -1862,14 +1862,23 @@ class _CreateOrderPageState extends State<CreateOrderPage> {
         hintText: hint,
         prefixIcon: Icon(icon, color: const Color(0xFF16E34A)),
         filled: true,
-        fillColor: const Color(0xFFF5FFF7),
+        fillColor: Theme.of(context).brightness == Brightness.dark
+            ? const Color(0xFF0D2819)
+            : const Color(0xFFF0FFF3),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(14),
-          borderSide: const BorderSide(color: Color(0xFFD9EBDD)),
+          borderSide: BorderSide(
+            color: Theme.of(context).colorScheme.outlineVariant),
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(14),
-          borderSide: const BorderSide(color: Color(0xFFD9EBDD)),
+          borderSide: BorderSide(
+            color: Theme.of(context).colorScheme.outlineVariant),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(14),
+          borderSide: const BorderSide(
+            color: Color(0xFF16E34A), width: 1.6),
         ),
       ),
     ),
@@ -1888,7 +1897,9 @@ class _CreateOrderPageState extends State<CreateOrderPage> {
               width: 40,
               height: 40,
               decoration: BoxDecoration(
-                color: const Color(0xFFE5FBEA),
+                color: Theme.of(context).brightness == Brightness.dark
+                    ? const Color(0xFF174B29)
+                    : const Color(0xFFE5FBEA),
                 borderRadius: BorderRadius.circular(12),
               ),
               child: Icon(icon, color: const Color(0xFF16E34A)),
@@ -1900,8 +1911,9 @@ class _CreateOrderPageState extends State<CreateOrderPage> {
                 Text(title, style: const TextStyle(
                   fontSize: 17, fontWeight: FontWeight.w800)),
                 const SizedBox(height: 2),
-                Text(subtitle, style: const TextStyle(
-                  color: Colors.black54, fontSize: 12)),
+                Text(subtitle, style: TextStyle(
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  fontSize: 12)),
               ],
             )),
           ]),
@@ -2058,7 +2070,9 @@ class _CreateOrderPageState extends State<CreateOrderPage> {
             padding: const EdgeInsets.all(14),
             margin: const EdgeInsets.only(bottom: 14),
             decoration: BoxDecoration(
-              color: const Color(0xFFE5FBEA),
+              color: Theme.of(context).brightness == Brightness.dark
+                  ? const Color(0xFF174B29)
+                  : const Color(0xFFE5FBEA),
               borderRadius: BorderRadius.circular(16),
             ),
             child: const Row(children: [
@@ -2068,7 +2082,9 @@ class _CreateOrderPageState extends State<CreateOrderPage> {
               Expanded(child: Text(
                 'Buyurtma ma’lumotlari xavfsiz saqlanadi. '
                 'Kuzatuv raqami buyurtma yaratilgach beriladi.',
-                style: TextStyle(fontSize: 12, color: Color(0xFF193D26)),
+                style: TextStyle(
+                  fontSize: 12,
+                  color: Theme.of(context).colorScheme.onSurface),
               )),
             ]),
           ),
