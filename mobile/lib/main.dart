@@ -407,11 +407,6 @@ class StartupErrorPage extends StatelessWidget {
                 const SizedBox(height: 12),
                 SelectableText(message, textAlign: TextAlign.center),
                 const SizedBox(height: 16),
-                FilledButton.icon(
-                  onPressed: () => runApp(const _RestartApp()),
-                  icon: const Icon(Icons.refresh),
-                  label: const Text('Qayta ishga tushirish'),
-                ),
               ],
             ),
           ),
@@ -419,19 +414,6 @@ class StartupErrorPage extends StatelessWidget {
       ),
     );
   }
-}
-
-class _RestartApp extends StatelessWidget {
-  const _RestartApp();
-
-  @override
-  Widget build(BuildContext context) => const MaterialApp(
-    home: Scaffold(
-      body: Center(
-        child: Text('Ilovani yoping va qayta oching.'),
-      ),
-    ),
-  );
 }
 
 class SetupRequiredPage extends StatelessWidget {
