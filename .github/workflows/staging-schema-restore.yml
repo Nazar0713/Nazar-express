@@ -62,15 +62,33 @@ jobs:
           STAGING_DB_URL: ${{ secrets.STAGING_DB_URL }}
         run: |
           set -euo pipefail
-          psql "$STAGING_DB_URL" -v ON_ERROR_STOP=1 \
-            -c "ALTER DEFAULT PRIVILEGES IN SCHEMA public REVOKE ALL ON TABLES FROM anon, authenticated;"
-          psql "$STAGING_DB_URL" -v ON_ERROR_STOP=1 \
-            -c "ALTER DEFAULT PRIVILEGES IN SCHEMA public REVOKE ALL ON FUNCTIONS FROM anon, authenticated;"
-          psql "$STAGING_DB_URL" -v ON_ERROR_STOP=1 \
-            -c "ALTER DEFAULT PRIVILEGES IN SCHEMA public REVOKE ALL ON SEQUENCES FROM anon, authenticated;"
+          psql "$STAGING_DB_URL" -v ON_ERROR_STOP=1 --single-transaction <<'SQL'
+          ALTER DEFAULT PRIVILEGES IN SCHEMA public REVOKE ALL ON TABLES FROM anon, authenticated;
+          ALTER DEFAULT PRIVILEGES IN SCHEMA public REVOKE ALL ON FUNCTIONS FROM anon, authenticated;
+          ALTER DEFAULT PRIVILEGES IN SCHEMA public REVOKE ALL ON SEQUENCES FROM anon, authenticated;
+          SQL
           psql "$STAGING_DB_URL" -v ON_ERROR_STOP=1 --single-transaction -f schema.sql
 
-      - name: Verify essential staging objects
+      - name: Restore custom Auth signup trigger to staging
+        env:
+          STAGING_DB_URL: ${{ secrets.STAGING_DB_URL }}
+        run: |
+          set -euo pipefail
+          psql "$STAGING_DB_URL" -v ON_ERROR_STOP=1 --single-transaction <<'SQL'
+          DO $$
+          BEGIN
+            IF to_regprocedure('public.handle_new_user()') IS NULL THEN
+              RAISE EXCEPTION 'Required public.handle_new_user() function is missing from restored schema';
+            END IF;
+          END
+          $$;
+          DROP TRIGGER IF EXISTS on_auth_user_created ON auth.users;
+          CREATE TRIGGER on_auth_user_created
+            AFTER INSERT ON auth.users
+            FOR EACH ROW EXECUTE FUNCTION public.handle_new_user();
+          SQL
+
+      - name: Verify essential staging objects and signup trigger
         env:
           STAGING_DB_URL: ${{ secrets.STAGING_DB_URL }}
         run: |
@@ -80,5 +98,13 @@ jobs:
               to_regclass('public.profiles') IS NOT NULL
               AND to_regclass('public.admin_memberships') IS NOT NULL
               AND to_regprocedure('public.get_my_admin_membership()') IS NOT NULL
-              AND to_regclass('public.orders') IS NOT NULL;
+              AND to_regclass('public.orders') IS NOT NULL
+              AND to_regprocedure('public.handle_new_user()') IS NOT NULL
+              AND EXISTS (
+                SELECT 1
+                FROM information_schema.triggers
+                WHERE trigger_schema = 'auth'
+                  AND event_object_table = 'users'
+                  AND trigger_name = 'on_auth_user_created'
+              );
           " | grep -qx t
