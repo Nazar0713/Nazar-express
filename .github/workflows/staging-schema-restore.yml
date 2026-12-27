@@ -2,6 +2,11 @@ name: Restore schema to staging
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - test/security-pr18-phone-privacy
+    paths:
+      - .github/workflows/staging-schema-restore.yml
 
 permissions:
   contents: read
