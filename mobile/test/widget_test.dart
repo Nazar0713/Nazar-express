@@ -49,6 +49,22 @@ void main() {
       findsOneWidget,
     );
   });
+
+  testWidgets('requires phone OTP for new customer accounts',
+      (WidgetTester tester) async {
+    await tester.pumpWidget(
+      const MaterialApp(home: AuthPage()),
+    );
+
+    await tester.tap(find.text('Email va parol'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Yangi hisob yaratish'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Mijoz hisobini yarating'), findsOneWidget);
+    expect(find.text('Telefon raqami'), findsOneWidget);
+    expect(find.text('Email'), findsNothing);
+  });
 }
 
 void _ignoreRoleSelection(bool courier) {}

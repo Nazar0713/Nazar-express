@@ -698,7 +698,7 @@ class _AuthPageState extends State<AuthPage> {
                           ChoiceChip(
                             label: const Text('Email va parol'),
                             selected: !_usePhoneAuth,
-                            onSelected: _busy
+                            onSelected: _busy || _isRegister
                                 ? null
                                 : (_) => setState(() {
                                       _usePhoneAuth = false;
@@ -820,6 +820,7 @@ class _AuthPageState extends State<AuthPage> {
                           ? null
                           : () => setState(() {
                                 _isRegister = !_isRegister;
+                                if (_isRegister) _usePhoneAuth = true;
                                 _otpSent = false;
                                 _otp.clear();
                                 _message = null;
