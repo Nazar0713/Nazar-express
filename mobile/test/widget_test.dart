@@ -8,7 +8,7 @@ void main() {
     await tester.pumpWidget(const NazarExpressApp(configured: false));
 
     final app = tester.widget<MaterialApp>(find.byType(MaterialApp));
-    expect(app.theme.colorScheme.primary, const Color(0xFF0B3D2E));
+    expect(app.theme?.colorScheme.primary, const Color(0xFF0B3D2E));
     expect(app.darkTheme?.scaffoldBackgroundColor, const Color(0xFF09130E));
     expect(
       find.textContaining('Supabase sozlamalari topilmadi'),
