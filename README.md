@@ -21,3 +21,10 @@ O‘zbekiston bo‘ylab kuryerlik xizmatini tashkil qilish uchun platforma.
 ## Loyiha maqsadi
 
 Dastlab ishlaydigan kichik versiyani yaratish va keyinchalik uni rivojlantirish.
+
+## Staging tekshiruvi
+
+GitHub Actions’dagi staging maxfiylik tekshiruvi qo‘lda ishga tushiriladi va
+GitHub `staging` Environment ichidagi `STAGING_DB_URL` secretini talab qiladi.
+Workflow ulanish manzilini tasdiqlangan staging Supabase project ref’i bilan
+solishtiradi va production bazasiga yo‘naltirishga ruxsat bermaydi.
