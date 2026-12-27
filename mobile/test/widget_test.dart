@@ -28,6 +28,27 @@ void main() {
     expect(find.text('Mijoz'), findsOneWidget);
     expect(find.text('Kuryer'), findsOneWidget);
   });
+
+  testWidgets('offers phone OTP as the primary customer sign-in method',
+      (WidgetTester tester) async {
+    await tester.pumpWidget(
+      const MaterialApp(home: AuthPage()),
+    );
+
+    expect(find.text('Telefon (SMS kod)'), findsOneWidget);
+    expect(find.text('Email va parol'), findsOneWidget);
+    expect(find.text('Telefon raqami'), findsOneWidget);
+    expect(find.text('SMS kodni yuborish'), findsOneWidget);
+    expect(find.textContaining('SMS provayderi sozlangan bo‘lishi kerak'),
+        findsOneWidget);
+
+    await tester.tap(find.text('SMS kodni yuborish'));
+    await tester.pumpAndSettle();
+    expect(
+      find.text('O‘zbekiston raqamini +998 bilan yoki 9 xonali ko‘rinishda kiriting'),
+      findsOneWidget,
+    );
+  });
 }
 
 void _ignoreRoleSelection(bool courier) {}

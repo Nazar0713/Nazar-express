@@ -453,7 +453,11 @@ class _AuthPageState extends State<AuthPage> {
   final _formKey = GlobalKey<FormState>();
   final _email = TextEditingController();
   final _password = TextEditingController();
+  final _phone = TextEditingController();
+  final _otp = TextEditingController();
+  late bool _usePhoneAuth = !_isAdminBuild;
   bool _isRegister = false;
+  bool _otpSent = false;
   bool _busy = false;
   bool _obscurePassword = true;
   String? _message;
@@ -465,7 +469,22 @@ class _AuthPageState extends State<AuthPage> {
   void dispose() {
     _email.dispose();
     _password.dispose();
+    _phone.dispose();
+    _otp.dispose();
     super.dispose();
+  }
+
+  String? _validatePhone(String? value) {
+    final digits = (value ?? '').replaceAll(RegExp(r'[^0-9]'), '');
+    if (digits.length == 9 || (digits.length == 12 && digits.startsWith('998'))) {
+      return null;
+    }
+    return 'O‘zbekiston raqamini +998 bilan yoki 9 xonali ko‘rinishda kiriting';
+  }
+
+  String _normalizedPhone(String value) {
+    final digits = value.replaceAll(RegExp(r'[^0-9]'), '');
+    return digits.length == 9 ? '+998$digits' : '+$digits';
   }
 
   String? _validateEmail(String? value) {
@@ -484,6 +503,14 @@ class _AuthPageState extends State<AuthPage> {
   }
 
   Future<void> _submit() async {
+    if (_usePhoneAuth) {
+      if (_otpSent) {
+        await _verifyPhoneOtp();
+      } else {
+        await _requestPhoneOtp();
+      }
+      return;
+    }
     if (!_formKey.currentState!.validate() || _busy) return;
     setState(() {
       _busy = true;
@@ -511,6 +538,59 @@ class _AuthPageState extends State<AuthPage> {
           password: _password.text,
         );
       }
+    } on AuthException catch (error) {
+      if (mounted) _showMessage(error.message, isError: true);
+    } catch (error) {
+      if (mounted) {
+        _showMessage('Kutilmagan xatolik: $error', isError: true);
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _requestPhoneOtp() async {
+    if (!_formKey.currentState!.validate() || _busy) return;
+    setState(() {
+      _busy = true;
+      _message = null;
+    });
+    try {
+      await _client.auth.signInWithOtp(
+        phone: _normalizedPhone(_phone.text.trim()),
+        shouldCreateUser: _isRegister,
+      );
+      if (!mounted) return;
+      setState(() => _otpSent = true);
+      _showMessage('SMS orqali tasdiqlash kodi yuborildi.');
+    } on AuthException catch (error) {
+      if (mounted) _showMessage(error.message, isError: true);
+    } catch (error) {
+      if (mounted) {
+        _showMessage('Kutilmagan xatolik: $error', isError: true);
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _verifyPhoneOtp() async {
+    if (!_formKey.currentState!.validate() || _busy) return;
+    final token = _otp.text.trim();
+    if (!RegExp(r'^\d{6,8}$').hasMatch(token)) {
+      _showMessage('SMS kodini to‘g‘ri kiriting.', isError: true);
+      return;
+    }
+    setState(() {
+      _busy = true;
+      _message = null;
+    });
+    try {
+      await _client.auth.verifyOTP(
+        phone: _normalizedPhone(_phone.text.trim()),
+        token: token,
+        type: OtpType.sms,
+      );
     } on AuthException catch (error) {
       if (mounted) _showMessage(error.message, isError: true);
     } catch (error) {
@@ -598,40 +678,108 @@ class _AuthPageState extends State<AuthPage> {
                       style: const TextStyle(fontSize: 19),
                     ),
                     const SizedBox(height: 26),
-                    TextFormField(
-                      controller: _email,
-                      keyboardType: TextInputType.emailAddress,
-                      autofillHints: const [AutofillHints.email],
-                      decoration: const InputDecoration(
-                        labelText: 'Email',
-                        prefixIcon: Icon(Icons.email_outlined),
-                        border: OutlineInputBorder(),
+                    if (!_isAdminBuild) ...[
+                      Wrap(
+                        alignment: WrapAlignment.center,
+                        spacing: 8,
+                        children: [
+                          ChoiceChip(
+                            label: const Text('Telefon (SMS kod)'),
+                            selected: _usePhoneAuth,
+                            onSelected: _busy
+                                ? null
+                                : (_) => setState(() {
+                                      _usePhoneAuth = true;
+                                      _otpSent = false;
+                                      _otp.clear();
+                                      _message = null;
+                                    }),
+                          ),
+                          ChoiceChip(
+                            label: const Text('Email va parol'),
+                            selected: !_usePhoneAuth,
+                            onSelected: _busy
+                                ? null
+                                : (_) => setState(() {
+                                      _usePhoneAuth = false;
+                                      _otpSent = false;
+                                      _message = null;
+                                    }),
+                          ),
+                        ],
                       ),
-                      validator: _validateEmail,
-                    ),
-                    const SizedBox(height: 14),
-                    TextFormField(
-                      controller: _password,
-                      obscureText: _obscurePassword,
-                      autofillHints: _isRegister
-                          ? const [AutofillHints.newPassword]
-                          : const [AutofillHints.password],
-                      decoration: InputDecoration(
-                        labelText: 'Parol',
-                        prefixIcon: const Icon(Icons.lock_outline),
-                        border: const OutlineInputBorder(),
-                        suffixIcon: IconButton(
-                          onPressed: () => setState(
-                              () => _obscurePassword = !_obscurePassword),
-                          icon: Icon(_obscurePassword
-                              ? Icons.visibility
-                              : Icons.visibility_off),
+                      const SizedBox(height: 14),
+                    ],
+                    if (_usePhoneAuth) ...[
+                      TextFormField(
+                        controller: _phone,
+                        keyboardType: TextInputType.phone,
+                        autofillHints: const [AutofillHints.telephoneNumber],
+                        decoration: const InputDecoration(
+                          labelText: 'Telefon raqami',
+                          hintText: '+998 90 123 45 67',
+                          prefixIcon: Icon(Icons.phone_outlined),
+                          border: OutlineInputBorder(),
                         ),
+                        validator: _validatePhone,
                       ),
-                      validator: _validatePassword,
-                      onFieldSubmitted: (_) => _submit(),
-                    ),
-                    if (!_isRegister)
+                      if (_otpSent) ...[
+                        const SizedBox(height: 14),
+                        TextFormField(
+                          controller: _otp,
+                          keyboardType: TextInputType.number,
+                          autofillHints: const [AutofillHints.oneTimeCode],
+                          maxLength: 8,
+                          decoration: const InputDecoration(
+                            labelText: 'SMS tasdiqlash kodi',
+                            prefixIcon: Icon(Icons.password_outlined),
+                            border: OutlineInputBorder(),
+                          ),
+                        ),
+                        Align(
+                          alignment: Alignment.centerRight,
+                          child: TextButton(
+                            onPressed: _busy ? null : _requestPhoneOtp,
+                            child: const Text('Kodni qayta yuborish'),
+                          ),
+                        ),
+                      ],
+                    ] else ...[
+                      TextFormField(
+                        controller: _email,
+                        keyboardType: TextInputType.emailAddress,
+                        autofillHints: const [AutofillHints.email],
+                        decoration: const InputDecoration(
+                          labelText: 'Email',
+                          prefixIcon: Icon(Icons.email_outlined),
+                          border: OutlineInputBorder(),
+                        ),
+                        validator: _validateEmail,
+                      ),
+                      const SizedBox(height: 14),
+                      TextFormField(
+                        controller: _password,
+                        obscureText: _obscurePassword,
+                        autofillHints: _isRegister
+                            ? const [AutofillHints.newPassword]
+                            : const [AutofillHints.password],
+                        decoration: InputDecoration(
+                          labelText: 'Parol',
+                          prefixIcon: const Icon(Icons.lock_outline),
+                          border: const OutlineInputBorder(),
+                          suffixIcon: IconButton(
+                            onPressed: () => setState(
+                                () => _obscurePassword = !_obscurePassword),
+                            icon: Icon(_obscurePassword
+                                ? Icons.visibility
+                                : Icons.visibility_off),
+                          ),
+                        ),
+                        validator: _validatePassword,
+                        onFieldSubmitted: (_) => _submit(),
+                      ),
+                    ],
+                    if (!_isRegister && !_usePhoneAuth)
                       Align(
                         alignment: Alignment.centerRight,
                         child: TextButton(
@@ -639,7 +787,7 @@ class _AuthPageState extends State<AuthPage> {
                           child: const Text('Parolni unutdingizmi?'),
                         ),
                       )
-                    else
+                    else if (_isRegister && !_usePhoneAuth)
                       const Padding(
                         padding: EdgeInsets.only(top: 10),
                         child: Text(
@@ -659,18 +807,26 @@ class _AuthPageState extends State<AuthPage> {
                               child: CircularProgressIndicator(
                                   strokeWidth: 2, color: Colors.white),
                             )
-                          : Text(_isRegister ? 'Ro‘yxatdan o‘tish' : 'Kirish'),
+                        : Text(_usePhoneAuth
+                            ? (_otpSent
+                                ? 'Kodni tasdiqlash'
+                                : 'SMS kodni yuborish')
+                            : (_isRegister
+                                ? 'Ro‘yxatdan o‘tish'
+                                : 'Kirish')),
                     ),
                     if (!_isAdminBuild) TextButton(
                       onPressed: _busy
                           ? null
                           : () => setState(() {
                                 _isRegister = !_isRegister;
+                                _otpSent = false;
+                                _otp.clear();
                                 _message = null;
                               }),
                       child: Text(_isRegister
                           ? 'Hisobingiz bormi? Kirish'
-                          : 'Hisobingiz yo‘qmi? Ro‘yxatdan o‘tish'),
+                          : 'Yangi hisob yaratish'),
                     ),
                     if (_message != null) ...[
                       const SizedBox(height: 10),
@@ -686,12 +842,15 @@ class _AuthPageState extends State<AuthPage> {
                       ),
                     ],
                     const SizedBox(height: 18),
-                    const Text(
-                      'Hozircha email va parol orqali kirish ishlatiladi. '
-                      'Telefon OTP keyinchalik haqiqiy SMS provayder ulangach '
-                      'faollashtiriladi.',
+                    Text(
+                      _usePhoneAuth
+                          ? 'SMS kodi Supabase Auth orqali yuboriladi. '
+                              'Ishlashi uchun Supabase loyihasida telefon '
+                              'autentifikatsiyasi va SMS provayderi sozlangan bo‘lishi kerak.'
+                          : 'Email va parol orqali kirish mavjud hisoblar uchun saqlangan.',
                       textAlign: TextAlign.center,
-                      style: TextStyle(fontSize: 12, color: Colors.black54),
+                      style: const TextStyle(
+                          fontSize: 12, color: Colors.black54),
                     ),
                   ],
                 ),
