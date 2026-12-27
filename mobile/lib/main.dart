@@ -970,20 +970,34 @@ class Dashboard extends StatelessWidget {
   final VoidCallback onOpenOrders;
   final VoidCallback onCreateOrder;
 
-  Widget _actionCard(BuildContext context, IconData icon, String title,
-      String subtitle, VoidCallback onTap) {
+  Widget _quickAction(
+    BuildContext context, {
+    required IconData icon,
+    required String title,
+    required String subtitle,
+    required VoidCallback onTap,
+  }) {
     return Expanded(
       child: Card(
+        margin: EdgeInsets.zero,
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: onTap,
           child: Padding(
-            padding: const EdgeInsets.all(14),
+            padding: const EdgeInsets.all(15),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Icon(icon, size: 30, color: const Color(0xFF16E34A)),
-                const SizedBox(height: 10),
+                Container(
+                  width: 44,
+                  height: 44,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF16E34A).withValues(alpha: 0.13),
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  child: Icon(icon, color: const Color(0xFF16E34A), size: 25),
+                ),
+                const SizedBox(height: 13),
                 Text(title, style: const TextStyle(fontWeight: FontWeight.w800)),
                 const SizedBox(height: 4),
                 Text(subtitle, style: Theme.of(context).textTheme.bodySmall),
@@ -995,85 +1009,214 @@ class Dashboard extends StatelessWidget {
     );
   }
 
+  Widget _step(BuildContext context, int number, String title, String detail,
+      {bool last = false}) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Column(
+          children: [
+            Container(
+              width: 30,
+              height: 30,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: const Color(0xFF16E34A).withValues(alpha: 0.15),
+                shape: BoxShape.circle,
+              ),
+              child: Text('$number',
+                style: const TextStyle(
+                  color: Color(0xFF16E34A), fontWeight: FontWeight.w900)),
+            ),
+            if (!last)
+              Container(width: 2, height: 32,
+                color: const Color(0xFF16E34A).withValues(alpha: 0.25)),
+          ],
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Padding(
+            padding: const EdgeInsets.only(top: 2, bottom: 13),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(title, style: const TextStyle(fontWeight: FontWeight.w800)),
+                const SizedBox(height: 2),
+                Text(detail, style: Theme.of(context).textTheme.bodySmall),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return ValueListenableBuilder<bool>(
       valueListenable: courierMode,
       builder: (context, isCourier, _) => ListView(
-        padding: const EdgeInsets.all(18),
+        padding: const EdgeInsets.fromLTRB(16, 10, 16, 28),
         children: [
+          Row(
+            children: [
+              SvgPicture.asset('assets/nazar_logo.svg', width: 42, height: 38),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(isCourier ? 'Kuryer kabineti' : 'Assalomu alaykum!',
+                      style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                        fontWeight: FontWeight.w900)),
+                    Text(isCourier
+                        ? 'Yangi topshiriqlarni kuzatib boring'
+                        : 'Nimani yetkazib beramiz?',
+                      style: Theme.of(context).textTheme.bodySmall),
+                  ],
+                ),
+              ),
+              IconButton(
+                tooltip: 'Buyurtmalar',
+                onPressed: onOpenOrders,
+                icon: const Icon(Icons.receipt_long_outlined),
+              ),
+            ],
+          ),
+          const SizedBox(height: 18),
           Container(
             padding: const EdgeInsets.all(20),
             decoration: BoxDecoration(
-              color: const Color(0xFF092013),
-              borderRadius: BorderRadius.circular(24),
+              borderRadius: BorderRadius.circular(26),
               gradient: const LinearGradient(
-                colors: [Color(0xFF092013), Color(0xFF16E34A)],
+                colors: [Color(0xFF061B10), Color(0xFF0D5728), Color(0xFF16E34A)],
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
               ),
+              boxShadow: const [
+                BoxShadow(color: Color(0x3316E34A), blurRadius: 22,
+                  offset: Offset(0, 9)),
+              ],
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                SvgPicture.asset('assets/nazar_logo.svg', width: 92, height: 57),
-                const SizedBox(height: 12),
-                Text(
-                  isCourier ? 'Buyurtmalarni tez va ishonchli yetkazing!' :
-                    'Buyurtma bering — vaqtingizni tejang!',
-                  style: const TextStyle(color: Colors.white,
-                    fontSize: 22, fontWeight: FontWeight.w800),
+                Row(
+                  children: [
+                    const Icon(Icons.local_shipping_rounded,
+                      color: Colors.white, size: 34),
+                    const Spacer(),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10, vertical: 6),
+                      decoration: BoxDecoration(
+                        color: Colors.white.withValues(alpha: 0.16),
+                        borderRadius: BorderRadius.circular(30),
+                      ),
+                      child: const Text('NAZAR EXPRESS',
+                        style: TextStyle(color: Colors.white,
+                          fontSize: 10, fontWeight: FontWeight.w900,
+                          letterSpacing: 1)),
+                    ),
+                  ],
                 ),
-                const SizedBox(height: 6),
+                const SizedBox(height: 20),
                 Text(
                   isCourier
-                    ? 'Yangi jo‘natmalarni ko‘ring, qabul qiling va mijozga yetkazing.'
-                    : 'Posilka va yuklaringizni O‘zbekiston bo‘ylab yuboring.',
-                  style: const TextStyle(color: Color(0xFFD8F3DF), fontSize: 14),
+                    ? 'Har bir manzilga ishonch bilan yetkazing.'
+                    : 'Posilka va yuklaringizni ishonch bilan yuboring.',
+                  style: const TextStyle(color: Colors.white,
+                    fontSize: 23, height: 1.15, fontWeight: FontWeight.w900),
                 ),
-                const SizedBox(height: 14),
-                FilledButton(
-                  onPressed: isCourier ? onOpenOrders : onCreateOrder,
-                  style: FilledButton.styleFrom(
-                    backgroundColor: Colors.white,
-                    foregroundColor: const Color(0xFF092013),
+                const SizedBox(height: 8),
+                Text(
+                  isCourier
+                    ? 'Buyurtmalarni ko‘ring, qabul qiling va yetkazib bering.'
+                    : 'Olish va topshirish manzilini kiriting. Qolganini biz tashkil qilamiz.',
+                  style: const TextStyle(color: Color(0xFFE0FFE8), fontSize: 13),
+                ),
+                const SizedBox(height: 18),
+                SizedBox(
+                  width: double.infinity,
+                  child: FilledButton.icon(
+                    onPressed: isCourier ? onOpenOrders : onCreateOrder,
+                    style: FilledButton.styleFrom(
+                      backgroundColor: Colors.white,
+                      foregroundColor: const Color(0xFF092013),
+                      minimumSize: const Size.fromHeight(52),
+                    ),
+                    icon: Icon(isCourier
+                      ? Icons.assignment_outlined
+                      : Icons.add_box_outlined),
+                    label: Text(isCourier
+                      ? 'Buyurtmalarni ko‘rish'
+                      : 'Jo‘natma yuborish'),
                   ),
-                  child: Text(isCourier ? 'Buyurtmalarni ko‘rish' : 'Buyurtma berish'),
                 ),
               ],
             ),
           ),
-          const SizedBox(height: 14),
+          const SizedBox(height: 18),
+          Text(isCourier ? 'Ish paneli' : 'Tezkor xizmatlar',
+            style: Theme.of(context).textTheme.titleMedium?.copyWith(
+              fontWeight: FontWeight.w900)),
+          const SizedBox(height: 10),
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              _actionCard(
+              _quickAction(
                 context,
-                isCourier ? Icons.delivery_dining : Icons.inventory_2_outlined,
-                isCourier ? 'Ochiq buyurtmalar' : 'Posilka yuborish',
-                isCourier ? 'Yangi topshiriqlarni ko‘ring' : 'Jo‘natma yaratish',
-                isCourier ? onOpenOrders : onCreateOrder,
+                icon: isCourier ? Icons.inventory_2_outlined
+                    : Icons.markunread_mailbox_outlined,
+                title: isCourier ? 'Yangi topshiriqlar' : 'Posilka yuborish',
+                subtitle: isCourier ? 'Ochiq buyurtmalar' : 'Hujjat va posilkalar',
+                onTap: isCourier ? onOpenOrders : onCreateOrder,
               ),
-              const SizedBox(width: 10),
-              _actionCard(
+              const SizedBox(width: 12),
+              _quickAction(
                 context,
-                isCourier ? Icons.route_outlined : Icons.local_shipping_outlined,
-                isCourier ? 'Yetkazmalarim' : 'Yuk tashish',
-                isCourier ? 'Qabul qilingan buyurtmalar' : 'Yuk uchun buyurtma',
-                onOpenOrders,
+                icon: isCourier ? Icons.route_outlined
+                    : Icons.local_shipping_outlined,
+                title: isCourier ? 'Yetkazmalarim' : 'Yuk jo‘natish',
+                subtitle: isCourier ? 'Qabul qilinganlar' : 'Katta hajmli yuklar',
+                onTap: isCourier ? onOpenOrders : onCreateOrder,
               ),
             ],
           ),
+          const SizedBox(height: 20),
+          Card(
+            margin: EdgeInsets.zero,
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('Yetkazib berish qanday ishlaydi?',
+                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.w900)),
+                  const SizedBox(height: 16),
+                  _step(context, 1, 'Buyurtma yarating',
+                    'Olish va topshirish manzillarini kiriting.'),
+                  _step(context, 2, 'Kuryer biriktiriladi',
+                    'Mos kuryer buyurtmani qabul qiladi.'),
+                  _step(context, 3, 'Jo‘natmani kuzating',
+                    'Buyurtma holatini ilovada ko‘rib boring.'),
+                  _step(context, 4, 'Kod bilan topshiring',
+                    'Qabul qiluvchi kod orqali yetkazishni tasdiqlaydi.',
+                    last: true),
+                ],
+              ),
+            ),
+          ),
           const SizedBox(height: 14),
           Card(
-            child: ListTile(
-              leading: const Icon(Icons.shield_outlined,
-                color: Color(0xFF16E34A)),
-              title: const Text('Tez. Ishonchli. Har doim siz bilan.',
-                style: TextStyle(fontWeight: FontWeight.w700)),
-              subtitle: Text(isCourier
-                ? 'Mijoz va kuryer rejimlari bitta akkauntda ishlaydi.'
-                : 'Buyurtmangiz holatini ilova orqali kuzatib boring.'),
+            margin: EdgeInsets.zero,
+            child: const ListTile(
+              leading: Icon(Icons.verified_user_outlined,
+                color: Color(0xFF16E34A), size: 28),
+              title: Text('Tez. Ishonchli. Kuzatuv ostida.',
+                style: TextStyle(fontWeight: FontWeight.w800)),
+              subtitle: Text('Do‘kon xizmatlari keyingi bosqichda qo‘shiladi.'),
             ),
           ),
         ],
