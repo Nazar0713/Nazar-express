@@ -773,8 +773,8 @@ class _HomePageState extends State<HomePage> {
       setState(() {
         _hasCourier = profile['role'] == 'courier' ||
             profile['courier_enabled'] == true;
-        // Admin huquqi bo‘lmasa, yashirin Admin sahifasida qolib ketmasin.
-        if (!isAdmin && _tab > 3) _tab = 0;
+        // Mavjud bo‘lmagan navigatsiya indeksida qolib ketmasin.
+        if (_tab > 4) _tab = 0;
       });
       _courierMode.value = widget.initialCourierMode && _hasCourier;
     } catch (_) {
@@ -927,7 +927,7 @@ class _HomePageState extends State<HomePage> {
         ],
       ),
       bottomNavigationBar: NavigationBar(
-        selectedIndex: _tab.clamp(0, 3),
+        selectedIndex: _tab.clamp(0, 4),
         onDestinationSelected: (value) => setState(() => _tab = value),
         destinations: const [
           NavigationDestination(
@@ -946,6 +946,10 @@ class _HomePageState extends State<HomePage> {
               icon: Icon(Icons.person_outline_rounded),
               selectedIcon: Icon(Icons.person_rounded),
               label: 'Profil'),
+          NavigationDestination(
+              icon: Icon(Icons.map_outlined),
+              selectedIcon: Icon(Icons.map_rounded),
+              label: 'Xarita'),
         ],
       ),
     );
