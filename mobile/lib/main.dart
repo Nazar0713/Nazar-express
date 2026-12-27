@@ -769,7 +769,6 @@ class _HomePageState extends State<HomePage> {
       final profile = await _client.from('profiles')
           .select('role, courier_enabled').eq('id', uid).single();
       if (!mounted) return;
-      final isAdmin = profile['role'] == 'admin';
       setState(() {
         _hasCourier = profile['role'] == 'courier' ||
             profile['courier_enabled'] == true;
