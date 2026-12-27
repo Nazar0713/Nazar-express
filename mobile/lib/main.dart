@@ -2154,10 +2154,10 @@ class _CreateOrderPageState extends State<CreateOrderPage> {
                   : const Color(0xFFE5FBEA),
               borderRadius: BorderRadius.circular(16),
             ),
-            child: const Row(children: [
-              Icon(Icons.verified_user_outlined,
+            child: Row(children: [
+              const Icon(Icons.verified_user_outlined,
                 color: Color(0xFF16E34A)),
-              SizedBox(width: 10),
+              const SizedBox(width: 10),
               Expanded(child: Text(
                 'Buyurtma ma’lumotlari xavfsiz saqlanadi. '
                 'Kuzatuv raqami buyurtma yaratilgach beriladi.',
