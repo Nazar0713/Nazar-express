@@ -2195,7 +2195,7 @@ class _ProfilePageState extends State<ProfilePage> {
               const SizedBox(height: 8),
               Text('Ko‘rib chiqish holati: ' + (_review == 'approved' ? 'Tasdiqlangan' : _review == 'rejected' ? 'Rad etilgan' : 'Kutilmoqda')),
               const SizedBox(height: 6),
-              const Text('Ochiq buyurtmalarni ko‘rish va qabul qilish uchun faol holatni yoqing. Administrator tasdig‘i kutilayotgan bo‘lsa ham faol kuryer buyurtmalarni ko‘ra oladi.'),
+              const Text('Ochiq buyurtmalarni ko‘rish va qabul qilish uchun faol holatni yoqing. Ochiq buyurtmalar faqat administrator tasdiqlagan kuryerlarga ko‘rinadi.'),
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
                 title: const Text('Kuryer faol'),
