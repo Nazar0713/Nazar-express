@@ -46,7 +46,7 @@ begin
   end if;
 
   if not public.is_eligible_assigned_courier() then
-    raise exception 'Faqat tasdiqlangan va faol kuryer buyurtma holatini yangilashi mumkin.';
+    raise exception 'Faqat tasdiqlangan va shu buyurtmaga biriktirilgan kuryer holatni yangilashi mumkin.';
   end if;
 
   if p_next_status is null or p_next_status not in (
@@ -139,7 +139,7 @@ begin
   end if;
 
   if not public.is_eligible_assigned_courier() then
-    raise exception 'Kuryer tasdiqlangan va faol bo‘lishi kerak.';
+    raise exception 'Biriktirilgan kuryer tasdiqlangan bo‘lishi kerak.';
   end if;
 
   if v_order.status <> 'in_transit'::public.order_status then
@@ -245,7 +245,7 @@ begin
   end if;
 
   if not public.is_eligible_assigned_courier() then
-    raise exception 'Faqat tasdiqlangan va faol kuryer tasdiqlash kodini kiritishi mumkin.';
+    raise exception 'Faqat tasdiqlangan va shu buyurtmaga biriktirilgan kuryer kodni kiritishi mumkin.';
   end if;
 
   v_normalized := upper(pg_catalog.btrim(coalesce(p_code, '')));
