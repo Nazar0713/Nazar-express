@@ -63,3 +63,29 @@ Holat: audit hujjati; migratsiyalar qo‘llanmagan.
 - Hech qanday jadval, RLS policy, grant yoki function o‘zgartirilmagan.
 - Production va main o‘zgartirilmagan.
 - PR merge qilinmagan.
+
+
+## Qo‘shimcha SQL bog‘liqlik tekshiruvi
+
+### Boshlang‘ich sxema bo‘yicha xulosa
+Repo ichidagi barcha `supabase/migrations/*.sql` nomlari ko‘rib chiqildi va asosiy migratsiyalar mazmuni tekshirildi. `profiles`, `orders`, `order_contacts`, `delivery_codes`, `notifications`, `order_events`, `service_regions` va `tariffs` jadvallarini to‘liq yaratadigan baseline fayl topilmadi. Admin migratsiyasi `admin_memberships` va `admin_audit_logs` jadvallarini yaratadi, lekin u ham `profiles` mavjudligini talab qiladi. Shuning uchun hozirgi migration katalogi yangi bo‘sh Supabase loyihasini mustaqil ko‘tarishga yetarli emas.
+
+### Aniqlangan ketma-ketlik va mantiq xavflari
+1. `20261219022116_enable_order_rls_and_realtime.sql` uchta RLS policy yaratadi; keyingi `20261219022154_remove_duplicate_order_read_policies.sql` ularni o‘chiradi va avvaldan mavjud canonical policy'larga tayanadi. Canonical policy'larni yaratgan migration katalogda ko‘rinmadi. Baseline bo‘lmasa, RLS o‘qish yo‘llari yo‘qolishi mumkin.
+2. `20261220100000_temporarily_disable_delivery_confirmation_codes.sql` kod orqali topshirishni vaqtincha o‘chiradi; `20261221120000_restore_secure_delivery_confirmation.sql` uni qaytaradi. Yakuniy holatni tekshirish uchun ikkalasini tarixiy tartibda ko‘rish kerak; faqat oxirgi faylni ajratib ishlatish to‘g‘ri emas.
+3. `20261218215302_secure_receiver_delivery_confirmation.sql` va keyingi migratsiyalar delivery code formatini 8 ta hex belgiga bog‘laydi. 4 raqamga o‘tish alohida migration, rate-limit/lockout dizayni va testlarni talab qiladi.
+4. `20261219075713_admin_manage_service_regions_and_tariffs.sql` `service_regions` va `tariffs` jadvallarini oldindan talab qiladi; ularni yaratadigan baseline bu katalogda topilmadi.
+5. `20261219022154` kabi policy cleanup migratsiyalarini canonical policy ta’rifi aniqlanmaguncha qo‘llash xavfli.
+6. Ikki migration fayli bir xil timestamp prefiksiga ega: `20261221150000_restrict_direct_order_inserts.sql` va `20261221150000_super_admin_order_history_soft_delete.sql`; migration runner ularni qanday tartiblashi aniqlanishi kerak.
+
+### Tavsiya etilgan xavfsiz yo‘l
+- Supabase staging schema export yoki tarixiy commitlardan baseline DDL manbasini topish.
+- Har bir migration uchun depends-on jadvali va final object inventory tuzish.
+- Bo‘sh, ajratilgan disposable test DB’da migration chain'ni dry-run qilish.
+- Faqat dry-run muvaffaqiyatli va baseline tasdiqlangandan keyin staging schema yaratish bo‘yicha alohida ruxsat so‘rash.
+- RLS, grant va jadval o‘zgarishlari uchun alohida tasdiq olinmaguncha SQL yozuv amallarini bajarmaslik.
+
+### Qayd etilgan SQL oqimi (taxminiy bog‘liqlik)
+- Auth/profile bootstrap va core tables — migration katalogida yetishmaydi.
+- Core tables mavjud bo‘lgach: order RLS/realtime → courier registration/availability → order acceptance → delivery status/code → admin/service regions/tariffs → staff hierarchy/audit → customer cancel/profile update → notifications → contact phone privacy/auth phone sync.
+- Bu tartib yakuniy migration plan emas; to‘liq dependency graph va schema baseline topilmaguncha staging’da qo‘llanmaydi.
