@@ -1,6 +1,11 @@
 name: Staging safety gate (no database access)
 
 on:
+  pull_request:
+    branches:
+      - main
+    paths:
+      - '.github/workflows/**'
   workflow_dispatch:
   push:
     branches:
@@ -17,7 +22,7 @@ concurrency:
 
 jobs:
   verify-workflows-do-not-touch-databases:
-    if: github.ref == 'refs/heads/test/security-pr18-phone-privacy'
+    if: github.ref == 'refs/heads/test/security-pr18-phone-privacy' || github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
