@@ -89,3 +89,13 @@ Repo ichidagi barcha `supabase/migrations/*.sql` nomlari ko‘rib chiqildi va as
 - Auth/profile bootstrap va core tables — migration katalogida yetishmaydi.
 - Core tables mavjud bo‘lgach: order RLS/realtime → courier registration/availability → order acceptance → delivery status/code → admin/service regions/tariffs → staff hierarchy/audit → customer cancel/profile update → notifications → contact phone privacy/auth phone sync.
 - Bu tartib yakuniy migration plan emas; to‘liq dependency graph va schema baseline topilmaguncha staging’da qo‘llanmaydi.
+
+
+## 2026-12-28 qo‘shimcha chuqur tekshiruv
+- Migratsiya katalogidagi asosiy SQL fayllar ketma-ket o‘qildi; baseline DDL yo‘qligi tasdiqlandi.
+- RLS ketma-ketligi xavfi: `20261219022116` policies yaratadi, `20261219022154` esa ularni drop qiladi va canonical policies avvaldan bor deb hisoblaydi. Canonical policies yaratiladigan migration topilmadi.
+- Delivery confirmation vaqtincha o‘chirilgan migration (`20261220100000`) va qayta tiklangan migration (`20261221120000`) birga ko‘rilishi shart.
+- Service regions/tariffs va service_cities uchun policy/funksiyalar jadvallarni oldindan talab qiladi; ularning to‘liq create-table manbasi yo‘q.
+- Admin staff hierarchy migration ichida profiles jadvaliga bog‘liqlik bor; core profile schema yetishmaydi.
+- SQL fayllarida naqd pul ledger'i va server-side tariff calculation uchun to‘liq jadval/RPC oqimi topilmadi.
+- Shu topilmalar asosida migration apply bosqichi bloklandi; faqat hujjat va read-only audit davom ettiriladi.
