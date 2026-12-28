@@ -117,3 +117,19 @@ Staging (lmzadwexvlpwvgdovhmc) bazasida faqat katalog ma'lumotlari o'qildi:
 4. Bu RLS/grant o'zgarishi bo'lgani uchun foydalanuvchining alohida yozma tasdig'isiz bajarilmaydi.
 
 **Holat:** faqat SELECT orqali tekshirildi. Hech qanday GRANT/REVOKE, ALTER FUNCTION, DROP/CREATE TRIGGER bajarilmadi.
+
+
+## 2026-12-28 — Migration dependency xaritasi: RLS policy ketma-ketligi aniqlashtirildi
+Avvalgi auditdagi “canonical order policy migration katalogida topilmadi” degan jumla to'liq emas edi. GitHub migration fayllarini qayta qidirib, quyidagilar aniqlandi:
+
+1. `20261219130728_optimize_rls_auth_checks_and_catalog_policies.sql` `orders_read_customer_assigned_admin_or_open_feed`, `contacts_read_customer_assigned_courier_admin`, `events_read_order_participants`, `profiles_read_self_or_admin` kabi canonical policy'larni yaratadi. U `notifications`, `orders`, `profiles`, `order_contacts`, `order_events`, `service_regions`, `tariffs` jadvallari hamda `is_admin()` va `is_active_courier()` helper funksiyalari mavjud bo'lishini talab qiladi.
+2. `20261219022116_enable_order_rls_and_realtime.sql` vaqtinchalik/oldingi `orders_select_customer_or_courier`, `profiles_select_own`, `order_contacts_select_participants` policy'larini yaratadi.
+3. `20261219022154_remove_duplicate_order_read_policies.sql` shu uchta policy'ni o'chiradi. Shu sabab bu cleanup migration 13:07:28 dagi canonical policy migration'dan KEYIN kelishi kerak. Nomdagi timestamp bo'yicha ham tartib shu; avvalgi auditda canonical policy yo'q degan xulosa tuzatiladi.
+4. `20261219130728` o'zi esa `20261219043444_support_customer_and_courier_same_account.sql` da yaratilgan `is_active_courier()` helper'iga bog'liq; `is_admin()` helper va core tables undan oldin mavjud bo'lishi shart.
+5. `20261221130000_align_courier_visibility_and_notifications.sql` `is_approved_available_courier()` helper'ini talab qiladi va `accept_order()` ni approval-gated qiladi. Bu keyingi migration oldingi `accept_order()` semantikasini almashtiradi; final biznes qoidasi tasdiqlanib, ketma-ketlik bo'yicha regressiya testi kerak.
+6. `20261221150000_restrict_direct_order_inserts.sql` authenticated INSERT grant/policy'larini olib tashlaydi. U `20261219130728` yaratgan `customer_create_own_pending_order` va `customer_insert_contacts_for_own_pending_order` policy'laridan KEYIN bajarilishi kerak.
+7. `20261221150000_super_admin_order_history_soft_delete.sql` bir xil timestamp prefiksiga ega bo'lgan boshqa migration bilan birga turibdi. U `admin_audit_logs`, `is_admin()`, `is_super_admin()`, `is_active_courier()` va core tables'ga bog'liq. Ikki faylning runner ichidagi tartibi kafolatlanmagan bo'lishi mumkin; alohida timestamp bilan qayta nomlash yoki aniq migration order hujjati kerak.
+8. `20261219075713_admin_manage_service_regions_and_tariffs.sql` jadvallarni yaratmaydi; ularni va `is_admin()` helper'ini oldindan talab qiladi. `20261219130728` esa shu jadvallarda policy'larni qayta yaratadi. Shuning uchun service catalog baseline bu ikki migrationdan oldin bo'lishi kerak.
+
+### Tuzatilgan xulosa
+RLS policy'lar butunlay yo'q degan oldingi taxmin bekor qilinadi: canonical policy migration mavjud. Asosiy xavf — migration chain'ning to'liq baseline'dan boshlanmasligi, bir-birini almashtiruvchi policy/function migratsiyalarining tartibi va duplicate timestamp. Hozircha hech qanday SQL qo'llanmagan.
