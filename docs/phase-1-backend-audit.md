@@ -133,3 +133,20 @@ Avvalgi auditdagi “canonical order policy migration katalogida topilmadi” de
 
 ### Tuzatilgan xulosa
 RLS policy'lar butunlay yo'q degan oldingi taxmin bekor qilinadi: canonical policy migration mavjud. Asosiy xavf — migration chain'ning to'liq baseline'dan boshlanmasligi, bir-birini almashtiruvchi policy/function migratsiyalarining tartibi va duplicate timestamp. Hozircha hech qanday SQL qo'llanmagan.
+
+
+## 2026-12-28 — Audit matnidagi eski xulosalarni rasmiy almashtirish
+Ushbu bo‘lim yuqoridagi avvalgi, bir-biriga zid bo‘lib qolgan xulosalarni ustuvor ravishda almashtiradi:
+
+1. Canonical RLS policy migration MAVJUD: `20261219130728_optimize_rls_auth_checks_and_catalog_policies.sql`. “Canonical policy migration topilmadi” degan eski jumlalar noto‘g‘ri; ularni hisobga olmang. Policy cleanup `20261219022154` canonical policy migration’dan keyin bajarilishi kerak.
+2. GitHub default branch bo‘yicha kod qidiruvi `CREATE TABLE public.` natijasida faqat `admin_memberships` va `admin_audit_logs` jadvallarining yaratilishini ko‘rsatdi. `profiles`, `orders`, `order_contacts`, `delivery_codes`, `notifications`, `order_events`, `service_regions`, `service_cities`, `tariffs` uchun baseline DDL topilmadi.
+3. GitHub fayl qidiruvida `schema.sql`, `baseline migration`, `pg_dump`, `CREATE TYPE public.app_role` va `CREATE TYPE public.order_status` bo‘yicha bazaviy sxema ta’rifi aniqlanmadi. Bu qidiruvlar default branch kod indeksiga taalluqli; indeksda yo‘qligi boshqa joyda hech qachon bo‘lmaganini isbotlamaydi.
+4. `schema` so‘zi bo‘yicha branch qidiruvi natija bermadi. Shu sabab tarixiy schema manbasi hali topilmadi.
+5. PR #47 qayta tekshirildi: OPEN, DRAFT, MERGED=false; head `8b5d0c96d8b6fce96fbddaa9a4d7c2d99702941b`. PR merge qilinmagan.
+
+### Keyingi xavfsiz qadam
+- GitHub commit/tree tarixida eski SQL snapshot yoki schema eksportini chuqurroq qidirish.
+- Staging’da faqat read-only katalog tekshiruvlari bilan jadvallar yo‘qligini qayta tasdiqlash mumkin; hozirgi holatda migration apply qilinmaydi.
+- DDL, RLS, GRANT/REVOKE va Production/main o‘zgarishlari foydalanuvchining alohida tasdig‘isiz bajarilmaydi.
+
+**Natija:** bu bosqichda yangi schema yaratilmadi va hech qanday SQL yozuv amali bajarilmadi.
