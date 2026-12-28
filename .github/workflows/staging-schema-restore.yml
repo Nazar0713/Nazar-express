@@ -36,7 +36,7 @@ jobs:
               "PRODUCTION_" + "DB_URL",
               "STAGING_" + "DB_URL",
               "supabase db " + "dump --remote",
-              "psql " + '"$STAGING_DB_URL"',
+              "psql " + '"$STAGING_' + 'DB_URL"',
           ]
           violations = []
           for path in sorted(workflow_dir.glob("*.yml")):
