@@ -1,4 +1,4 @@
-name: Restore schema to staging
+name: Staging safety gate (no database access)
 
 on:
   workflow_dispatch:
@@ -6,110 +6,47 @@ on:
     branches:
       - test/security-pr18-phone-privacy
     paths:
-      - .github/workflows/staging-schema-restore.yml
+      - '.github/workflows/**'
 
 permissions:
   contents: read
 
+concurrency:
+  group: staging-safety-gate-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
-  schema-only-restore:
+  verify-workflows-do-not-touch-databases:
     if: github.ref == 'refs/heads/test/security-pr18-phone-privacy'
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 5
     steps:
       - name: Checkout test branch
         uses: actions/checkout@v4
 
-      - name: Install Supabase CLI
-        uses: supabase/setup-cli@v1
-        with:
-          version: 3.6.0
-
-      - name: Install PostgreSQL client
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y postgresql-client
-
-      - name: Validate target/source connection identifiers
-        env:
-          PRODUCTION_DB_URL: ${{ secrets.PRODUCTION_DB_URL }}
-          STAGING_DB_URL: ${{ secrets.STAGING_DB_URL }}
+      - name: Reject Production or staging database credentials and restore commands
         shell: bash
         run: |
           set -euo pipefail
-          if [[ -z "$PRODUCTION_DB_URL" || -z "$STAGING_DB_URL" ]]; then
-            echo "Required repository secrets are missing."
-            exit 1
-          fi
-          if [[ "$PRODUCTION_DB_URL" != *"gngzbkqmgmouelsvtjqo"* ]]; then
-            echo "Production connection string does not identify the expected source project."
-            exit 1
-          fi
-          if [[ "$STAGING_DB_URL" != *"lmzadwexvlpwvgdovhmc"* ]]; then
-            echo "Staging connection string does not identify the approved staging project."
-            exit 1
-          fi
+          python3 - <<'PY'
+          from pathlib import Path
 
-      - name: Export schema only from production
-        env:
-          PRODUCTION_DB_URL: ${{ secrets.PRODUCTION_DB_URL }}
-        run: |
-          set -euo pipefail
-          supabase db dump --remote="$PRODUCTION_DB_URL" -f schema.sql
-          test -s schema.sql
-          if grep -Eiq '^(COPY|INSERT INTO) ' schema.sql; then
-            echo "Unexpected data statements found; refusing to restore."
-            exit 1
-          fi
-
-      - name: Apply schema to staging only
-        env:
-          STAGING_DB_URL: ${{ secrets.STAGING_DB_URL }}
-        run: |
-          set -euo pipefail
-          psql "$STAGING_DB_URL" -v ON_ERROR_STOP=1 --single-transaction <<'SQL'
-          ALTER DEFAULT PRIVILEGES IN SCHEMA public REVOKE ALL ON TABLES FROM anon, authenticated;
-          ALTER DEFAULT PRIVILEGES IN SCHEMA public REVOKE ALL ON FUNCTIONS FROM anon, authenticated;
-          ALTER DEFAULT PRIVILEGES IN SCHEMA public REVOKE ALL ON SEQUENCES FROM anon, authenticated;
-          SQL
-          psql "$STAGING_DB_URL" -v ON_ERROR_STOP=1 --single-transaction -f schema.sql
-
-      - name: Restore custom Auth signup trigger to staging
-        env:
-          STAGING_DB_URL: ${{ secrets.STAGING_DB_URL }}
-        run: |
-          set -euo pipefail
-          psql "$STAGING_DB_URL" -v ON_ERROR_STOP=1 --single-transaction <<'SQL'
-          DO $$
-          BEGIN
-            IF to_regprocedure('public.handle_new_user()') IS NULL THEN
-              RAISE EXCEPTION 'Required public.handle_new_user() function is missing from restored schema';
-            END IF;
-          END
-          $$;
-          DROP TRIGGER IF EXISTS on_auth_user_created ON auth.users;
-          CREATE TRIGGER on_auth_user_created
-            AFTER INSERT ON auth.users
-            FOR EACH ROW EXECUTE FUNCTION public.handle_new_user();
-          SQL
-
-      - name: Verify essential staging objects and signup trigger
-        env:
-          STAGING_DB_URL: ${{ secrets.STAGING_DB_URL }}
-        run: |
-          set -euo pipefail
-          psql "$STAGING_DB_URL" -v ON_ERROR_STOP=1 -Atc "
-            SELECT
-              to_regclass('public.profiles') IS NOT NULL
-              AND to_regclass('public.admin_memberships') IS NOT NULL
-              AND to_regprocedure('public.get_my_admin_membership()') IS NOT NULL
-              AND to_regclass('public.orders') IS NOT NULL
-              AND to_regprocedure('public.handle_new_user()') IS NOT NULL
-              AND EXISTS (
-                SELECT 1
-                FROM information_schema.triggers
-                WHERE trigger_schema = 'auth'
-                  AND event_object_table = 'users'
-                  AND trigger_name = 'on_auth_user_created'
-              );
-          " | grep -qx t
+          workflow_dir = Path(".github/workflows")
+          forbidden = [
+              "PRODUCTION_" + "DB_URL",
+              "STAGING_" + "DB_URL",
+              "supabase db " + "dump --remote",
+              "psql " + '"$STAGING_DB_URL"',
+          ]
+          violations = []
+          for path in sorted(workflow_dir.glob("*.yml")):
+              text = path.read_text(encoding="utf-8")
+              for token in forbidden:
+                  if token in text:
+                      violations.append(f"{path}: forbidden database access pattern")
+          if violations:
+              print("\n".join(violations))
+              raise SystemExit("Unsafe database workflow configuration detected.")
+          print("PASS: workflow files contain no Production/staging DB credentials or schema-restore commands.")
+          print("No Supabase project was contacted and no database changes were made.")
+          PY
