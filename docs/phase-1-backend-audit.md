@@ -99,3 +99,21 @@ Repo ichidagi barcha `supabase/migrations/*.sql` nomlari ko‘rib chiqildi va as
 - Admin staff hierarchy migration ichida profiles jadvaliga bog‘liqlik bor; core profile schema yetishmaydi.
 - SQL fayllarida naqd pul ledger'i va server-side tariff calculation uchun to‘liq jadval/RPC oqimi topilmadi.
 - Shu topilmalar asosida migration apply bosqichi bloklandi; faqat hujjat va read-only audit davom ettiriladi.
+
+
+## 2026-12-28 — RLS event trigger huquqlarini chuqur tekshirish
+Staging (lmzadwexvlpwvgdovhmc) bazasida faqat katalog ma'lumotlari o'qildi:
+- ensure_rls event trigger mavjud; event: ddl_command_end; holati: enabled (O).
+- Trigger public.rls_auto_enable() SECURITY DEFINER funksiyasini chaqiradi; egasi postgres.
+- Funksiya public sxemasida CREATE TABLE / CREATE TABLE AS / SELECT INTO orqali yaratilgan jadvallarga avtomatik RLS yoqishga urinadi.
+- Funksiya ACL natijasida PUBLIC, anon, authenticated va service_role uchun EXECUTE ko'rsatilgan. Event trigger funksiyasini bevosita oddiy mijoz chaqirishi odatiy yo'l bo'lmasa ham, bu ortiqcha va keraksiz grant hisoblanadi.
+- Funksiya search_path = pg_catalog, pg_temp bilan cheklangan; bu ijobiy himoya.
+- Event trigger egasi va SECURITY DEFINER egasi postgres.
+
+### Tavsiya — hozircha qo'llanmagan
+1. Avval event triggerning real vazifasi va Supabase platforma talablariga ta'siri staging hujjatlarida tasdiqlansin.
+2. Agar funksiyaning bevosita client EXECUTE huquqi kerak bo'lmasa, PUBLIC, anon, authenticated dan EXECUTE olib tashlash; faqat zarur servis rolida qoldirish masalasi ko'rib chiqilsin.
+3. Event trigger mexanizmini o'zgartirmasdan oldin disposable test bazada jadval yaratish, RLS avtomatik yoqilishi va migratsiya bajarilishini sinash.
+4. Bu RLS/grant o'zgarishi bo'lgani uchun foydalanuvchining alohida yozma tasdig'isiz bajarilmaydi.
+
+**Holat:** faqat SELECT orqali tekshirildi. Hech qanday GRANT/REVOKE, ALTER FUNCTION, DROP/CREATE TRIGGER bajarilmadi.
