@@ -55,12 +55,11 @@ begin
   if p_enabled is null then
     raise exception 'Preference value is required';
   end if;
-  if exists (
-    select 1 from public.profiles p
-     where p.id = v_uid
-       and p.role = 'admin'::public.app_role
+  -- Staff accounts must not use the customer-only preference RPC.
+  if public.has_staff_role(
+    array['super_admin','admin','operator','supervisor']::text[]
   ) then
-    raise exception 'Administrator accounts cannot change customer preferences';
+    raise exception 'Staff accounts cannot change customer preferences';
   end if;
 
   update public.profiles
