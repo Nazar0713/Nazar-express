@@ -6,6 +6,7 @@ on:
       - main
     paths:
       - 'mobile/**'
+      - 'supabase/**'
       - '.github/workflows/flutter-checks.yml'
   push:
     branches:
