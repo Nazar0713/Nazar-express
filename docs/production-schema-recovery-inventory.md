@@ -58,6 +58,19 @@ Enum types observed:
 
 Installed extensions observed include pg_cron, pg_net, pgcrypto, pg_stat_statements, supabase_vault, uuid-ossp, and plpgsql. Extension installation/configuration must be checked separately before any restore.
 
+## Access-control inventory
+
+Read-only privilege inspection returned:
+
+- 21 of the 42 public functions have EXECUTE granted to `authenticated`.
+- All 42 have EXECUTE granted to `service_role`.
+- 10 RLS-enabled tables have no client-facing policy: `ai_agents`, `ai_messages`, `ai_task_results`, `ai_tasks`, `delivery_codes`, `telegram_bot_sessions`, `telegram_chat_links`, `telegram_link_tokens`, `telegram_message_outbox`, and `telegram_processed_updates`. These appear intentionally service-only, but their exact grants and function pathways must be preserved and tested.
+- `anon` has SELECT on one public table, `service_regions`; RLS still controls visible rows.
+- `authenticated` has table-level privileges on 10 public tables; the exact per-table privilege matrix must be retained in the baseline.
+- The Auth schema has an `on_auth_user_created` trigger on `auth.users` that calls `public.handle_new_user()`.
+
+These are inventory findings, not a security approval. Do not copy ACLs blindly; verify each function and table against its intended caller.
+
 ## Staging comparison
 
 Earlier read-only inspection of `nazar_express_staging` found:
@@ -75,12 +88,12 @@ Therefore, applying the existing incremental migration sequence to the empty sta
 - Live database functions include both 4-digit delivery-code validation and a no-code courier completion path. Their relationship must be reviewed against the intended release behavior before staging is declared compatible.
 - Existing production AI tables contain an older 7-agent registry. The 13-agent design must be introduced as a controlled follow-up migration, not by replacing or deleting existing AI records.
 - Existing SQL migration history contains duplicate timestamp prefixes and naming/version mismatches. Migration ordering must be reconciled before a baseline is marked canonical.
-- Function EXECUTE grants, table grants, RLS policies, trigger functions, Auth triggers, and private schemas still require a complete extraction and review.
+- All function definitions, ACLs, RLS policies, trigger functions, Auth triggers, and private schemas still require full extraction and review.
 
 ## Remaining work before a baseline can be called complete
 
 1. Extract every table definition, constraint, index, sequence/identity, default, and FK without selecting row data.
-2. Extract all 42 function definitions and their EXECUTE ACLs.
+2. Extract and compare all 42 function definitions with repository migrations; capture complete EXECUTE ACLs.
 3. Extract all 21 policies, 8 triggers, trigger-function definitions, table privileges, and Auth trigger wiring.
 4. Reconcile the 58 production migration-ledger entries with repository migrations and open PR history.
 5. Produce a deterministic baseline SQL migration in this branch.
