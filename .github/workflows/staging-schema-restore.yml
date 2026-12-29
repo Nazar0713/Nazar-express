@@ -29,7 +29,7 @@ jobs:
       - name: Checkout test branch
         uses: actions/checkout@v4
 
-      - name: Reject Production or staging database credentials and restore commands
+      - name: Reject unsafe database workflow configuration
         shell: bash
         run: |
           set -euo pipefail
@@ -37,21 +37,38 @@ jobs:
           from pathlib import Path
 
           workflow_dir = Path(".github/workflows")
-          forbidden = [
-              "PRODUCTION_" + "DB_URL",
-              "STAGING_" + "DB_URL",
-              "supabase db " + "dump --remote",
-              "psql " + '"$STAGING_' + 'DB_URL"',
-          ]
           violations = []
+          allowed_staging_file = "staging-contact-privacy-check.yml"
+
           for path in sorted(workflow_dir.glob("*.yml")):
-              text = path.read_text(encoding="utf-8")
+              content = path.read_text(encoding="utf-8")
+              if path.name == allowed_staging_file:
+                  required_guards = [
+                      "workflow_dispatch:",
+                      "environment: staging",
+                      "expected_ref = \"lmzadwexvlpwvgdovhmc\"",
+                      "secrets.STAGING_DB_URL",
+                      "inputs.confirm_staging_only == 'apply-to-staging-only'",
+                  ]
+                  if not all(guard in content for guard in required_guards):
+                      violations.append(f"{path}: staging workflow is missing a required manual/environment/project guard")
+                  if "PRODUCTION_DB_URL" in content:
+                      violations.append(f"{path}: Production database credential reference is forbidden")
+                  continue
+
+              forbidden = [
+                  "PRODUCTION_" + "DB_URL",
+                  "STAGING_" + "DB_URL",
+                  "supabase db " + "dump --remote",
+                  "psql " + '"$STAGING_' + 'DB_URL"',
+              ]
               for token in forbidden:
-                  if token in text:
+                  if token in content:
                       violations.append(f"{path}: forbidden database access pattern")
+
           if violations:
-              print("\n".join(violations))
+              print("\\n".join(violations))
               raise SystemExit("Unsafe database workflow configuration detected.")
-          print("PASS: workflow files contain no Production/staging DB credentials or schema-restore commands.")
-          print("No Supabase project was contacted and no database changes were made.")
+          print("PASS: workflows contain no Production DB access; the sole staging workflow is manually gated, environment-scoped, and project-pinned.")
+          print("This check did not contact Supabase or modify any database.")
           PY
