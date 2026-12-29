@@ -36,22 +36,30 @@ jobs:
             flutter create --platforms=android --project-name nazar_express_mobile .
           fi
 
-      - name: Ensure internet permission in release manifest
+      - name: Ensure required Android permissions in release manifest
         working-directory: mobile
         run: |
           python3 - <<'PY'
           from pathlib import Path
           manifest = Path("android/app/src/main/AndroidManifest.xml")
           content = manifest.read_text(encoding="utf-8")
-          permission = '    <uses-permission android:name="android.permission.INTERNET" />'
-          if 'android.permission.INTERNET' not in content:
+          permissions = [
+              '    <uses-permission android:name="android.permission.INTERNET" />',
+              '    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />',
+              '    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />',
+          ]
+          missing = [
+              permission for permission in permissions
+              if permission.split('"')[1] not in content
+          ]
+          if missing:
               root_start = content.find("<manifest")
               root_end = content.find(">", root_start)
               if root_start < 0 or root_end < 0:
                   raise SystemExit("Could not locate the manifest root element")
-              content = content[:root_end + 1] + "\n" + permission + content[root_end + 1:]
+              content = content[:root_end + 1] + "\n" + "\n".join(missing) + content[root_end + 1:]
               manifest.write_text(content, encoding="utf-8")
-          print("INTERNET permission is present.")
+          print("Internet and foreground location permissions are present.")
 
       - name: Configure permanent Android release signing
         working-directory: mobile
