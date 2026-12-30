@@ -3316,16 +3316,26 @@ class _AdminPageState extends State<AdminPage> with WidgetsBindingObserver {
 
   Widget _metric(String title, String value, IconData icon) {
     return Card(
+      color: const Color(0xFF102317),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: const BorderSide(color: Color(0xFF285A35)),
+      ),
       child: Padding(
         padding: const EdgeInsets.all(14),
         child: Row(children: [
-          Icon(icon, size: 28, color: const Color(0xFF0FAD35)),
+          Icon(icon, size: 28, color: const Color(0xFF65F582)),
           const SizedBox(width: 12),
           Expanded(child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Text(value, style: const TextStyle(fontSize: 21, fontWeight: FontWeight.w900)),
-              Text(title, style: const TextStyle(fontSize: 12)),
+              Text(value, style: const TextStyle(
+                fontSize: 21, fontWeight: FontWeight.w900,
+                color: Color(0xFFF1FFF2))),
+              const SizedBox(height: 3),
+              Text(title, style: const TextStyle(
+                fontSize: 12, color: Color(0xFFB4C9B8))),
             ],
           )),
         ]),
@@ -3392,14 +3402,40 @@ class _AdminPageState extends State<AdminPage> with WidgetsBindingObserver {
       child: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          Row(children: [
-            const Expanded(child: Text('Administrator paneli',
-              style: TextStyle(fontSize: 23, fontWeight: FontWeight.w900))),
-            IconButton(onPressed: _loading ? null : _load,
-              icon: const Icon(Icons.refresh), tooltip: 'Yangilash'),
-          ]),
-          const Text('Nazar Express boshqaruv markazi'),
-          Padding(padding: const EdgeInsets.only(top: 6), child: Text('Vakolat: ${{'super_admin': 'Super Admin', 'admin': 'Administrator', 'operator': 'Operator', 'supervisor': 'Nazoratchi'}[_staffRole] ?? 'Noma’lum'}', style: const TextStyle(fontWeight: FontWeight.w700))),
+          Card(
+            color: const Color(0xFF102317),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(20),
+              side: const BorderSide(color: Color(0xFF285A35)),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 14, 8, 14),
+              child: Row(children: [
+                const Icon(Icons.admin_panel_settings_outlined,
+                  color: Color(0xFF65F582), size: 30),
+                const SizedBox(width: 12),
+                Expanded(child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text('Administrator paneli',
+                      style: TextStyle(fontSize: 21,
+                        fontWeight: FontWeight.w900,
+                        color: Color(0xFFF1FFF2))),
+                    const SizedBox(height: 3),
+                    const Text('Nazar Express boshqaruv markazi',
+                      style: TextStyle(color: Color(0xFFB4C9B8))),
+                    const SizedBox(height: 5),
+                    Text('Vakolat: ${{'super_admin': 'Super Admin', 'admin': 'Administrator', 'operator': 'Operator', 'supervisor': 'Nazoratchi'}[_staffRole] ?? 'Noma’lum'}',
+                      style: const TextStyle(fontWeight: FontWeight.w700,
+                        color: Color(0xFF65F582))),
+                  ],
+                )),
+                IconButton(onPressed: _loading ? null : _load,
+                  icon: const Icon(Icons.refresh, color: Color(0xFF65F582)),
+                  tooltip: 'Yangilash'),
+              ]),
+            ),
+          ),
           if (_error != null) Card(
             color: Theme.of(context).colorScheme.errorContainer,
             child: Padding(padding: const EdgeInsets.all(12),
