@@ -4,6 +4,11 @@ on:
   push:
     branches:
       - main
+      - test/migration-replay-rls-audit
+  pull_request:
+    branches:
+      - main
+      - test/migration-replay-rls-audit
   workflow_dispatch:
 
 permissions:
@@ -166,7 +171,27 @@ jobs:
           esac
           echo "Supabase build configuration is present."
 
-      - name: Build customer and courier APK
+      - name: Configure customer app identity
+        working-directory: mobile
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          gradle = Path("android/app/build.gradle.kts")
+          text = gradle.read_text(encoding="utf-8")
+          text, count = re.subn(r'applicationId\s*=\s*"[^"]+"', 'applicationId = "com.example.nazar_express_mobile"', text, count=1)
+          if count != 1:
+              raise SystemExit("Could not set customer applicationId.")
+          gradle.write_text(text, encoding="utf-8")
+          manifest = Path("android/app/src/main/AndroidManifest.xml")
+          text = manifest.read_text(encoding="utf-8")
+          text, count = re.subn(r'android:label="[^"]+"', 'android:label="Nazar Express Customer"', text, count=1)
+          if count != 1:
+              raise SystemExit("Could not set customer app label.")
+          manifest.write_text(text, encoding="utf-8")
+          PY
+
+      - name: Build customer APK
         working-directory: mobile
         env:
           SUPABASE_URL: ${{ vars.SUPABASE_URL }}
@@ -176,6 +201,7 @@ jobs:
           for attempt in 1 2 3; do
             set +e
             flutter build apk --release \
+              --dart-define=APP_ROLE=customer \
               --dart-define=ADMIN_APP=false \
               --dart-define="SUPABASE_URL=$SUPABASE_URL" \
               --dart-define="SUPABASE_PUBLISHABLE_KEY=$SUPABASE_PUBLISHABLE_KEY" 2>&1 | tee /tmp/customer-build.log
@@ -190,10 +216,62 @@ jobs:
             sleep $((attempt * 30))
           done
 
-      - name: Upload customer and courier APK
+      - name: Upload customer APK
         uses: actions/upload-artifact@v7
         with:
-          name: nazar-express-customer-courier-apk
+          name: nazar-express-customer-apk
+          path: mobile/build/app/outputs/flutter-apk/app-release.apk
+          if-no-files-found: error
+
+      - name: Configure courier app identity
+        working-directory: mobile
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          gradle = Path("android/app/build.gradle.kts")
+          text = gradle.read_text(encoding="utf-8")
+          text, count = re.subn(r'applicationId\s*=\s*"[^"]+"', 'applicationId = "com.example.nazar_express_courier"', text, count=1)
+          if count != 1:
+              raise SystemExit("Could not set courier applicationId.")
+          gradle.write_text(text, encoding="utf-8")
+          manifest = Path("android/app/src/main/AndroidManifest.xml")
+          text = manifest.read_text(encoding="utf-8")
+          text, count = re.subn(r'android:label="[^"]+"', 'android:label="Nazar Express Courier"', text, count=1)
+          if count != 1:
+              raise SystemExit("Could not set courier app label.")
+          manifest.write_text(text, encoding="utf-8")
+          PY
+
+      - name: Build courier APK
+        working-directory: mobile
+        env:
+          SUPABASE_URL: ${{ vars.SUPABASE_URL }}
+          SUPABASE_PUBLISHABLE_KEY: ${{ vars.SUPABASE_PUBLISHABLE_KEY }}
+        run: |
+          set -euo pipefail
+          for attempt in 1 2 3; do
+            set +e
+            flutter build apk --release \
+              --dart-define=APP_ROLE=courier \
+              --dart-define=ADMIN_APP=false \
+              --dart-define="SUPABASE_URL=$SUPABASE_URL" \
+              --dart-define="SUPABASE_PUBLISHABLE_KEY=$SUPABASE_PUBLISHABLE_KEY" 2>&1 | tee /tmp/courier-build.log
+            status=${PIPESTATUS[0]}
+            set -e
+            if [ "$status" -eq 0 ]; then exit 0; fi
+            if ! grep -Eqi '429|Too Many Requests|Gradle threw an error while downloading artifacts|Could not GET' /tmp/courier-build.log; then
+              exit "$status"
+            fi
+            if [ "$attempt" -eq 3 ]; then exit "$status"; fi
+            echo "Transient Maven/Gradle download error; retrying in $((attempt * 30)) seconds..."
+            sleep $((attempt * 30))
+          done
+
+      - name: Upload courier APK
+        uses: actions/upload-artifact@v7
+        with:
+          name: nazar-express-courier-apk
           path: mobile/build/app/outputs/flutter-apk/app-release.apk
           if-no-files-found: error
 
@@ -231,6 +309,7 @@ jobs:
           for attempt in 1 2 3; do
             set +e
             flutter build apk --release \
+              --dart-define=APP_ROLE=admin \
               --dart-define=ADMIN_APP=true \
               --dart-define="SUPABASE_URL=$SUPABASE_URL" \
               --dart-define="SUPABASE_PUBLISHABLE_KEY=$SUPABASE_PUBLISHABLE_KEY" 2>&1 | tee /tmp/admin-build.log
