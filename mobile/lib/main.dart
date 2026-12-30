@@ -31,13 +31,13 @@ ThemeMode _themeModeFromString(String? value) {
     case 'dark':
       return ThemeMode.dark;
     default:
-      return ThemeMode.system;
+      return ThemeMode.dark;
   }
 }
 
 class ThemePreferences {
   static final ValueNotifier<ThemeMode> mode =
-      ValueNotifier<ThemeMode>(ThemeMode.system);
+      ValueNotifier<ThemeMode>(ThemeMode.dark);
 
   static Future<void> setMode(ThemeMode value) async {
     mode.value = value;
