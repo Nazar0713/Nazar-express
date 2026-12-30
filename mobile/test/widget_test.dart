@@ -32,6 +32,17 @@ void main() {
     );
   });
 
+  test('administrator profiles are blocked from courier app even with courier flag', () {
+    expect(
+      canAccessAppRole(
+        appRole: 'courier',
+        profileRole: 'admin',
+        courierEnabled: true,
+      ),
+      isFalse,
+    );
+  });
+
   test('courier app requires a courier profile or courier entitlement', () {
     expect(
       canAccessAppRole(
