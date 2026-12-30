@@ -75,3 +75,38 @@ validation.
 - The blank test project must not be used as if it were a restored baseline.
   First reconstruct and validate a schema-only baseline with verified
   provenance, then test candidate migrations there.
+
+
+## Detailed body comparisons completed in this pass
+
+The following comparisons used the SQL text stored in Production's
+`supabase_migrations.schema_migrations.statements[1]` and the current
+`main` branch files.
+
+| Production version(s) | Main file / related change | Finding |
+|---|---|---|
+| 20261220055115 | `20261220100000_temporarily_disable_delivery_confirmation_codes.sql` | Strong content match. Both replace `create_order` and `advance_delivery_status` with the temporary no-code path and revoke code confirmation. Formatting and exact text differ; treat as semantically related, not byte-identical. |
+| 20261220065402 | `20261220120000_restrict_notification_updates_to_read_flag.sql` | Exact purpose and same two privilege statements. |
+| 20261220143530 | `20261221130000_align_courier_visibility_and_notifications.sql` | **Not equivalent.** Production version requires approved + available courier in `is_active_courier` and `is_approved_available_courier`, and gates `set_courier_availability(true)` on approval. Main file intentionally permits registered unapproved couriers to view open orders / toggle availability, while separately gating acceptance. |
+| 20261220143724 | No exact same-version main file | Production defines admin courier activation and rejects activation unless courier review is approved. |
+| 20261220144008 | Related to `20261221120000_restore_secure_delivery_confirmation.sql` | Production explicitly gates delivery status progression on approved courier and permits only pickup/in-transit/completed path; main secure-confirmation file uses approved courier checks but has a distinct awaiting-confirmation transition. Later Production records modify this flow again. |
+| 20261220170401 | No exact same-version main file | Production notification trigger targets only approved, available couriers. Main `20261221130000` trigger targets registered couriers without approval/availability filters; this is a material behavior difference. |
+| 20261220170510, 20261220171344, 20261220173053, 20261220173353 | Related delivery-code functions in `20261221120000_restore_secure_delivery_confirmation.sql` | Production history shows a staged sequence: require code for completion, add request RPC, grant confirmation RPC, then change code to 4-digit numeric. The main file is an earlier 8-character alphanumeric implementation, not a final-state replacement. |
+| 20261221101420 | `20261221140000_harden_customer_order_creation.sql` | Strong content match: validated profile, staff exclusion, field bounds, and order/contact insertion. Production version also creates an 8-character code; later Production migrations replace this with a 4-digit flow and then temporary no-code compatibility. |
+| 20261221102346 | `20261221150000_restrict_direct_order_inserts.sql` | Exact purpose and same revoke/drop-policy operations. |
+| 20261221110043 | `20261221160000_align_profile_phone_validation.sql` | Strong content match for profile and courier registration validation. |
+| 20261221112222 and 20261221112306 | `20261221150000_super_admin_order_history_soft_delete.sql` | Production registry contains **two** records with the same migration name and substantially the same soft-delete SQL. Main has one file with a different version prefix. This requires history reconciliation; do not replay either record. |
+| 20261221114824 | `20261221160000_super_admin_restore_deleted_orders.sql` | Strong content match for list/restore RPCs and grants. |
+| 20261225143650 and 20261225143838 | Four-digit delivery-code behavior | Production has separate, later migrations for 4-digit generation and validation. Main's 8-character confirmation migration is not equivalent to this final behavior. |
+| 20261225144202 and 20261225144233 | Temporary no-code compatibility | Production deliberately disables code RPCs and lets approved couriers complete orders without a code; the later compatibility migration maps legacy `awaiting_confirmation` requests to `completed`. This matches the currently observed Production legacy path. |
+
+### Security / product implications
+
+1. **Courier visibility is a deliberate policy difference to review.** Production's recorded migration `20261220143530` is stricter than the current main migration `20261221130000`. The current main migration comments explicitly say unapproved registered couriers can view open orders; Production's historical `is_active_courier` implementation required approval. Do not silently choose one policy. Confirm intended product behavior and compare current live function definitions before rollout.
+2. **Courier notifications also differ.** Production migration `20261220170401` filters to approved and available couriers. Main's `20261221130000` sends notifications to all registered couriers. This can create extra notifications to pending/unavailable couriers; it is not by itself proof they can accept orders.
+3. **Delivery-code history is intentionally non-linear.** Production has 8-character, then 4-digit, then temporary no-code compatibility stages. The live code flow and Flutter RPCs must be reconciled against the final live functions, not against one earlier migration file.
+4. **Soft-delete appears twice in Production history.** The two records have the same name and substantially duplicated SQL. Preserve both registry records during audit; do not attempt to delete or mark them again.
+
+These findings are based on recorded migration SQL and repository file content.
+They are not a full live-schema diff and do not establish that every historical
+function definition is still active today.
