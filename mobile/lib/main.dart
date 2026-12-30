@@ -1797,8 +1797,11 @@ class _NotificationsPageState extends State<NotificationsPage> {
     return Column(
       children: [
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 16, 12, 8),
+          padding: const EdgeInsets.fromLTRB(18, 18, 14, 12),
           child: Row(children: [
+            const Icon(Icons.notifications_active_outlined,
+              color: Color(0xFF39E75F), size: 27),
+            const SizedBox(width: 10),
             const Expanded(child: Text('Xabarlar',
               style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800))),
             if (unread > 0)
@@ -1807,19 +1810,29 @@ class _NotificationsPageState extends State<NotificationsPage> {
                 child: const Text('Barchasini o‘qish')),
             IconButton(
               onPressed: _loading ? null : _load,
-              icon: const Icon(Icons.refresh),
+              icon: const Icon(Icons.refresh, color: Color(0xFF39E75F)),
               tooltip: 'Yangilash',
             ),
           ]),
         ),
         if (unread > 0)
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+            padding: const EdgeInsets.fromLTRB(18, 0, 18, 12),
             child: Align(
               alignment: Alignment.centerLeft,
-              child: Text('O‘qilmagan xabarlar: $unread',
-                style: const TextStyle(color: Color(0xFF0FAD35),
-                  fontWeight: FontWeight.w700)),
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: const Color(0xFF12351F),
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(color: const Color(0xFF237A3A)),
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                  child: Text('O‘qilmagan xabarlar: $unread',
+                    style: const TextStyle(color: Color(0xFF65F582),
+                      fontWeight: FontWeight.w700)),
+                ),
+              ),
             ),
           ),
         Expanded(
@@ -1836,14 +1849,14 @@ class _NotificationsPageState extends State<NotificationsPage> {
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Icon(Icons.notifications_none, size: 52,
-                          color: Colors.black38),
+                          color: Color(0xFF39E75F)),
                         SizedBox(height: 12),
                         Text('Hozircha xabarlar yo‘q',
                           style: TextStyle(fontWeight: FontWeight.w700)),
                         SizedBox(height: 4),
                         Text('Yangi buyurtmalar haqida xabarlar shu yerda ko‘rinadi.',
                           textAlign: TextAlign.center,
-                          style: TextStyle(color: Colors.black54)),
+                          style: TextStyle(color: Color(0xFF9BA99E))),
                       ],
                     ),
                   ))
@@ -1854,11 +1867,22 @@ class _NotificationsPageState extends State<NotificationsPage> {
                       final item = _items[index];
                       final read = item['is_read'] == true;
                       return Card(
-                        color: read ? null : const Color(0xFFE8F8E9),
+                        color: read
+                          ? const Color(0xFF17231B)
+                          : const Color(0xFF203B28),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(16),
+                          side: BorderSide(
+                            color: read ? const Color(0xFF2A3B2E)
+                              : const Color(0xFF39A852),
+                          ),
+                        ),
                         child: ListTile(
+                          contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 16, vertical: 8),
                           leading: Icon(
                             read ? Icons.notifications_none : Icons.notifications_active,
-                            color: read ? Colors.black54 : const Color(0xFF0FAD35)),
+                            color: read ? const Color(0xFF9BA99E) : const Color(0xFF65F582)),
                           title: Text((item['title'] ?? 'Xabar').toString(),
                             style: TextStyle(fontWeight:
                               read ? FontWeight.w500 : FontWeight.w800)),
@@ -1870,11 +1894,11 @@ class _NotificationsPageState extends State<NotificationsPage> {
                               const SizedBox(height: 6),
                               Text(_dateLabel(item['created_at']),
                                 style: const TextStyle(fontSize: 11,
-                                  color: Colors.black54)),
+                                  color: Color(0xFF9BA99E))),
                             ],
                           ),
                           trailing: read ? null : const Icon(
-                            Icons.circle, size: 10, color: Color(0xFF0FAD35)),
+                            Icons.circle, size: 10, color: Color(0xFF65F582)),
                           onTap: read ? null : () => _markRead(item['id'].toString()),
                         ),
                       );
