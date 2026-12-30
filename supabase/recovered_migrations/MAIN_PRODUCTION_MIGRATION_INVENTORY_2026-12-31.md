@@ -110,3 +110,51 @@ The following comparisons used the SQL text stored in Production's
 These findings are based on recorded migration SQL and repository file content.
 They are not a full live-schema diff and do not establish that every historical
 function definition is still active today.
+
+
+## Current live Production runtime checks (read-only)
+
+A separate read-only query inspected the current definitions and EXECUTE privileges
+of the delivery/courier functions. This is a runtime snapshot, distinct from
+the historical migration registry.
+
+| Function | Current live behavior / access |
+|---|---|
+| `accept_order(uuid)` | SECURITY DEFINER; authenticated EXECUTE granted; calls `is_approved_available_courier()` before assigning a pending unassigned order. |
+| `is_approved_available_courier()` | Requires courier role/enabled, review = approved, and is_available = true. |
+| `is_active_courier()` | Requires courier role/enabled and is_available = true, but does **not** check review status. This allows pending couriers to pass this helper when the RLS open-order predicate uses it. |
+| `set_courier_availability(boolean)` | Allows a registered courier to toggle availability without checking approval. Authenticated EXECUTE granted. |
+| `notify_active_couriers_new_order()` | Current trigger function targets all registered couriers (courier role or courier_enabled), without approval or availability filter. |
+| `advance_delivery_status(uuid, order_status)` | Requires approved courier and assigned-courier ownership. Current compatibility behavior maps `awaiting_confirmation` to `completed` and also permits direct completion from `in_transit`; no code required on this path. |
+| `request_delivery_confirmation(uuid)` | Function exists and generates a 4-digit numeric code, but authenticated EXECUTE is **not** granted. |
+| `confirm_delivery_code(uuid,text)` | Function exists, validates 4 numeric digits, expires after 24 hours, and caps attempts at five; authenticated EXECUTE is **not** granted. |
+| `complete_delivery_without_code(uuid)` | Not found. |
+| `get_order_contacts(uuid[])` | Not found in Production at time of check. |
+
+### Flutter-to-Production implications
+
+The current `main` branch Flutter source calls `confirm_delivery_code`, but does
+not call `request_delivery_confirmation` or `complete_delivery_without_code`.
+Because `confirm_delivery_code` has no authenticated EXECUTE grant, that
+client RPC call will be rejected by PostgreSQL permissions. The app's
+`advance_delivery_status` RPC is available and the live function still permits
+the legacy no-code completion path, so the app may still complete an order
+without code through its status transition flow.
+
+The current `main` branch Flutter source also calls `set_courier_availability`
+and `accept_order`; both have authenticated EXECUTE. The live DB keeps
+approval enforcement in `accept_order`, not in the availability toggle or
+open-order visibility helper. This is consistent with the current main
+migration's stated UX policy, although it differs from earlier Production
+registry versions.
+
+### Corrected interpretation
+
+Historical registry rows `20261220143530` and `20261220170401` are not the
+current definitions of the related functions. Later applied SQL or manual
+changes have replaced those definitions. The current runtime snapshot matches
+the permissive open-order visibility / notification behavior in main's
+`20261221130000_align_courier_visibility_and_notifications.sql`, while
+preserving approved-courier checks for acceptance and delivery progress.
+
+No privileges or function definitions were changed during this inspection.
