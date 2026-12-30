@@ -10,6 +10,21 @@ const String _appRole = String.fromEnvironment('APP_ROLE', defaultValue: 'combin
 const bool _isAdminBuild = _appRole == 'admin' ||
     bool.fromEnvironment('ADMIN_APP', defaultValue: false);
 
+/// Client-side route guard for the three separately built Android apps.
+/// Supabase RLS and server-side authorization remain the security boundary.
+bool canAccessAppRole({
+  required String appRole,
+  required String profileRole,
+  required bool courierEnabled,
+}) {
+  if (appRole == 'admin') return false;
+  if (appRole == 'customer') return profileRole != 'admin';
+  if (appRole == 'courier') {
+    return profileRole == 'courier' || courierEnabled;
+  }
+  return true;
+}
+
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   final configured =
@@ -246,10 +261,11 @@ class _AppRoleGateState extends State<AppRoleGate> {
         .maybeSingle();
     if (profile == null) return false;
     final role = (profile['role'] ?? 'customer').toString();
-    if (widget.courier) {
-      return role == 'courier' || profile['courier_enabled'] == true;
-    }
-    return role != 'admin';
+    return canAccessAppRole(
+      appRole: widget.courier ? 'courier' : 'customer',
+      profileRole: role,
+      courierEnabled: profile['courier_enabled'] == true,
+    );
   }
 
   void _retry() {
