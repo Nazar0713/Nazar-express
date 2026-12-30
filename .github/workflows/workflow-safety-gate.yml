@@ -1,0 +1,70 @@
+name: Workflow safety gate (no remote database access)
+
+on:
+  push:
+    branches:
+      - test/migration-replay-rls-audit
+      - test/security-pr18-phone-privacy
+    paths:
+      - '.github/workflows/**'
+  pull_request:
+    branches:
+      - test/security-pr18-phone-privacy
+    paths:
+      - '.github/workflows/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: workflow-safety-gate-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  reject-remote-database-workflows:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout current test branch
+        uses: actions/checkout@v4
+
+      - name: Reject remote database credentials and commands
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+
+          workflow_dir = Path(".github/workflows")
+          gate_name = "workflow-safety-gate.yml"
+          forbidden = [
+              "PRODUCTION_" + "DB_URL",
+              "STAGING_" + "DB_URL",
+              "SUPABASE_" + "DB_URL",
+              "supabase db " + "push",
+              "supabase db " + "dump --remote",
+              "supabase migration " + "up --linked",
+              "supabase link " + "--project-ref",
+              "SUPABASE_" + "ACCESS_TOKEN",
+          ]
+          violations = []
+
+          for path in sorted(workflow_dir.rglob("*")):
+              if not path.is_file() or path.suffix not in {".yml", ".yaml"}:
+                  continue
+              # This gate contains the forbidden signatures as data. Excluding
+              # only this scanner file prevents self-matching; all other
+              # executable workflows remain fully scanned.
+              if path.name == gate_name:
+                  continue
+              content = path.read_text(encoding="utf-8")
+              for token in forbidden:
+                  if token in content:
+                      violations.append(f"{path}: forbidden remote database pattern")
+
+          if violations:
+              print("\n".join(violations))
+              raise SystemExit("Remote database workflow configuration detected.")
+          print("PASS: all other workflow files are free of remote database credentials and commands.")
+          PY
