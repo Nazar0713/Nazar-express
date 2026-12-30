@@ -1386,8 +1386,8 @@ class _OrdersPageState extends State<OrdersPage> {
             _OrderText(label: 'Jo‘natma', value: (o['parcel_description'] ?? '').toString()),
             if (c != null) ...[
               const Divider(),
-              _OrderText(label: 'Jo‘natuvchi', value: c['sender_name'].toString() + ' • ' + c['sender_phone'].toString()),
-              _OrderText(label: 'Qabul qiluvchi', value: c['recipient_name'].toString() + ' • ' + c['recipient_phone'].toString()),
+              _OrderText(label: 'Jo‘natuvchi', value: '${c['sender_name'] ?? '—'} • ${c['sender_phone'] ?? 'Telefon yashirilgan'}'),
+              _OrderText(label: 'Qabul qiluvchi', value: '${c['recipient_name'] ?? '—'} • ${c['recipient_phone'] ?? 'Telefon yashirilgan'}'),
             ],
             if ((events[id] ?? []).isNotEmpty)
               ExpansionTile(
