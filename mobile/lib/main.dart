@@ -1217,10 +1217,14 @@ class _OrdersPageState extends State<OrdersPage> {
     if (busy) return;
     setState(() => busy = true);
     try {
-      final result = await db.rpc('advance_delivery_status', params: {
-        'p_order_id': id,
-        'p_next_status': nextStatus,
-      });
+      final result = nextStatus == 'awaiting_confirmation'
+          ? await db.rpc('request_delivery_confirmation', params: {
+              'p_order_id': id,
+            })
+          : await db.rpc('advance_delivery_status', params: {
+              'p_order_id': id,
+              'p_next_status': nextStatus,
+            });
       final data = Map<String, dynamic>.from(result as Map);
       if (data['success'] != true) throw Exception('Holat yangilanmadi');
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(
