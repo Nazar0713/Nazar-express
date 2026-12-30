@@ -1965,6 +1965,7 @@ class _ProfilePageState extends State<ProfilePage> {
   bool _loading = true;
   bool _busy = false;
   bool _available = false;
+  bool _requiresDeliveryCode = true;
   bool _hasCourier = false;
   String _role = 'customer';
   String _review = 'pending';
@@ -1991,7 +1992,7 @@ class _ProfilePageState extends State<ProfilePage> {
     try {
       final uid = _db.auth.currentUser!.id;
       final p = await _db.from('profiles')
-          .select('role, courier_enabled, full_name, phone, city, courier_review, is_available')
+          .select('role, courier_enabled, full_name, phone, city, courier_review, is_available, requires_delivery_code')
           .eq('id', uid).single();
       if (!mounted) return;
       setState(() {
@@ -1999,6 +2000,7 @@ class _ProfilePageState extends State<ProfilePage> {
         _hasCourier = _role == 'courier' || p['courier_enabled'] == true;
         _review = (p['courier_review'] ?? 'pending').toString();
         _available = p['is_available'] == true;
+        _requiresDeliveryCode = p['requires_delivery_code'] != false;
         _name.text = (p['full_name'] ?? '').toString();
         _phone.text = (p['phone'] ?? '').toString();
         _city.text = (p['city'] ?? '').toString();
@@ -2054,6 +2056,34 @@ class _ProfilePageState extends State<ProfilePage> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text('Profilni saqlash xatosi: $e')),
         );
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _setDeliveryCodePreference(bool value) async {
+    if (_busy) return;
+    final previous = _requiresDeliveryCode;
+    setState(() { _requiresDeliveryCode = value; _busy = true; });
+    try {
+      final result = await _db.rpc('set_customer_delivery_code_preference',
+          params: {'p_enabled': value});
+      final data = Map<String, dynamic>.from(result as Map);
+      if (data['success'] != true) {
+        throw Exception((data['message'] ?? 'Sozlama saqlanmadi').toString());
+      }
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(value
+              ? '4 raqamli tasdiqlash kodi yoqildi.'
+              : '4 raqamli tasdiqlash kodi o‘chirildi.')));
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() => _requiresDeliveryCode = previous);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Kod sozlamasini saqlash xatosi: $e')));
       }
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -2163,6 +2193,20 @@ class _ProfilePageState extends State<ProfilePage> {
             ),
           ),
         ),
+        if (!_loading && _error == null && _role != 'admin') ...[
+          const SizedBox(height: 14),
+          Card(
+            child: SwitchListTile(
+              secondary: const Icon(Icons.password_outlined),
+              title: const Text('4 raqamli yetkazish kodi'),
+              subtitle: Text(_requiresDeliveryCode
+                  ? 'Buyurtma topshirilganda mijoz kodi bilan tasdiqlanadi.'
+                  : 'Buyurtmani topshirishda mijoz kodi talab qilinmaydi.'),
+              value: _requiresDeliveryCode,
+              onChanged: _busy ? null : _setDeliveryCodePreference,
+            ),
+          ),
+        ],
         if (!_loading && _error == null) ...[
           const SizedBox(height: 14),
           Card(
