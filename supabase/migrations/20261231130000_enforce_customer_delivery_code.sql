@@ -47,7 +47,7 @@ RETURNS jsonb
 LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = ''
-AS $
+AS $request$
 DECLARE
   v_order public.orders%rowtype;
   v_code text;
@@ -141,7 +141,7 @@ BEGIN
   RETURN jsonb_build_object('success', true, 'status', 'awaiting_confirmation',
                             'requires_delivery_code', true);
 END;
-$;
+$request$;
 
 -- These RPCs are called by the authenticated assigned courier.
 REVOKE ALL ON FUNCTION public.request_delivery_confirmation(uuid)
