@@ -242,7 +242,7 @@ class AppRoleGate extends StatefulWidget {
 }
 
 class _AppRoleGateState extends State<AppRoleGate> {
-  late Future<bool> _access;
+  late Future<String> _access;
 
   @override
   void initState() {
@@ -250,22 +250,25 @@ class _AppRoleGateState extends State<AppRoleGate> {
     _access = _checkAccess();
   }
 
-  Future<bool> _checkAccess() async {
+  Future<String> _checkAccess() async {
     final client = Supabase.instance.client;
     final uid = client.auth.currentUser?.id;
-    if (uid == null) return false;
+    if (uid == null) return 'denied';
     final profile = await client
         .from('profiles')
         .select('role, courier_enabled')
         .eq('id', uid)
         .maybeSingle();
-    if (profile == null) return false;
+    if (profile == null) return 'denied';
     final role = (profile['role'] ?? 'customer').toString();
-    return canAccessAppRole(
+    if (role == 'admin') return 'denied';
+    final allowed = canAccessAppRole(
       appRole: widget.courier ? 'courier' : 'customer',
       profileRole: role,
       courierEnabled: profile['courier_enabled'] == true,
     );
+    if (allowed) return 'allowed';
+    return widget.courier ? 'register' : 'denied';
   }
 
   void _retry() {
@@ -274,7 +277,7 @@ class _AppRoleGateState extends State<AppRoleGate> {
 
   @override
   Widget build(BuildContext context) {
-    return FutureBuilder<bool>(
+    return FutureBuilder<String>(
       future: _access,
       builder: (context, snapshot) {
         if (snapshot.connectionState != ConnectionState.done) {
@@ -312,10 +315,10 @@ class _AppRoleGateState extends State<AppRoleGate> {
             ),
           );
         }
-        if (snapshot.data == true) {
+        if (snapshot.data == 'allowed') {
           return HomePage(initialCourierMode: widget.courier);
         }
-        if (widget.courier) {
+        if (snapshot.data == 'register') {
           return CourierRegistrationPage(onRegistered: _retry);
         }
         return Scaffold(
