@@ -13,15 +13,30 @@ Future<void> main() async {
   final configured =
       _supabaseUrl.startsWith('https://') && _supabaseKey.isNotEmpty;
 
+  String? startupError;
   if (configured) {
-    await Supabase.initialize(url: _supabaseUrl, anonKey: _supabaseKey);
+    try {
+      await Supabase.initialize(url: _supabaseUrl, anonKey: _supabaseKey);
+    } catch (error, stackTrace) {
+      startupError = '$error';
+      debugPrint('Nazar Express startup: Supabase initialization failed: $error');
+      debugPrintStack(stackTrace: stackTrace);
+    }
   }
 
-  final preferences = await SharedPreferences.getInstance();
-  ThemePreferences.mode.value = _themeModeFromString(
-    preferences.getString('nazar_theme_mode'),
-  );
-  runApp(NazarExpressApp(configured: configured));
+  try {
+    final preferences = await SharedPreferences.getInstance();
+    ThemePreferences.mode.value = _themeModeFromString(
+      preferences.getString('nazar_theme_mode'),
+    );
+  } catch (error, stackTrace) {
+    debugPrint('Nazar Express startup: preferences unavailable: $error');
+    debugPrintStack(stackTrace: stackTrace);
+  }
+  runApp(NazarExpressApp(
+    configured: configured,
+    startupError: startupError,
+  ));
 }
 
 ThemeMode _themeModeFromString(String? value) {
@@ -47,8 +62,13 @@ class ThemePreferences {
 }
 
 class NazarExpressApp extends StatelessWidget {
-  const NazarExpressApp({super.key, required this.configured});
+  const NazarExpressApp({
+    super.key,
+    required this.configured,
+    this.startupError,
+  });
   final bool configured;
+  final String? startupError;
 
   ThemeData _lightTheme() {
     final scheme = ColorScheme.fromSeed(
@@ -141,9 +161,11 @@ class NazarExpressApp extends StatelessWidget {
         theme: _lightTheme(),
         darkTheme: _darkTheme(),
         themeMode: mode,
-        home: configured
-            ? const AuthGate()
-            : const SetupRequiredPage(),
+        home: !configured
+            ? const SetupRequiredPage()
+            : startupError != null
+                ? StartupErrorPage(message: startupError!)
+                : const AuthGate(),
       ),
     );
   }
@@ -334,7 +356,7 @@ class _AdminRoleGateState extends State<AdminRoleGate> {
                 const SizedBox(height: 12),
                 Text(
                   snapshot.hasError
-                      ? 'Ruxsatni tekshirishda aloqa xatosi yuz berdi. Internetni tekshirib qayta urinib ko‘ring.'
+                      ? 'Admin ruxsatini tekshirishda xatolik: ${snapshot.error}'
                       : 'Bu ilova faqat faol administratorlar uchun. Administrator akkaunti bilan kiring.',
                   textAlign: TextAlign.center,
                 ),
@@ -357,6 +379,39 @@ class _AdminRoleGateState extends State<AdminRoleGate> {
           ),
         );
       },
+    );
+  }
+}
+
+class StartupErrorPage extends StatelessWidget {
+  const StartupErrorPage({super.key, required this.message});
+  final String message;
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: SafeArea(
+        child: Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(Icons.cloud_off_outlined, size: 56),
+                const SizedBox(height: 16),
+                const Text(
+                  'Ilova ishga tushishida server sozlamasi xatosi',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
+                ),
+                const SizedBox(height: 12),
+                SelectableText(message, textAlign: TextAlign.center),
+                const SizedBox(height: 16),
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 }
