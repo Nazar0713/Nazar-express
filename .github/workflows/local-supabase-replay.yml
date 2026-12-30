@@ -1,0 +1,80 @@
+name: Local Supabase migration replay and RLS
+
+on:
+  push:
+    branches:
+      - test/migration-replay-rls-audit
+    paths:
+      - 'supabase/**'
+      - '.github/workflows/local-supabase-replay.yml'
+  pull_request:
+    branches:
+      - test/security-pr18-phone-privacy
+    paths:
+      - 'supabase/**'
+      - '.github/workflows/local-supabase-replay.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: local-supabase-replay-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  migration-replay-and-rls:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - name: Checkout test branch
+        uses: actions/checkout@v4
+
+      - name: Set up Supabase CLI
+        uses: supabase/setup-cli@v1
+        with:
+          version: latest
+
+      - name: Reject duplicate migration versions
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from collections import defaultdict
+          from pathlib import Path
+          import re
+
+          versions = defaultdict(list)
+          for path in sorted(Path("supabase/migrations").glob("*.sql")):
+              match = re.match(r"^(\d{14})_", path.name)
+              if not match:
+                  raise SystemExit(f"Invalid migration filename: {path}")
+              versions[match.group(1)].append(path.name)
+
+          duplicates = {version: names for version, names in versions.items() if len(names) > 1}
+          if duplicates:
+              for version, names in sorted(duplicates.items()):
+                  print(f"DUPLICATE {version}:")
+                  for name in names:
+                      print(f"  - {name}")
+              raise SystemExit("Duplicate Supabase migration versions found.")
+          print(f"PASS: {len(versions)} unique migration versions.")
+          PY
+
+      - name: Start disposable local Supabase
+        run: supabase start -x studio,edge-runtime,logflare,vector
+
+      - name: Apply every migration to the empty local database
+        run: supabase db reset
+
+      - name: Run RLS, staff-role, and phone-column tests
+        run: |
+          psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" \
+            -v ON_ERROR_STOP=1 \
+            -f supabase/tests/rls_security.sql
+
+      - name: Capture local database diagnostics on failure
+        if: failure()
+        run: |
+          supabase status || true
+          docker ps -a || true
