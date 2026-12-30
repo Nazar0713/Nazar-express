@@ -2,24 +2,24 @@
 
 ## Scope
 
-Read-only review of the 21 public-schema SECURITY DEFINER functions that Supabase reports as executable by `authenticated`. This is a source/definition review, not a penetration test. No database changes were made.
+Read-only review of the 21 public-schema SECURITY DEFINER functions flagged by Supabase. This is a source/definition review, not a penetration test. No database changes were made.
 
 ## Common ACL and configuration result
 
 For all 21 functions in the current advisor result:
 - `authenticated` has EXECUTE.
 - `anon` does not have EXECUTE.
-- Each function has `search_path = ''`.
-- Three helper functions additionally set `row_security = off`: `is_active_courier`, `is_approved_available_courier`, and `is_super_admin`. Their reviewed definitions use `auth.uid()` to scope the existence check.
+- Each function pins `search_path = ''`.
+- Three helper functions also set `row_security = off`: `is_active_courier`, `is_approved_available_courier`, and `is_super_admin`. Their reviewed definitions scope existence checks to `auth.uid()`.
 
-The Supabase warning is therefore a review signal, not proof that all 21 functions are exploitable. Do not blanket-revoke EXECUTE; the app relies on authenticated RPCs.
+The advisor warning is a review signal, not proof that every function is exploitable. Do not blanket-revoke EXECUTE; the app relies on authenticated RPCs.
 
 ## Functions reviewed
 
-### Role-gated staff operations
+### Staff operations
 
 - `admin_manage_order`: checks active staff membership; operator is limited to assignment; cancel/fail require admin or super_admin; assignment checks approved courier; writes audit log.
-- `admin_set_courier_availability`: admin/super_admin only; requires approved status when setting available=true.
+- `admin_set_courier_availability`: admin/super_admin only; requires approval when setting available=true.
 - `admin_set_courier_review`: admin/super_admin only; rejection also disables availability.
 - `super_admin_manage_staff`: super_admin only; blocks self-change and changes to an existing super_admin.
 - `super_admin_delete_order` and `super_admin_restore_order`: super_admin only; soft-delete/restore and audit.
@@ -37,15 +37,13 @@ The Supabase warning is therefore a review signal, not proof that all 21 functio
 - `get_my_admin_membership`: returns only the caller's membership.
 - `has_staff_role`, `is_admin`, `is_super_admin`, `is_active_courier`, `is_approved_available_courier`: helper checks scoped to `auth.uid()`.
 
-## Issue requiring follow-up
+## Courier availability: intentional pre-approval behavior
 
-### `set_courier_availability(boolean)` does not check approval
+The current `set_courier_availability(boolean)` lets a registered courier toggle availability before administrator review. This is explicitly documented in migration `20261221130000_align_courier_visibility_and_notifications.sql`: registered couriers may browse open orders before approval, but order acceptance and delivery transitions remain approval-gated.
 
-The current function verifies authentication and that the caller's profile is a courier (or courier-enabled), then updates `is_available`. It does **not** check `courier_review = 'approved'` before allowing `p_available = true`.
+Therefore, the missing approval check in this function is **not confirmed as an authorization bypass**. `accept_order` independently calls `is_approved_available_courier()`, and delivery status updates also check approval. Changing this behavior would alter the product rule and should not be done without the product owner's decision.
 
-A separate helper, `is_approved_available_courier()`, does require approval before accepting orders, so this finding does not by itself show that an unapproved courier can accept orders. However, the availability flag can become true for a pending/rejected courier, creating inconsistent state and potentially misleading admin/UI availability counts.
-
-Recommended fix: make the self-service availability function reject `p_available = true` unless the caller is approved; also force availability false when review is pending/rejected if that matches product rules. Add tests for pending, rejected, approved, and disabled courier profiles. Do not deploy a patch to Production without a reviewed migration and staging tests.
+A UX/reporting check is still worthwhile: confirm the admin dashboard and courier UI distinguish “available to view orders” from “approved to accept orders”, so pending couriers are not presented as eligible to take deliveries.
 
 ## Release blockers still open
 
@@ -55,4 +53,4 @@ Recommended fix: make the self-service availability function reject `p_available
 
 ## Test and data safety
 
-The separate Security Test project is blank. Production has live data (the table inventory showed nonzero rows), so do not clone Production data into the test project. Build only a schema-only disposable test baseline from verified migration sources.
+The separate Security Test project is blank. Do not copy Production customer/auth data into it. Build only a schema-only disposable test baseline from verified migration sources.
