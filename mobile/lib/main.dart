@@ -1500,11 +1500,44 @@ class _OrdersPageState extends State<OrdersPage> {
     'completed':'Yakunlangan','cancelled':'Bekor qilingan','failed':'Yetkazilmadi'
   }[s] ?? s;
 
+  Color statusColor(String status) => const {
+    'pending': Color(0xFFFFC857),
+    'assigned': Color(0xFF69B7FF),
+    'picked_up': Color(0xFFB69CFF),
+    'in_transit': Color(0xFF62D8E8),
+    'awaiting_confirmation': Color(0xFFFFB36B),
+    'completed': Color(0xFF75FF35),
+    'cancelled': Color(0xFFFF7777),
+    'failed': Color(0xFFFF7777),
+  }[status] ?? const Color(0xFFB7D7BC);
+
+  Widget statusBadge(String status) {
+    final color = statusColor(status);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+      decoration: BoxDecoration(
+        color: color.withOpacity(.13),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: color.withOpacity(.55)),
+      ),
+      child: Text(
+        statusText(status),
+        style: TextStyle(color: color, fontSize: 11, fontWeight: FontWeight.w800),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) => Column(children: [
-    Padding(padding: const EdgeInsets.fromLTRB(14, 14, 14, 8), child: Row(children: [
-      Expanded(child: Text(isCourier ? 'Buyurtmalar' : 'Mening buyurtmalarim', style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800))),
-      IconButton(onPressed: loading ? null : load, tooltip: 'Yangilash', icon: const Icon(Icons.refresh)),
+    Padding(padding: const EdgeInsets.fromLTRB(16, 16, 12, 10), child: Row(children: [
+      Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(isCourier ? 'Kuryer buyurtmalari' : 'Mening buyurtmalarim',
+          style: const TextStyle(fontSize: 21, fontWeight: FontWeight.w900)),
+        const SizedBox(height: 3),
+        Text(isCourier ? 'Yangi va faol yetkazmalar' : 'Barcha jo‘natmalaringiz bir joyda',
+          style: const TextStyle(fontSize: 12, color: Color(0xFF9FC7A5))),
+      ])),
+      IconButton(onPressed: loading ? null : load, tooltip: 'Yangilash', icon: const Icon(Icons.refresh, color: Color(0xFF75FF35))),
     ])),
     if (!isCourier && role != 'admin')
       Padding(
@@ -1532,8 +1565,19 @@ class _OrdersPageState extends State<OrdersPage> {
           final o = orders[i]; final id = o['id'] as String;
           final c = contacts[id]; final s = (o['status'] ?? '').toString();
           final open = s == 'pending' && o['courier_id'] == null;
-          return Card(child: Padding(padding: const EdgeInsets.all(14), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Row(children: [Expanded(child: Text('Buyurtma ' + (o['tracking_code'] ?? '').toString(), style: const TextStyle(fontWeight: FontWeight.bold))), Chip(label: Text(statusText(s)))]),
+          return Card(
+            color: const Color(0xFF0A2110),
+            elevation: 0,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(20),
+              side: const BorderSide(color: Color(0xFF245A2B)),
+            ),
+            child: Padding(padding: const EdgeInsets.all(16), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Row(children: [
+              Expanded(child: Text('BUYURTMA ' + (o['tracking_code'] ?? '').toString(),
+                style: const TextStyle(color: Color(0xFF75FF35), fontWeight: FontWeight.w900, letterSpacing: .4))),
+              statusBadge(s),
+            ]),
             _OrderText(label: 'Olib ketish', value: (o['pickup_address'] ?? '').toString()),
             _OrderText(label: 'Yetkazish', value: (o['destination_address'] ?? '').toString()),
             _OrderText(label: 'Jo‘natma', value: (o['parcel_description'] ?? '').toString()),
