@@ -332,7 +332,7 @@ class _AppRoleGateState extends State<AppRoleGate> {
                   const Icon(Icons.lock_outline, size: 48),
                   const SizedBox(height: 12),
                   const Text(
-                    'Bu akkaunt mijoz ilovasiga kirish huquqiga ega emas.',
+                    'Bu akkaunt ${widget.courier ? 'kuryer' : 'mijoz'} ilovasiga kirish huquqiga ega emas.',
                     textAlign: TextAlign.center,
                   ),
                   const SizedBox(height: 12),
