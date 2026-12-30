@@ -1,0 +1,1 @@
+The replay workflow temporarily moves the migrations directory during local stack startup, then restores it before `supabase db reset`. This keeps startup and the explicit empty-database replay as separate CI steps.
