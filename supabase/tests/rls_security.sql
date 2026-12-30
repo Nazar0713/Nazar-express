@@ -69,7 +69,7 @@ INSERT INTO auth.users (
   ('00000000-0000-0000-0000-000000000000', '00000000-0000-0000-0000-000000000101', 'authenticated', 'authenticated', 'ci-customer@nazar.invalid', '', now(), now(), now(), '{"provider":"email","providers":["email"]}', '{}'),
   ('00000000-0000-0000-0000-000000000000', '00000000-0000-0000-0000-000000000102', 'authenticated', 'authenticated', 'ci-courier@nazar.invalid', '', now(), now(), now(), '{"provider":"email","providers":["email"]}', '{}'),
   ('00000000-0000-0000-0000-000000000000', '00000000-0000-0000-0000-000000000103', 'authenticated', 'authenticated', 'ci-operator@nazar.invalid', '', now(), now(), now(), '{"provider":"email","providers":["email"]}', '{}'),
-  ('00000000-0000-0000-0000-000000000104', '00000000-0000-0000-0000-000000000104', 'authenticated', 'authenticated', 'ci-supervisor@nazar.invalid', '', now(), now(), now(), '{"provider":"email","providers":["email"]}', '{}'),
+  ('00000000-0000-0000-0000-000000000000', '00000000-0000-0000-0000-000000000104', 'authenticated', 'authenticated', 'ci-supervisor@nazar.invalid', '', now(), now(), now(), '{"provider":"email","providers":["email"]}', '{}'),
   ('00000000-0000-0000-0000-000000000000', '00000000-0000-0000-0000-000000000105', 'authenticated', 'authenticated', 'ci-admin@nazar.invalid', '', now(), now(), now(), '{"provider":"email","providers":["email"]}', '{}'),
   ('00000000-0000-0000-0000-000000000000', '00000000-0000-0000-0000-000000000106', 'authenticated', 'authenticated', 'ci-superadmin@nazar.invalid', '', now(), now(), now(), '{"provider":"email","providers":["email"]}', '{}')
 ON CONFLICT (id) DO NOTHING;
