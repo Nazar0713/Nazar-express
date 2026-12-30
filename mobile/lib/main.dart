@@ -2382,18 +2382,41 @@ class _ProfilePageState extends State<ProfilePage> {
     return ListView(
       padding: const EdgeInsets.all(18),
       children: [
-        const Text('Profil',
+        const Row(children: [
+          Icon(Icons.account_circle_outlined,
+            color: Color(0xFF39E75F), size: 28),
+          SizedBox(width: 10),
+          Text('Profil',
             style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800)),
-        const SizedBox(height: 12),
-        Card(child: ListTile(
-          leading: const Icon(Icons.person_outline),
-          title: Text(user?.email ?? 'Foydalanuvchi'),
-          subtitle: Text('Hisob turi: ' + (_role == 'admin'
-              ? 'Administrator'
-              : (_hasCourier || _role == 'courier') ? 'Kuryer + Mijoz' : 'Mijoz')),
-        )),
+        ]),
+        const SizedBox(height: 14),
+        Card(
+          color: const Color(0xFF17231B),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(18),
+            side: const BorderSide(color: Color(0xFF2A5635)),
+          ),
+          child: ListTile(
+            contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+            leading: const CircleAvatar(
+              backgroundColor: Color(0xFF214A2C),
+              child: Icon(Icons.person_outline, color: Color(0xFF65F582)),
+            ),
+            title: Text(user?.email ?? 'Foydalanuvchi',
+              style: const TextStyle(fontWeight: FontWeight.w700)),
+            subtitle: Text('Hisob turi: ' + (_role == 'admin'
+                ? 'Administrator'
+                : (_hasCourier || _role == 'courier') ? 'Kuryer + Mijoz' : 'Mijoz'),
+              style: const TextStyle(color: Color(0xFF9BA99E))),
+          ),
+        ),
         const SizedBox(height: 12),
         Card(
+          color: const Color(0xFF17231B),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(18),
+            side: const BorderSide(color: Color(0xFF2A5635)),
+          ),
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
             child: ValueListenableBuilder<ThemeMode>(
@@ -2429,6 +2452,11 @@ class _ProfilePageState extends State<ProfilePage> {
         if (!_loading && _error == null) ...[
           const SizedBox(height: 14),
           Card(
+            color: const Color(0xFF17231B),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(18),
+              side: const BorderSide(color: Color(0xFF2A5635)),
+            ),
             child: Padding(
               padding: const EdgeInsets.all(14),
               child: Column(
