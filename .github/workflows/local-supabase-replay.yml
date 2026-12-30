@@ -61,8 +61,20 @@ jobs:
           print(f"PASS: {len(versions)} unique migration versions.")
           PY
 
-      - name: Start disposable local Supabase
-        run: supabase start -x studio,edge-runtime,logflare,vector
+      - name: Start disposable local Supabase without applying migrations
+        shell: bash
+        run: |
+          set -euo pipefail
+          mv supabase/migrations /tmp/nazar-express-migrations
+          mkdir -p supabase/migrations
+          restore_migrations() {
+            rm -rf supabase/migrations
+            mv /tmp/nazar-express-migrations supabase/migrations
+          }
+          trap restore_migrations EXIT
+          supabase start -x studio,edge-runtime,logflare,vector
+          restore_migrations
+          trap - EXIT
 
       - name: Apply every migration to the empty local database
         run: supabase db reset
