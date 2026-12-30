@@ -4,12 +4,14 @@ on:
   pull_request:
     branches:
       - main
+      - test/migration-replay-rls-audit
     paths:
       - 'mobile/**'
       - '.github/workflows/flutter-checks.yml'
   push:
     branches:
       - main
+      - test/migration-replay-rls-audit
     paths:
       - 'mobile/**'
       - '.github/workflows/flutter-checks.yml'
