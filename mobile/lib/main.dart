@@ -17,8 +17,8 @@ bool canAccessAppRole({
   required String profileRole,
   required bool courierEnabled,
 }) {
-  if (appRole == 'admin') return false;
-  if (appRole == 'customer') return profileRole != 'admin';
+  if (appRole == 'admin' || profileRole == 'admin') return false;
+  if (appRole == 'customer') return true;
   if (appRole == 'courier') {
     return profileRole == 'courier' || courierEnabled;
   }
