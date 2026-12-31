@@ -45,10 +45,10 @@ These are migration-history reconciliation gaps, not proof that the underlying S
 ## Important differences from Draft PR #53
 
 The live Production `profiles` table does not contain `requires_delivery_code`.
-The live Production `delivery_codes` table does not contain `hash_version`.
-Therefore PR #53's preference and HMAC migrations are not deployed to Production. The live delivery confirmation function still uses the legacy SHA-256 flow and the no-code compatibility path remains active.
+The live Production `delivery_codes` table does not contain `hash_version` or `code_ciphertext`.
+Therefore PR #53's preference, HMAC and encryption migrations are not deployed to Production. The live delivery confirmation function still uses the legacy SHA-256 flow and the no-code compatibility path remains active.
 
-PR #53 also still has a plaintext code in `notifications.body`; its separate review document describes the exposure but the migration patch does not yet implement encrypted customer-only code retrieval. Do not deploy this draft.
+PR #53 now contains encrypted customer-only code retrieval and a fail-closed migration that attempts to preserve both legacy SHA-256 and intermediate HMAC codes before redacting plaintext notification bodies. Its SQL parser and Flutter checks have passed, but it remains Draft: Vault access, migration execution, customer-only role isolation, delivery lifecycle behavior and the historical-code migration must still be verified against restored staging. Do not deploy this draft.
 
 ## Baseline readiness
 
@@ -62,7 +62,7 @@ The table-column DDL, constraints, indexes, policies, enums, and trigger definit
 4. Extension prerequisites and Supabase-managed schemas (auth, storage, realtime, vault, extensions, cron/net where required) must be accounted for. A baseline must not attempt to recreate Supabase-managed internals blindly.
 5. The clean baseline must be restored in an isolated disposable database and compared against the Production catalog before it is considered usable.
 
-The separate project named “Nazar Express Security Test” was previously confirmed to have zero public tables. Its migration count has been reported inconsistently in earlier notes (zero in one read, one in a later PR description); re-check its current migration ledger before any restore. It is not being modified in this phase.
+The separate project named “Nazar Express Security Test” was re-checked on 2026-12-31: it is `ACTIVE_HEALTHY`, has zero public tables, and its migration ledger is empty (zero entries). It is not a restored staging baseline and must not receive application migrations until the schema has been restored and verified.
 
 ## Safety
 
@@ -126,3 +126,19 @@ A manual GitHub Actions workflow was added at `.github/workflows/production-sche
 - does not print or commit the connection URL or schema dump to the repository.
 
 The workflow has not been dispatched because the repository secret is not visible to this integration. To enable it, add a GitHub Actions repository secret named `SUPABASE_DB_URL` using the Production database connection string, then manually run **Export Production schema-only dump**. Do not paste the database URL or password into chat or commit it to Git.
+
+
+## Live extension and security-advisor checks — 2026-12-31
+
+Read-only Supabase inspection confirmed that Production has the required extension prerequisites installed:
+- `pgcrypto` 1.3 in schema `extensions` (required for digest, HMAC, random bytes and PGP symmetric encryption used by PR #53).
+- `supabase_vault` 0.3.2 in schema `vault`.
+
+This confirms the extensions exist in Production only; the empty Security Test project still requires baseline restoration and prerequisite verification before runtime tests.
+
+The Production security advisor returned these findings:
+- **Warning:** leaked-password protection is disabled in Supabase Auth. Enable it in Auth password security settings after an owner/admin review.
+- **Warning:** 21 authenticated-executable SECURITY DEFINER functions. This is a lint category, not proof that all 21 are vulnerabilities; each function needs an authorization review. The existing role checks and explicit grants must be preserved, and blanket EXECUTE revocation would break intended app workflows.
+- The inventory separately records broad default privileges for future public objects. No advisor finding or privilege change was applied during this read-only check.
+
+No Production or staging DDL/DML was executed.
