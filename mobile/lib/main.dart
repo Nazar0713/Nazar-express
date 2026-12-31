@@ -1740,7 +1740,7 @@ class _NotificationsPageState extends State<NotificationsPage> {
                               Text((item['body'] ?? '').toString()),
                               const SizedBox(height: 6),
                               Text(_dateLabel(item['created_at']),
-                                style: const TextStyle(fontSize: 11,
+                                style: TextStyle(fontSize: 11,
                                   color: colors.onSurfaceVariant)),
                             ],
                           ),
