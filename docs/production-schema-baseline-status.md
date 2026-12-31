@@ -71,3 +71,23 @@ The separate project named “Nazar Express Security Test” was previously conf
 - No branch was merged or reset.
 - No customer data, authentication secrets, or Vault secret values were exported.
 - This document is a recovery inventory, not an approved restore script.
+
+## Catalog snapshot artifact
+
+A schema-only catalog snapshot has been committed at `docs/production-schema-catalog-snapshot.sql`. It contains:
+- 3 public enum definitions;
+- 20 public table definitions (columns, defaults, identity);
+- 81 constraints;
+- 24 secondary indexes (constraint-backed indexes are created by the constraints);
+- 42 complete public function definitions;
+- 20 RLS-enable statements and 21 policies;
+- 8 trigger definitions;
+- 161 table privilege statements and 105 function EXECUTE privilege statements.
+
+A grant-signature formatting issue was caught during review and corrected to use PostgreSQL's canonical argument-type list. The snapshot is still a catalog artifact, not a verified restore script. The SQL parser workflow is running against the first commit; after the grant correction, a new run must complete successfully before syntax status can be marked green.
+
+## Preferred authoritative dump path
+
+Supabase's supported method for a true schema dump is `supabase db dump --remote ...`, which runs a Supabase-filtered `pg_dump` and excludes managed internals. The handcrafted catalog snapshot is useful for inspection, but it cannot safely replace a supported full schema dump. The next step requires an authorized environment with Supabase CLI and a secure database connection; credentials must not be placed in GitHub or chat.
+
+Reference: https://supabase.com/docs/reference/cli/supabase-db-dump
