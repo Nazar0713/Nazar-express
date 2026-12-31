@@ -2158,7 +2158,7 @@ class _CreateOrderPageState extends State<CreateOrderPage> {
               ),
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
-                title: const Text('Mashina turi noma’lum yuklar ham kelsin',
+                title: const Text('Transporti ko‘rsatilmagan kuryerlar ham qabul qilsin',
                     style: TextStyle(fontWeight: FontWeight.w700)),
                 value: allowUnknownVehicle,
                 onChanged: saving ? null : (value) =>
