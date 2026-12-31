@@ -1955,10 +1955,13 @@ class _CreateOrderPageState extends State<CreateOrderPage> {
     if (!form.currentState!.validate() || saving) return;
     setState(() => saving = true);
     try {
-      final grams = weight.text.trim().isEmpty ? null : int.tryParse(weight.text.trim());
-      if (weight.text.trim().isNotEmpty &&
-          (grams == null || grams < 1 || grams > 100000)) {
-        throw Exception('Og‘irlik grammda 1–100 000 oralig‘ida bo‘lishi kerak.');
+      final rawWeight = weight.text.trim().replaceAll(',', '.');
+      final weightKg = rawWeight.isEmpty ? null : double.tryParse(rawWeight);
+      final grams = weightKg == null ? null : (weightKg * 1000).round();
+      if (rawWeight.isNotEmpty &&
+          (weightKg == null || !weightKg.isFinite ||
+              weightKg <= 0 || weightKg > 100)) {
+        throw Exception('Og‘irlik 0,001–100 kg oralig‘ida bo‘lishi kerak.');
       }
       const vehicleLabels = {
         'walking': 'Piyoda',
@@ -2071,10 +2074,11 @@ class _CreateOrderPageState extends State<CreateOrderPage> {
                         (v?.trim().length ?? 0) <= 350
                     ? null : 'Tavsif 2–350 belgi oralig‘ida bo‘lsin',
                 hint: 'Masalan: Hujjatlar, kiyim-kechak'),
-              field(weight, 'Og‘irligi (gramm, ixtiyoriy)',
+              field(weight, 'Og‘irligi (kg, ixtiyoriy)',
                 Icons.scale_outlined,
-                type: TextInputType.number, optional: true,
-                hint: 'Masalan: 1500'),
+                type: const TextInputType.numberWithOptions(decimal: true),
+                optional: true,
+                hint: 'Masalan: 2.5'),
             ],
           ),
           _section(
