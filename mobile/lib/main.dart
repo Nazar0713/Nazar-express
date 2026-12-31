@@ -3231,9 +3231,9 @@ class _AdminPageState extends State<AdminPage> with WidgetsBindingObserver {
           const Text('Kuryerlarni tekshirish',
             style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
           if (pending.isEmpty)
-            const Card(child: ListTile(
+            Card(child: ListTile(
               leading: Icon(Icons.verified_outlined, color: Theme.of(context).colorScheme.primary),
-              title: Text('Tasdiq kutayotgan kuryer yo‘q'),
+              title: const Text('Tasdiq kutayotgan kuryer yo‘q'),
             )),
           for (final courier in pending)
             Card(child: Padding(
