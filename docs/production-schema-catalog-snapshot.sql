@@ -482,7 +482,7 @@ BEGIN
   RETURN pg_catalog.jsonb_build_object('success', true, 'order_id', v_order_id,
     'courier_id', v_courier_id, 'status', v_status);
 END;
-$function$
+$function$;
 
 
 CREATE OR REPLACE FUNCTION public.admin_dashboard_summary()
@@ -511,7 +511,7 @@ begin
 
   return v_summary;
 end;
-$function$
+$function$;
 
 
 CREATE OR REPLACE FUNCTION public.admin_manage_order(p_order_id uuid, p_action text, p_courier_id uuid DEFAULT NULL::uuid, p_note text DEFAULT NULL::text)
@@ -623,7 +623,7 @@ begin
 
   return pg_catalog.jsonb_build_object('success',true,'status',v_next_status);
 end;
-$function$
+$function$;
 
 
 CREATE OR REPLACE FUNCTION public.admin_set_courier_availability(p_profile_id uuid, p_available boolean, p_note text DEFAULT NULL::text)
@@ -663,7 +663,7 @@ begin
 
   return pg_catalog.jsonb_build_object('success',true,'is_available',p_available);
 end;
-$function$
+$function$;
 
 
 CREATE OR REPLACE FUNCTION public.admin_set_courier_review(p_profile_id uuid, p_review courier_review_status)
@@ -707,7 +707,7 @@ begin
 
   return pg_catalog.jsonb_build_object('success', true, 'review', p_review);
 end;
-$function$
+$function$;
 
 
 CREATE OR REPLACE FUNCTION public.advance_delivery_status(p_order_id uuid, p_next_status order_status)
@@ -798,7 +798,7 @@ begin
 
   return pg_catalog.jsonb_build_object('success', true, 'status', v_effective_status);
 end;
-$function$
+$function$;
 
 
 CREATE OR REPLACE FUNCTION public.audit_admin_catalog_change()
@@ -829,7 +829,7 @@ begin
   if tg_op = 'DELETE' then return old; end if;
   return new;
 end;
-$function$
+$function$;
 
 
 CREATE OR REPLACE FUNCTION public.claim_telegram_outbox(p_limit integer DEFAULT 20)
@@ -845,7 +845,7 @@ begin
   order by o.id for update skip locked limit greatest(1,least(coalesce(p_limit,20),100)))
  update public.telegram_message_outbox o set status='processing',lease_until=now()+interval '2 minutes' from picked where o.id=picked.id
  returning o.id,o.telegram_chat_id,o.message_text,o.attempts;
-end; $function$
+end; $function$;
 
 
 CREATE OR REPLACE FUNCTION public.claim_telegram_update(p_update_id bigint)
@@ -859,7 +859,7 @@ begin
  if p_update_id is null or p_update_id <= 0 then return false; end if;
  insert into public.telegram_processed_updates(update_id) values (p_update_id) on conflict (update_id) do nothing;
  return found;
-end; $function$
+end; $function$;
 
 
 CREATE OR REPLACE FUNCTION public.complete_telegram_outbox(p_id bigint)
@@ -872,7 +872,7 @@ begin
  if coalesce(auth.role(),'')<>'service_role' then raise exception 'service role required' using errcode='42501'; end if;
  update public.telegram_message_outbox set status='sent',sent_at=now(),lease_until=null,last_error=null where id=p_id and status='processing';
  return found;
-end; $function$
+end; $function$;
 
 
 CREATE OR REPLACE FUNCTION public.confirm_delivery_code(p_order_id uuid, p_code text)
@@ -960,7 +960,7 @@ begin
 
   return pg_catalog.jsonb_build_object('success', true, 'status', 'completed');
 end;
-$function$
+$function$;
 
 
 CREATE OR REPLACE FUNCTION public.consume_telegram_link_token(p_token_hash text, p_chat_id bigint)
@@ -985,7 +985,7 @@ begin
  delete from public.telegram_link_tokens where user_id = v_token.user_id and token_hash <> p_token_hash;
  return true;
 exception when unique_violation then return false;
-end; $function$
+end; $function$;
 
 
 CREATE OR REPLACE FUNCTION public.create_order(p_pickup_address text, p_destination_address text, p_parcel_description text, p_sender_name text, p_sender_phone text, p_recipient_name text, p_recipient_phone text, p_weight_grams integer DEFAULT NULL::integer)
@@ -1031,7 +1031,7 @@ begin
     'success', true, 'order_id', v_order_id, 'tracking_code', v_tracking_code
   );
 end;
-$function$
+$function$;
 
 
 CREATE OR REPLACE FUNCTION public.customer_cancel_order(p_order_id uuid)
@@ -1067,7 +1067,7 @@ begin
   end if;
   return pg_catalog.jsonb_build_object('success', true, 'status', 'cancelled');
 end;
-$function$
+$function$;
 
 
 CREATE OR REPLACE FUNCTION public.disable_cities_when_region_disabled()
@@ -1084,7 +1084,7 @@ begin
   end if;
   return new;
 end;
-$function$
+$function$;
 
 
 CREATE OR REPLACE FUNCTION public.enqueue_order_telegram_events()
@@ -1115,7 +1115,7 @@ begin
    if v_chat is not null then perform public.enqueue_telegram_message(new.id,v_chat,'courier_order_status',new.id::text||':'||v_chat::text||':courier_status:'||v_status,
     'Nazar Express: sizga biriktirilgan buyurtma #'||v_tracking||E'\nYangi holat: '||v_status); end if; end if;
  end if; return new;
-end; $function$
+end; $function$;
 
 
 CREATE OR REPLACE FUNCTION public.enqueue_telegram_message(p_order_id uuid, p_chat_id bigint, p_event_type text, p_dedupe_key text, p_message_text text)
@@ -1128,7 +1128,7 @@ begin
  if p_chat_id is null or p_chat_id<=0 or p_message_text is null or pg_catalog.length(p_message_text)=0 then return; end if;
  insert into public.telegram_message_outbox(order_id,telegram_chat_id,event_type,dedupe_key,message_text)
  values(p_order_id,p_chat_id,p_event_type,p_dedupe_key,p_message_text) on conflict(dedupe_key) do nothing;
-end; $function$
+end; $function$;
 
 
 CREATE OR REPLACE FUNCTION public.fail_telegram_outbox(p_id bigint, p_error text)
@@ -1144,7 +1144,7 @@ begin
  available_at=now()+make_interval(secs=>least(3600,(30*power(2,least(attempts,7)))::integer)),lease_until=null,
  last_error=left(coalesce(p_error,'Telegram delivery failed'),500) where id=p_id and status='processing' returning attempts into v_attempts;
  return found;
-end; $function$
+end; $function$;
 
 
 CREATE OR REPLACE FUNCTION public.get_my_admin_membership()
@@ -1157,7 +1157,7 @@ AS $function$
   from public.admin_memberships m
   where m.user_id = (select auth.uid())
   limit 1;
-$function$
+$function$;
 
 
 CREATE OR REPLACE FUNCTION public.get_telegram_runtime_secret(p_name text)
@@ -1171,7 +1171,7 @@ AS $function$
  where name = p_name
    and p_name in ('telegram_webhook_secret','telegram_worker_secret')
  limit 1
-$function$
+$function$;
 
 
 CREATE OR REPLACE FUNCTION public.handle_new_user()
@@ -1208,7 +1208,7 @@ BEGIN
 
   RETURN NEW;
 END;
-$function$
+$function$;
 
 
 CREATE OR REPLACE FUNCTION public.has_staff_role(p_allowed_roles text[])
@@ -1224,7 +1224,7 @@ AS $function$
       and m.is_active = true
       and m.staff_role = any(coalesce(p_allowed_roles, array[]::text[]))
   );
-$function$
+$function$;
 
 
 CREATE OR REPLACE FUNCTION public.is_active_courier()
@@ -1240,7 +1240,7 @@ AS $function$
       AND (p.role = 'courier'::public.app_role OR p.courier_enabled = true)
       AND p.is_available = true
   );
-$function$
+$function$;
 
 
 CREATE OR REPLACE FUNCTION public.is_admin()
@@ -1250,7 +1250,7 @@ CREATE OR REPLACE FUNCTION public.is_admin()
  SET search_path TO ''
 AS $function$
   select public.has_staff_role(array['super_admin','admin','operator','supervisor']::text[]);
-$function$
+$function$;
 
 
 CREATE OR REPLACE FUNCTION public.is_approved_available_courier()
@@ -1268,7 +1268,7 @@ AS $function$
       and p.courier_review = 'approved'::public.courier_review_status
       and p.is_available = true
   );
-$function$
+$function$;
 
 
 CREATE OR REPLACE FUNCTION public.is_super_admin()
@@ -1285,7 +1285,7 @@ AS $function$
       and m.staff_role = 'super_admin'
       and m.is_active = true
   );
-$function$
+$function$;
 
 
 CREATE OR REPLACE FUNCTION public.notify_active_couriers_new_order()
@@ -1304,7 +1304,7 @@ BEGIN
   ON CONFLICT (recipient_id, order_id, notification_type) DO NOTHING;
   RETURN NEW;
 END;
-$function$
+$function$;
 
 
 CREATE OR REPLACE FUNCTION public.register_as_courier(p_full_name text, p_phone text, p_city text)
@@ -1365,7 +1365,7 @@ BEGIN
     'review', (SELECT p.courier_review::text FROM public.profiles p WHERE p.id = v_uid)
   );
 END;
-$function$
+$function$;
 
 
 CREATE OR REPLACE FUNCTION public.release_telegram_update(p_update_id bigint)
@@ -1387,7 +1387,7 @@ begin
   get diagnostics v_count = row_count;
   return v_count > 0;
 end;
-$function$
+$function$;
 
 
 CREATE OR REPLACE FUNCTION public.request_delivery_confirmation(p_order_id uuid)
@@ -1463,7 +1463,7 @@ BEGIN
 
   RETURN jsonb_build_object('success', true, 'status', 'awaiting_confirmation');
 END;
-$function$
+$function$;
 
 
 CREATE OR REPLACE FUNCTION public.set_courier_availability(p_available boolean)
@@ -1483,7 +1483,7 @@ BEGIN
   IF NOT FOUND THEN RAISE EXCEPTION 'Avval kuryer sifatida ro‘yxatdan o‘ting'; END IF;
   RETURN pg_catalog.jsonb_build_object('success', true, 'is_available', p_available);
 END;
-$function$
+$function$;
 
 
 CREATE OR REPLACE FUNCTION public.super_admin_delete_order(p_order_id uuid, p_reason text DEFAULT NULL::text)
@@ -1527,7 +1527,7 @@ begin
   );
   return pg_catalog.jsonb_build_object('success', true, 'deleted', true);
 end;
-$function$
+$function$;
 
 
 CREATE OR REPLACE FUNCTION public.super_admin_list_deleted_orders()
@@ -1554,7 +1554,7 @@ begin
     order by o.deleted_at desc
     limit 500;
 end;
-$function$
+$function$;
 
 
 CREATE OR REPLACE FUNCTION public.super_admin_manage_staff(p_user_id uuid, p_staff_role text, p_is_active boolean DEFAULT true)
@@ -1607,7 +1607,7 @@ begin
 
   return jsonb_build_object('success', true, 'staff_role', p_staff_role, 'is_active', p_is_active);
 end;
-$function$
+$function$;
 
 
 CREATE OR REPLACE FUNCTION public.super_admin_restore_order(p_order_id uuid)
@@ -1644,7 +1644,7 @@ begin
   );
   return pg_catalog.jsonb_build_object('success', true, 'restored', true);
 end;
-$function$
+$function$;
 
 
 CREATE OR REPLACE FUNCTION public.telegram_bot_accept_order(p_chat_id bigint, p_order_id uuid)
@@ -1667,7 +1667,7 @@ begin
  insert into public.notifications(recipient_id,order_id,notification_type,title,body)
  values(v_order.customer_id,v_order.id,'order_status','Kuryer biriktirildi','Buyurtmangizni kuryer qabul qildi.');
  return pg_catalog.jsonb_build_object('success',true,'order_id',v_order.id,'tracking_code',v_order.tracking_code);
-end; $function$
+end; $function$;
 
 
 CREATE OR REPLACE FUNCTION public.telegram_bot_create_order(p_chat_id bigint, p_pickup_address text, p_destination_address text, p_parcel_description text, p_weight_grams integer, p_transport_mode text, p_sender_name text, p_sender_phone text, p_recipient_name text, p_recipient_phone text)
@@ -1701,7 +1701,7 @@ begin
  insert into public.order_contacts(order_id,sender_name,sender_phone,recipient_name,recipient_phone)
  values(v_order_id,pg_catalog.btrim(p_sender_name),pg_catalog.btrim(p_sender_phone),pg_catalog.btrim(p_recipient_name),pg_catalog.btrim(p_recipient_phone));
  return pg_catalog.jsonb_build_object('success',true,'order_id',v_order_id,'tracking_code',v_tracking_code);
-end; $function$
+end; $function$;
 
 
 CREATE OR REPLACE FUNCTION public.telegram_bot_link_chat(p_chat_id bigint, p_user_id uuid)
@@ -1727,7 +1727,7 @@ begin
     set telegram_chat_id = excluded.telegram_chat_id, linked_at = now();
   return true;
 end;
-$function$
+$function$;
 
 
 CREATE OR REPLACE FUNCTION public.telegram_bot_request_courier(p_chat_id bigint)
@@ -1771,7 +1771,7 @@ begin
 
   return pg_catalog.jsonb_build_object('success', true, 'review', 'pending');
 end;
-$function$
+$function$;
 
 
 CREATE OR REPLACE FUNCTION public.telegram_bot_set_availability(p_chat_id bigint, p_available boolean)
@@ -1805,7 +1805,7 @@ begin
    where id = v_uid;
   return pg_catalog.jsonb_build_object('success', true, 'is_available', coalesce(p_available, false));
 end;
-$function$
+$function$;
 
 
 CREATE OR REPLACE FUNCTION public.update_my_profile(p_full_name text, p_phone text DEFAULT NULL::text, p_city text DEFAULT NULL::text)
@@ -1844,7 +1844,7 @@ BEGIN
   END IF;
   RETURN pg_catalog.jsonb_build_object('success', true);
 END;
-$function$
+$function$;
 
 
 CREATE OR REPLACE FUNCTION public.validate_service_city_active_region()
@@ -1861,7 +1861,7 @@ begin
   end if;
   return new;
 end;
-$function$
+$function$;
 
 
 -- PUBLIC ROW LEVEL SECURITY ENABLEMENT
