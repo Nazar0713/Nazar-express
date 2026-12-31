@@ -40,6 +40,7 @@ A separate follow-up migration, `20261231170000_encrypt_customer_delivery_code.s
 11. Only the owning customer can retrieve the decrypted code; couriers, other customers and unauthenticated callers cannot.
 12. No `anon` or `authenticated` role can read Vault secrets or `delivery_codes` directly.
 13. Notification body contains no code; historical plaintext notification bodies are redacted by the follow-up migration.
+14. Before redaction, the follow-up migration extracts a legacy code only from its matching notification, verifies it against the existing SHA-256 digest, and encrypts it with the dedicated encryption key. If any unexpired, unconsumed legacy code cannot be safely matched and encrypted, the migration aborts rather than stranding the delivery.
 
 ## Limitations
 
