@@ -94,6 +94,25 @@ void main() {
     expect(find.text('O‘rta mashina'), findsOneWidget);
     expect(find.text('Fura'), findsOneWidget);
 
+    final unknownCourierSwitch = find.widgetWithText(
+      SwitchListTile,
+      'Transporti ko‘rsatilmagan kuryerlar ham qabul qilsin',
+    );
+    expect(unknownCourierSwitch, findsOneWidget);
+    expect(
+      tester.widget<SwitchListTile>(unknownCourierSwitch).value,
+      isTrue,
+    );
+    tester
+        .widget<SwitchListTile>(unknownCourierSwitch)
+        .onChanged!
+        .call(false);
+    await tester.pump();
+    expect(
+      tester.widget<SwitchListTile>(unknownCourierSwitch).value,
+      isFalse,
+    );
+
     await tester.tap(find.text('Skuter').first);
     await tester.pump();
     expect(
