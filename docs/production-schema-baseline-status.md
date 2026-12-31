@@ -114,3 +114,7 @@ A manual GitHub Actions workflow was added at `.github/workflows/production-sche
 - does not print or commit the connection URL or schema dump to the repository.
 
 The workflow has not been dispatched because the repository secret is not visible to this integration. To enable it, add a GitHub Actions repository secret named `SUPABASE_DB_URL` using the Production database connection string, then manually run **Export Production schema-only dump**. Do not paste the database URL or password into chat or commit it to Git.
+
+### SQL parser correction log
+
+The first PostgreSQL parser run failed because the extracted `pg_get_functiondef()` text did not include statement-ending semicolons. All 42 function definitions were corrected to include terminators. The corrected snapshot commit is `5db6d6cba792a3b43e911d50c084787437c388a0`; its GitHub Actions parser run was queued at the last check. Do not mark parser validation as passed until the new run completes successfully.
