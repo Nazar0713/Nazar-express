@@ -118,14 +118,14 @@ CREATE TABLE public.order_events (
   id bigint GENERATED ALWAYS AS IDENTITY NOT NULL,
   order_id uuid NOT NULL,
   actor_id uuid,
-  status order_status NOT NULL,
+  status public.order_status NOT NULL,
   note text,
   created_at timestamp with time zone DEFAULT now() NOT NULL
 );
 
 CREATE TABLE public.orders (
   id uuid DEFAULT gen_random_uuid() NOT NULL,
-  tracking_code text DEFAULT upper(substr(encode(gen_random_bytes(8), 'hex'::text), 1, 10)) NOT NULL,
+  tracking_code text DEFAULT upper(substr(encode(extensions.gen_random_bytes(8), 'hex'::text), 1, 10)) NOT NULL,
   customer_id uuid NOT NULL,
   courier_id uuid,
   pickup_region_id uuid,
@@ -138,7 +138,7 @@ CREATE TABLE public.orders (
   photo_path text,
   weight_grams integer,
   price_uzs integer,
-  status order_status DEFAULT 'pending'::order_status NOT NULL,
+  status public.order_status DEFAULT 'pending'::public.order_status NOT NULL,
   created_at timestamp with time zone DEFAULT now() NOT NULL,
   updated_at timestamp with time zone DEFAULT now() NOT NULL,
   deleted_at timestamp with time zone,
@@ -149,12 +149,12 @@ CREATE TABLE public.orders (
 
 CREATE TABLE public.profiles (
   id uuid NOT NULL,
-  role app_role DEFAULT 'customer'::app_role NOT NULL,
+  role public.app_role DEFAULT 'customer'::public.app_role NOT NULL,
   full_name text NOT NULL,
   phone text,
   preferred_language text DEFAULT 'uz'::text NOT NULL,
   city text,
-  courier_review courier_review_status DEFAULT 'pending'::courier_review_status NOT NULL,
+  courier_review public.courier_review_status DEFAULT 'pending'::public.courier_review_status NOT NULL,
   is_available boolean DEFAULT false NOT NULL,
   created_at timestamp with time zone DEFAULT now() NOT NULL,
   updated_at timestamp with time zone DEFAULT now() NOT NULL,
@@ -311,7 +311,7 @@ ALTER TABLE public.order_events ADD CONSTRAINT order_events_order_id_fkey FOREIG
 
 ALTER TABLE public.order_events ADD CONSTRAINT order_events_pkey PRIMARY KEY (id);
 
-ALTER TABLE public.orders ADD CONSTRAINT orders_assignment_consistency CHECK (status = 'pending'::order_status AND courier_id IS NULL OR (status = ANY (ARRAY['cancelled'::order_status, 'failed'::order_status])) OR (status <> ALL (ARRAY['pending'::order_status, 'cancelled'::order_status, 'failed'::order_status])) AND courier_id IS NOT NULL);
+ALTER TABLE public.orders ADD CONSTRAINT orders_assignment_consistency CHECK (status = 'pending'::public.order_status AND courier_id IS NULL OR (status = ANY (ARRAY['cancelled'::public.order_status, 'failed'::public.order_status])) OR (status <> ALL (ARRAY['pending'::public.order_status, 'cancelled'::public.order_status, 'failed'::public.order_status])) AND courier_id IS NOT NULL);
 
 ALTER TABLE public.orders ADD CONSTRAINT orders_courier_id_fkey FOREIGN KEY (courier_id) REFERENCES profiles(id);
 
@@ -1922,9 +1922,9 @@ CREATE POLICY events_read_order_participants ON public.order_events AS PERMISSIV
    FROM orders o
   WHERE ((o.id = order_events.order_id) AND (o.deleted_at IS NULL) AND ((o.customer_id = ( SELECT auth.uid() AS uid)) OR (o.courier_id = ( SELECT auth.uid() AS uid)) OR ( SELECT is_admin() AS is_admin))))));
 
-CREATE POLICY orders_read_customer_assigned_admin_or_open_feed ON public.orders AS PERMISSIVE FOR SELECT TO authenticated USING (((deleted_at IS NULL) AND ((customer_id = ( SELECT auth.uid() AS uid)) OR (courier_id = ( SELECT auth.uid() AS uid)) OR ( SELECT is_admin() AS is_admin) OR ((status = 'pending'::order_status) AND (courier_id IS NULL) AND ( SELECT is_active_courier() AS is_active_courier)))));
+CREATE POLICY orders_read_customer_assigned_admin_or_open_feed ON public.orders AS PERMISSIVE FOR SELECT TO authenticated USING (((deleted_at IS NULL) AND ((customer_id = ( SELECT auth.uid() AS uid)) OR (courier_id = ( SELECT auth.uid() AS uid)) OR ( SELECT is_admin() AS is_admin) OR ((status = 'pending'::public.order_status) AND (courier_id IS NULL) AND ( SELECT is_active_courier() AS is_active_courier)))));
 
-CREATE POLICY profiles_insert_self_customer ON public.profiles AS PERMISSIVE FOR INSERT TO authenticated WITH CHECK (((id = ( SELECT auth.uid() AS uid)) AND (role = 'customer'::app_role)));
+CREATE POLICY profiles_insert_self_customer ON public.profiles AS PERMISSIVE FOR INSERT TO authenticated WITH CHECK (((id = ( SELECT auth.uid() AS uid)) AND (role = 'customer'::public.app_role)));
 
 CREATE POLICY profiles_read_self_or_admin ON public.profiles AS PERMISSIVE FOR SELECT TO authenticated USING (((id = ( SELECT auth.uid() AS uid)) OR ( SELECT is_admin() AS is_admin)));
 
@@ -1955,7 +1955,7 @@ CREATE POLICY tariffs_admin_update ON public.tariffs AS PERMISSIVE FOR UPDATE TO
 CREATE POLICY tariffs_read_active_or_admin ON public.tariffs AS PERMISSIVE FOR SELECT TO authenticated USING ((is_active OR ( SELECT is_admin() AS is_admin)));
 
 -- PUBLIC TRIGGERS
-CREATE TRIGGER orders_notify_active_couriers AFTER INSERT ON orders FOR EACH ROW WHEN (new.status = 'pending'::order_status) EXECUTE FUNCTION notify_active_couriers_new_order();
+CREATE TRIGGER orders_notify_active_couriers AFTER INSERT ON orders FOR EACH ROW WHEN (new.status = 'pending'::public.order_status) EXECUTE FUNCTION notify_active_couriers_new_order();
 
 CREATE TRIGGER orders_telegram_outbox_insert AFTER INSERT ON orders FOR EACH ROW EXECUTE FUNCTION enqueue_order_telegram_events();
 
