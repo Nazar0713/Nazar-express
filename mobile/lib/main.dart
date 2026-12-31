@@ -1521,7 +1521,7 @@ class _NotificationsPageState extends State<NotificationsPage> {
       final user = _db.auth.currentUser;
       if (user == null) throw Exception('Avval tizimga kiring.');
       final rows = await _db.from('notifications')
-          .select('id, order_id, title, body, is_read, created_at')
+          .select('id, order_id, notification_type, title, body, is_read, created_at')
           .eq('recipient_id', user.id)
           .order('created_at', ascending: false)
           .limit(100);
@@ -1534,6 +1534,57 @@ class _NotificationsPageState extends State<NotificationsPage> {
     } finally {
       _loadingRequest = false;
       if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  Future<void> _showCustomerDeliveryCode(String orderId) async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    try {
+      final response = await _db.rpc(
+        'get_my_delivery_confirmation_code',
+        params: {'p_order_id': orderId},
+      );
+      final data = Map<String, dynamic>.from(response as Map);
+      if (data['success'] != true || data['code'] == null) {
+        throw Exception('Tasdiqlash kodi hozir mavjud emas.');
+      }
+      if (!mounted) return;
+      await showDialog<void>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('Yetkazib berishni tasdiqlash kodi'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Text('Kodni faqat posilkani qabul qilganingizdan keyin kuryerga ayting.'),
+              const SizedBox(height: 16),
+              SelectableText(
+                data['code'].toString(),
+                style: const TextStyle(
+                  fontSize: 34,
+                  fontWeight: FontWeight.w900,
+                  letterSpacing: 8,
+                ),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('Yopish'),
+            ),
+          ],
+        ),
+      );
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Kodni olish xatosi: $e')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
     }
   }
 
@@ -1666,6 +1717,21 @@ class _NotificationsPageState extends State<NotificationsPage> {
                             children: [
                               const SizedBox(height: 4),
                               Text((item['body'] ?? '').toString()),
+                              if (item['notification_type'] == 'delivery_confirmation' &&
+                                  item['order_id'] != null) ...[
+                                const SizedBox(height: 8),
+                                Align(
+                                  alignment: Alignment.centerLeft,
+                                  child: TextButton.icon(
+                                    onPressed: _busy
+                                        ? null
+                                        : () => _showCustomerDeliveryCode(
+                                            item['order_id'].toString()),
+                                    icon: const Icon(Icons.lock_open_outlined),
+                                    label: const Text('Tasdiqlash kodini ko‘rish'),
+                                  ),
+                                ),
+                              ],
                               const SizedBox(height: 6),
                               Text(_dateLabel(item['created_at']),
                                 style: const TextStyle(fontSize: 11,
