@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:nazar_express_mobile/main.dart';
 import 'package:nazar_express_mobile/map_page.dart';
 
@@ -37,5 +38,18 @@ void main() {
       find.byTooltip('Xaritani boshlang‘ich holatga qaytarish'),
     );
     await tester.pump();
+  });
+  test('theme selection updates the app and persists the preference',
+      () async {
+    SharedPreferences.setMockInitialValues({});
+    ThemePreferences.mode.value = ThemeMode.system;
+
+    await ThemePreferences.setMode(ThemeMode.dark);
+
+    expect(ThemePreferences.mode.value, ThemeMode.dark);
+    final preferences = await SharedPreferences.getInstance();
+    expect(preferences.getString('nazar_theme_mode'), 'dark');
+
+    await ThemePreferences.setMode(ThemeMode.system);
   });
 }
