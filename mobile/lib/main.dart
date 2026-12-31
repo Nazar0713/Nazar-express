@@ -709,8 +709,8 @@ class _AuthPageState extends State<AuthPage> {
                         ),
                       )
                     else
-                      const Padding(
-                        padding: EdgeInsets.only(top: 10),
+                      Padding(
+                        padding: const EdgeInsets.only(top: 10),
                         child: Text(
                           'Ro‘yxatdan o‘tgach, email tasdiqlash talab qilinishi mumkin.',
                           style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant),
@@ -2219,11 +2219,12 @@ class _ProfilePageState extends State<ProfilePage> {
               : (_hasCourier || _role == 'courier') ? 'Kuryer + Mijoz' : 'Mijoz')),
         )),
         const SizedBox(height: 12),
-        const Padding(
-          padding: EdgeInsets.fromLTRB(4, 8, 4, 2),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(4, 8, 4, 2),
           child: Text('ILOVA SOZLAMALARI',
             style: TextStyle(fontSize: 12, letterSpacing: 1.1,
-              fontWeight: FontWeight.w800, color: Color(0xFF0B8F4D))),
+              fontWeight: FontWeight.w800,
+              color: Theme.of(context).colorScheme.primary)),
         ),
         Card(
           child: Padding(
