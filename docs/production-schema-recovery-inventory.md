@@ -146,3 +146,43 @@ The database ledger instead records two soft-delete-related entries at versions 
 ### Current gate
 
 No Production or Security Test database writes were performed in this follow-up. The next implementation gate is to finish a full migration-ledger/file reconciliation and produce a reviewable schema baseline. The current evidence is not sufficient to apply migrations to the empty Security Test project safely.
+
+### Quantified repository/ledger comparison
+
+The follow-up comparison used the migration `name` field against the filename suffix (after the 14-digit version prefix), because some historical filenames contain a second timestamp inside the suffix. Result:
+- Production ledger: 58 entries.
+- Repository branch: 43 migration files.
+- Matched by migration name: 39.
+- Ledger entries with no same-named repository file: 19.
+- Repository files whose suffix is not present in the Production ledger: 5.
+- Duplicate repository version prefixes: 20261221150000 (two files) and 20261221160000 (two files).
+
+Unmatched Production ledger entries:
+- `20261220143530_require_approved_courier_for_order_actions`
+- `20261220143724_require_approved_courier_for_admin_activation`
+- `20261220144008_require_approved_courier_for_delivery_progress`
+- `20261220170401_notify_only_approved_available_couriers`
+- `20261220170510_require_delivery_code_for_completion`
+- `20261220171344_add_delivery_confirmation_code_request`
+- `20261220173053_grant_customer_delivery_confirmation_rpc`
+- `20261220173353_change_delivery_code_to_four_digits`
+- `20261222193741_create_nazar_express_ai_team`
+- `20261225143650_restore_four_digit_delivery_code`
+- `20261225143838_align_four_digit_confirmation_validation`
+- `20261225144202_temporarily_disable_courier_confirmation_codes`
+- `20261225144233_support_legacy_app_no_code_delivery_completion`
+- `20261225172152_20261225180000_telegram_account_linking`
+- `20261225172157_20261225210000_telegram_webhook_idempotency`
+- `20261225172203_20261226090000_telegram_logistics_bot`
+- `20261225172208_20261226100000_telegram_message_outbox`
+- `20261225190231_telegram_webhook_retry_recovery_and_trigger_permissions`
+- `20261225190311_preserve_customer_role_for_telegram_couriers`
+
+Repository migration files not represented by a same-named Production ledger entry:
+- `20261221120000_restore_secure_delivery_confirmation.sql`
+- `20261221130000_align_courier_visibility_and_notifications.sql`
+- `20261221170000_create_profile_and_order_notification_triggers.sql`
+- `20261227170000_restrict_order_contact_phone_access.sql`
+- `20261227180000_sync_verified_auth_phone_to_profile.sql`
+
+This comparison is name-based evidence only; it does not prove SQL equivalence. Each unmatched file/ledger item must be traced to its PR, branch history, and actual live catalog effects before constructing the canonical baseline.
