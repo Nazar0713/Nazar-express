@@ -713,7 +713,7 @@ class _AuthPageState extends State<AuthPage> {
                         padding: EdgeInsets.only(top: 10),
                         child: Text(
                           'Ro‘yxatdan o‘tgach, email tasdiqlash talab qilinishi mumkin.',
-                          style: TextStyle(color: Colors.black54),
+                          style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant),
                         ),
                       ),
                     const SizedBox(height: 12),
@@ -767,7 +767,7 @@ class _AuthPageState extends State<AuthPage> {
                       'Telefon OTP keyinchalik haqiqiy SMS provayder ulangach '
                       'faollashtiriladi.',
                       textAlign: TextAlign.center,
-                      style: TextStyle(fontSize: 12, color: Colors.black54),
+                      style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant),
                     ),
                   ],
                 ),
@@ -1689,7 +1689,7 @@ class _NotificationsPageState extends State<NotificationsPage> {
             child: Align(
               alignment: Alignment.centerLeft,
               child: Text('O‘qilmagan xabarlar: $unread',
-                style: const TextStyle(color: Color(0xFF0B8F4D),
+                style: TextStyle(color: colors.primary,
                   fontWeight: FontWeight.w700)),
             ),
           ),
@@ -1707,14 +1707,14 @@ class _NotificationsPageState extends State<NotificationsPage> {
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Icon(Icons.notifications_none, size: 52,
-                          color: Colors.black38),
+                          color: colors.onSurfaceVariant),
                         SizedBox(height: 12),
                         Text('Hozircha xabarlar yo‘q',
                           style: TextStyle(fontWeight: FontWeight.w700)),
                         SizedBox(height: 4),
                         Text('Yangi buyurtmalar haqida xabarlar shu yerda ko‘rinadi.',
                           textAlign: TextAlign.center,
-                          style: TextStyle(color: Colors.black54)),
+                          style: TextStyle(color: colors.onSurfaceVariant)),
                       ],
                     ),
                   ))
@@ -2733,7 +2733,7 @@ class _AdminPageState extends State<AdminPage> with WidgetsBindingObserver {
                     ),
                   ] else
                     Text(_canManageOrders ? 'Bu buyurtma yakuniy holatda. O‘zgartirish mumkin emas.' : 'Sizda buyurtmani o‘zgartirish vakolati yo‘q. Tafsilotlar faqat ko‘rish uchun.',
-                      style: TextStyle(color: Colors.grey)),
+                      style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
                 ],
               ),
             ),
@@ -3216,7 +3216,7 @@ class _AdminPageState extends State<AdminPage> with WidgetsBindingObserver {
               title: Text('Kuryerlar ro‘yxati (${_couriers.length} ta, oxirgi 50)'),
               children: [for (final courier in _couriers)
                 ListTile(
-                  leading: Icon(courier['is_available'] == true ? Icons.wifi : Icons.wifi_off, color: courier['is_available'] == true ? Colors.green : Colors.grey),
+                  leading: Icon(courier['is_available'] == true ? Icons.wifi : Icons.wifi_off, color: courier['is_available'] == true ? Theme.of(context).colorScheme.primary : Theme.of(context).colorScheme.onSurfaceVariant),
                   title: Text((courier['full_name'] ?? 'Ismsiz kuryer').toString()),
                   subtitle: Text('${courier['city'] ?? 'Shahar yo‘q'} • ${courier['phone'] ?? 'Telefon yo‘q'} • ${{'pending': 'Tekshiruvda', 'approved': 'Tasdiqlangan', 'rejected': 'Rad etilgan'}[courier['courier_review']] ?? 'Noma’lum'}'),
                   trailing: _canReviewCouriers
@@ -3394,7 +3394,7 @@ class _AdminPageState extends State<AdminPage> with WidgetsBindingObserver {
               Map<String, dynamic>? profile;
               for (final candidate in _allProfiles) { if (candidate['id']?.toString() == member['user_id']?.toString()) { profile = candidate; break; } }
               final label = {'admin': 'Administrator', 'operator': 'Operator', 'supervisor': 'Nazoratchi', 'super_admin': 'Super Admin'}[member['staff_role']] ?? member['staff_role'].toString();
-              return Card(child: ListTile(leading: Icon(member['is_active'] == true ? Icons.verified_user_outlined : Icons.block, color: member['is_active'] == true ? Colors.green : Colors.grey), title: Text((profile?['full_name'] ?? 'Foydalanuvchi').toString()), subtitle: Text('$label • ${profile?['phone'] ?? ''} • ${member['is_active'] == true ? 'Faol' : 'Bloklangan'}'), trailing: member['staff_role'] == 'super_admin' ? const Icon(Icons.shield) : IconButton(tooltip: 'Tahrirlash', onPressed: () => _manageStaff({...member, 'full_name': profile?['full_name'], 'phone': profile?['phone']}), icon: const Icon(Icons.edit_outlined))));
+              return Card(child: ListTile(leading: Icon(member['is_active'] == true ? Icons.verified_user_outlined : Icons.block, color: member['is_active'] == true ? Theme.of(context).colorScheme.primary : Theme.of(context).colorScheme.onSurfaceVariant), title: Text((profile?['full_name'] ?? 'Foydalanuvchi').toString()), subtitle: Text('$label • ${profile?['phone'] ?? ''} • ${member['is_active'] == true ? 'Faol' : 'Bloklangan'}'), trailing: member['staff_role'] == 'super_admin' ? const Icon(Icons.shield) : IconButton(tooltip: 'Tahrirlash', onPressed: () => _manageStaff({...member, 'full_name': profile?['full_name'], 'phone': profile?['phone']}), icon: const Icon(Icons.edit_outlined))));
             }),
           ],
           const SizedBox(height: 12),
