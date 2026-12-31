@@ -103,3 +103,18 @@ Therefore, applying the existing incremental migration sequence to the empty sta
 ## Current decision
 
 The Production schema is a viable read-only reference for reconstructing the missing baseline. The schema extraction is not yet complete, and no restore SQL has been applied. Do not merge this branch or deploy any migration until the dry-run and security checks pass.
+
+
+## Follow-up read-only verification — 2026-12-31
+
+- The currently connected Supabase Production project remains active; no writes were issued.
+- The currently connected separate project **Nazar Express Security Test** is active but still has 0 public tables and 0 recorded migrations. This is a separate project from the older staging reference in earlier notes; project IDs must not be conflated.
+- Production table metadata extraction confirmed all 20 public tables have RLS enabled and captured column types, nullability, defaults, constraints, indexes, policy expressions and table triggers without selecting application rows.
+- Function ACL inspection confirmed 42 public functions, all owned by postgres; 21 have authenticated EXECUTE and all 42 have service_role EXECUTE.
+- public.handle_new_user() is SECURITY DEFINER and its live function configuration is search_path=public. This requires explicit review and a staging-only hardening test. It has not been changed.
+- The live Production function inventory does not contain public.get_order_contacts(uuid[]); PR #18's contact privacy RPC is therefore not deployed to Production according to this catalog check.
+- The Auth trigger on_auth_user_created still invokes public.handle_new_user().
+
+The duplicate migration version collision was also confirmed in the repository: both 20261221150000_restrict_direct_order_inserts.sql and 20261221150000_super_admin_order_history_soft_delete.sql use the same timestamp prefix. Do not rename either file or alter migration history until the Production ledger and all branch dependencies are reconciled.
+
+This follow-up remains read-only. It does not make the schema a restorable baseline: complete function bodies, grants, all trigger-function bodies, Auth dependencies, private schemas, and deterministic migration history still need extraction and review.
