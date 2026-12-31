@@ -1911,15 +1911,13 @@ class _CreateOrderPageState extends State<CreateOrderPage> {
         throw Exception('Og‘irlik grammda 1–100 000 oralig‘ida bo‘lishi kerak.');
       }
       const vehicleLabels = {
-        'small': 'Kichik mashina (3.5 tonnagacha)',
-        'medium': 'O‘rta mashina (3.5–15 tonna)',
-        'truck': 'Fura (15 tonnadan og‘ir)',
+        'small': 'Kichik mashina',
+        'medium': 'O‘rta mashina',
+        'truck': 'Fura',
       };
-      final vehicleInfo = [
-        'Transport turi: ${vehicleLabels[vehicleType]}',
-        'Transport turi noma’lum bo‘lgan yuklarga ruxsat: ${allowUnknownVehicle ? "Ha" : "Yo‘q"}',
-      ].join('; ');
-      final parcelInfo = '${description.text.trim()}\\n\\n[$vehicleInfo]';
+      final vehicleInfo =
+          '[Transport: ${vehicleLabels[vehicleType]}; noma’lum tur: ${allowUnknownVehicle ? "ha" : "yo‘q"}]';
+      final parcelInfo = '${description.text.trim()}\\n$vehicleInfo';
       final r = await Supabase.instance.client.rpc('create_order', params: {
         'p_pickup_address':pickup.text.trim(),
         'p_destination_address':destination.text.trim(),
@@ -2010,9 +2008,10 @@ class _CreateOrderPageState extends State<CreateOrderPage> {
                     ? null : 'Manzil kamida 5 ta belgidan iborat bo‘lsin',
                 hint: 'Masalan: Toshkent, Yunusobod 4'),
               field(description, 'Jo‘natma tavsifi',
-                Icons.inventory_2_outlined, maxLength: 500,
-                validate: (v) => (v?.trim().length ?? 0) >= 2
-                    ? null : 'Tavsif kamida 2 ta belgidan iborat bo‘lsin',
+                Icons.inventory_2_outlined, maxLength: 350,
+                validate: (v) => (v?.trim().length ?? 0) >= 2 &&
+                        (v?.trim().length ?? 0) <= 350
+                    ? null : 'Tavsif 2–350 belgi oralig‘ida bo‘lsin',
                 hint: 'Masalan: Hujjatlar, kiyim-kechak'),
               field(weight, 'Og‘irligi (gramm, ixtiyoriy)',
                 Icons.scale_outlined,
