@@ -142,8 +142,8 @@ class NazarExpressApp extends StatelessWidget {
       navigationBarTheme: NavigationBarThemeData(
         backgroundColor: Colors.white,
         indicatorColor: const Color(0xFFDDF5E4),
-        labelTextStyle: MaterialStateProperty.resolveWith((states) =>
-          TextStyle(fontSize: 12, fontWeight: states.contains(MaterialState.selected)
+        labelTextStyle: WidgetStateProperty.resolveWith((states) =>
+          TextStyle(fontSize: 12, fontWeight: states.contains(WidgetState.selected)
             ? FontWeight.w800 : FontWeight.w500)),
       ),
       dividerTheme: const DividerThemeData(color: Color(0xFFDCEBDD)),
@@ -294,7 +294,7 @@ class RoleSelectionPage extends StatelessWidget {
             Container(
               width: 64, height: 64,
               decoration: BoxDecoration(
-                color: const Color(0xFF0B8F4D).withOpacity(.12),
+                color: const Color(0xFF0B8F4D).withValues(alpha: .12),
                 borderRadius: BorderRadius.circular(18),
               ),
               child: Icon(icon, size: 34, color: const Color(0xFF0B8F4D)),
@@ -900,7 +900,7 @@ class _HomePageState extends State<HomePage> {
             child: Chip(
               avatar: Icon(
                 _connected ? Icons.cloud_done : Icons.cloud_off,
-                color: _connected ? Colors.green : Colors.orange,
+                color: _connected ? Theme.of(context).colorScheme.primary : Theme.of(context).colorScheme.tertiary,
               ),
               label: Text(_connected ? 'ONLINE' : 'ULANISH'),
             ),
@@ -1121,7 +1121,7 @@ class Dashboard extends StatelessWidget {
                 children: [
                   Row(children: [
                     Icon(connected ? Icons.cloud_done_outlined : Icons.cloud_off,
-                      color: connected ? Colors.green : Colors.orange),
+                      color: connected ? Theme.of(context).colorScheme.primary : Theme.of(context).colorScheme.tertiary),
                     const SizedBox(width: 8),
                     const Text('Tizim holati',
                       style: TextStyle(fontWeight: FontWeight.w800)),
@@ -3232,7 +3232,7 @@ class _AdminPageState extends State<AdminPage> with WidgetsBindingObserver {
             style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
           if (pending.isEmpty)
             const Card(child: ListTile(
-              leading: Icon(Icons.verified_outlined, color: Colors.green),
+              leading: Icon(Icons.verified_outlined, color: Theme.of(context).colorScheme.primary),
               title: Text('Tasdiq kutayotgan kuryer yo‘q'),
             )),
           for (final courier in pending)
