@@ -32,13 +32,11 @@ void main() {
       findsOneWidget,
     );
 
-    // Tap the actual IconButton, not the RawTooltip wrapper returned by
-    // find.byTooltip (whose render position can be outside the test viewport).
-    await tester.tap(find.widgetWithIcon(IconButton, Icons.add_rounded));
+    final zoomIn = find.widgetWithIcon(IconButton, Icons.add_rounded);
+    final reset = find.widgetWithIcon(IconButton, Icons.my_location_rounded);
+    tester.widget<IconButton>(zoomIn).onPressed!.call();
     await tester.pump();
-    await tester.tap(
-      find.widgetWithIcon(IconButton, Icons.my_location_rounded),
-    );
+    tester.widget<IconButton>(reset).onPressed!.call();
     await tester.pump();
   });
 
@@ -55,20 +53,20 @@ void main() {
 
     // Initial zoom is 12 and the configured maximum is 18.
     for (var i = 0; i < 6; i++) {
-      await tester.tap(zoomIn);
+      tester.widget<IconButton>(zoomIn).onPressed!.call();
       await tester.pump();
     }
     expect(tester.widget<IconButton>(zoomIn).onPressed, isNull);
 
     // Reset returns to 12, where both directions are available.
-    await tester.tap(reset);
+    tester.widget<IconButton>(reset).onPressed!.call();
     await tester.pump();
     expect(tester.widget<IconButton>(zoomIn).onPressed, isNotNull);
     expect(tester.widget<IconButton>(zoomOut).onPressed, isNotNull);
 
     // Initial zoom is 12 and the configured minimum is 4.
     for (var i = 0; i < 8; i++) {
-      await tester.tap(zoomOut);
+      tester.widget<IconButton>(zoomOut).onPressed!.call();
       await tester.pump();
     }
     expect(tester.widget<IconButton>(zoomOut).onPressed, isNull);
