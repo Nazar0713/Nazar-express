@@ -2660,7 +2660,13 @@ class _AdminPageState extends State<AdminPage> with WidgetsBindingObserver {
     }
     if (!mounted) return;
 
-    String? selectedCourier = order['courier_id']?.toString();
+    final assignableCouriers = _couriers
+        .where((courier) => courier['courier_review'] != 'rejected')
+        .toList();
+    final currentCourierId = order['courier_id']?.toString();
+    String? selectedCourier = assignableCouriers.any(
+      (courier) => courier['id'].toString() == currentCourierId,
+    ) ? currentCourierId : null;
     final note = TextEditingController();
     final currentStatus = (order['status'] ?? '').toString();
     final canManage = _canManageOrders && (currentStatus == 'pending' || currentStatus == 'assigned');
@@ -2731,7 +2737,7 @@ class _AdminPageState extends State<AdminPage> with WidgetsBindingObserver {
                       value: selectedCourier,
                       isExpanded: true,
                       decoration: const InputDecoration(labelText: 'Kuryerni tanlang'),
-                      items: _couriers.map((courier) => DropdownMenuItem<String>(
+                      items: assignableCouriers.map((courier) => DropdownMenuItem<String>(
                         value: courier['id'].toString(),
                         child: Text((courier['full_name'] ?? 'Kuryer').toString()),
                       )).toList(),
