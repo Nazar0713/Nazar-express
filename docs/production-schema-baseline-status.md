@@ -1,0 +1,73 @@
+# Production schema baseline — extraction status
+
+Date: 2026-12-31
+Source: read-only catalog inspection of Supabase project `gngzbkqmgmouelsvtjqo`.
+Scope: schema metadata and definitions only. No customer/order rows, credentials, Vault values, or secret contents are included.
+
+## Verified live public-schema inventory
+
+- 20 ordinary public tables; all 20 have row-level security enabled.
+- 3 public enum types:
+  - `app_role`: customer, courier, admin
+  - `courier_review_status`: pending, approved, rejected
+  - `order_status`: pending, assigned, picked_up, in_transit, awaiting_confirmation, completed, cancelled, failed
+- 42 public functions.
+- 8 non-internal public triggers:
+  - orders: courier notification trigger and Telegram outbox insert/update triggers
+  - service_cities: admin audit and active-region validation
+  - service_regions: disable child cities and admin audit
+  - tariffs: admin audit
+- 21 public RLS policies.
+- 58 Production migration-ledger entries.
+- The live schema includes 3 sequences for identity columns.
+
+## Table definitions extracted
+
+Column names, PostgreSQL types, nullability, identity attributes, and default expressions have been read from the live catalog. The following 20 public tables were confirmed:
+
+`admin_audit_logs`, `admin_memberships`, `ai_agents`, `ai_messages`, `ai_task_results`, `ai_tasks`, `delivery_codes`, `notifications`, `order_contacts`, `order_events`, `orders`, `profiles`, `service_cities`, `service_regions`, `tariffs`, `telegram_bot_sessions`, `telegram_chat_links`, `telegram_link_tokens`, `telegram_message_outbox`, `telegram_processed_updates`.
+
+Constraint definitions, index definitions, RLS expressions, and trigger definitions have also been extracted. This is metadata only; no table data was exported.
+
+## Repository history reconciliation
+
+The GitHub `main` branch and the audit branch `backend/production-schema-catalog` each contain 43 migration files. Comparing filename suffixes with the Production migration ledger names yields:
+
+- 39 ledger names matched to repository files.
+- 19 Production ledger entries have no same-named repository file.
+- 5 repository files have suffixes not represented in the Production ledger.
+- Duplicate timestamp prefixes exist:
+  - `20261221150000` is used by two migration files.
+  - `20261221160000` is used by two migration files.
+
+These are migration-history reconciliation gaps, not proof that the underlying SQL effects are missing. The Production schema already contains the current effects of some of those migrations. Do not rename migration files or alter `supabase_migrations.schema_migrations` until the original SQL and deployment history are traced.
+
+## Important differences from Draft PR #53
+
+The live Production `profiles` table does not contain `requires_delivery_code`.
+The live Production `delivery_codes` table does not contain `hash_version`.
+Therefore PR #53's preference and HMAC migrations are not deployed to Production. The live delivery confirmation function still uses the legacy SHA-256 flow and the no-code compatibility path remains active.
+
+PR #53 also still has a plaintext code in `notifications.body`; its separate review document describes the exposure but the migration patch does not yet implement encrypted customer-only code retrieval. Do not deploy this draft.
+
+## Baseline readiness
+
+**Status: extraction in progress — not yet a restorable baseline.**
+
+The table-column DDL, constraints, indexes, policies, enums, and trigger definitions have been captured as separate catalog outputs. A complete executable baseline is not being published yet because:
+
+1. All 42 function bodies and their exact grants must be captured in bounded batches and assembled without truncation.
+2. Function dependencies and creation order must be resolved, including auth trigger dependencies and helper functions.
+3. Sequences, identity ownership, table grants, function grants, schema privileges, and default privileges must be reconciled.
+4. Extension prerequisites and Supabase-managed schemas (auth, storage, realtime, vault, extensions, cron/net where required) must be accounted for. A baseline must not attempt to recreate Supabase-managed internals blindly.
+5. The clean baseline must be restored in an isolated disposable database and compared against the Production catalog before it is considered usable.
+
+The separate project named “Nazar Express Security Test” was previously confirmed to have zero public tables and zero migrations. It is not being modified in this phase.
+
+## Safety
+
+- No Production DDL/DML was executed.
+- No Security Test database migration was applied.
+- No branch was merged or reset.
+- No customer data, authentication secrets, or Vault secret values were exported.
+- This document is a recovery inventory, not an approved restore script.
