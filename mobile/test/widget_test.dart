@@ -39,6 +39,40 @@ void main() {
     );
     await tester.pump();
   });
+
+  testWidgets('map zoom controls stop at their configured limits',
+      (WidgetTester tester) async {
+    await tester.pumpWidget(
+      const MaterialApp(home: MapPage()),
+    );
+    await tester.pump();
+
+    final zoomIn = find.byTooltip('Kattalashtirish');
+    final zoomOut = find.byTooltip('Kichraytirish');
+
+    // Initial zoom is 12 and the configured maximum is 18.
+    for (var i = 0; i < 6; i++) {
+      await tester.tap(zoomIn);
+      await tester.pump();
+    }
+    expect(tester.widget<IconButton>(zoomIn).onPressed, isNull);
+
+    // Reset returns to 12, where both directions are available.
+    await tester.tap(
+      find.byTooltip('Xaritani boshlang‘ich holatga qaytarish'),
+    );
+    await tester.pump();
+    expect(tester.widget<IconButton>(zoomIn).onPressed, isNotNull);
+    expect(tester.widget<IconButton>(zoomOut).onPressed, isNotNull);
+
+    // Initial zoom is 12 and the configured minimum is 4.
+    for (var i = 0; i < 8; i++) {
+      await tester.tap(zoomOut);
+      await tester.pump();
+    }
+    expect(tester.widget<IconButton>(zoomOut).onPressed, isNull);
+  });
+
   test('theme selection updates the app and persists the preference',
       () async {
     SharedPreferences.setMockInitialValues({});
