@@ -10,6 +10,7 @@ on:
   push:
     branches:
       - main
+      - 'design/green-brand-rollout'
     paths:
       - 'mobile/**'
       - '.github/workflows/flutter-checks.yml'
@@ -46,3 +47,15 @@ jobs:
       - name: Run Flutter tests
         working-directory: mobile
         run: flutter test
+
+      - name: Build Android debug APK
+        working-directory: mobile
+        run: flutter build apk --debug
+
+      - name: Upload Android debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: nazar-express-android-debug
+          path: mobile/build/app/outputs/flutter-apk/app-debug.apk
+          if-no-files-found: error
+          retention-days: 7
