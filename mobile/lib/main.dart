@@ -1791,14 +1791,14 @@ class _CreateOrderPageState extends State<CreateOrderPage> {
         hintText: hint,
         prefixIcon: Icon(icon, color: const Color(0xFF0B8F4D)),
         filled: true,
-        fillColor: const Color(0xFFF8FAFE),
+        fillColor: const Color(0xFFF8FCF8),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(14),
-          borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+          borderSide: const BorderSide(color: Color(0xFFD5E6D8)),
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(14),
-          borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+          borderSide: const BorderSide(color: Color(0xFFD5E6D8)),
         ),
       ),
     ),
@@ -1997,7 +1997,7 @@ class _CreateOrderPageState extends State<CreateOrderPage> {
               Expanded(child: Text(
                 'Buyurtma ma’lumotlari xavfsiz saqlanadi. '
                 'Kuzatuv raqami buyurtma yaratilgach beriladi.',
-                style: TextStyle(fontSize: 12, color: Color(0xFF263B5C)),
+                style: TextStyle(fontSize: 12, color: Color(0xFF31533A)),
               )),
             ]),
           ),
