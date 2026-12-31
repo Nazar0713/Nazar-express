@@ -2740,9 +2740,21 @@ class _AdminPageState extends State<AdminPage> with WidgetsBindingObserver {
                         border: OutlineInputBorder(),
                       ),
                     ),
-                  ] else
+                  ] else ...[
                     Text(_canManageOrders ? 'Bu buyurtma yakuniy holatda. O‘zgartirish mumkin emas.' : 'Sizda buyurtmani o‘zgartirish vakolati yo‘q. Tafsilotlar faqat ko‘rish uchun.',
                       style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
+                    if (_staffRole == 'super_admin') ...[
+                      const SizedBox(height: 10),
+                      TextField(
+                        controller: note,
+                        maxLength: 300,
+                        decoration: const InputDecoration(
+                          labelText: 'O‘chirish sababi (ixtiyoriy)',
+                          border: OutlineInputBorder(),
+                        ),
+                      ),
+                    ],
+                  ],
                 ],
               ),
             ),
