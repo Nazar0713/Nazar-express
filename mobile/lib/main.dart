@@ -2186,7 +2186,13 @@ class _ProfilePageState extends State<ProfilePage> {
     if (_busy) return;
     setState(() => _busy = true);
     try {
-      await _db.rpc('set_courier_availability', params: {'p_available': value});
+      final result = await _db.rpc(
+        'set_courier_availability',
+        params: {'p_available': value},
+      );
+      if (result is! Map || result['success'] != true) {
+        throw Exception('Kuryer faolligi server tomonidan tasdiqlanmadi.');
+      }
       if (mounted) setState(() => _available = value);
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(
         content: Text(value
