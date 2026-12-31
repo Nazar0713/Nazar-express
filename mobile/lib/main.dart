@@ -1219,6 +1219,7 @@ class _OrdersPageState extends State<OrdersPage> {
   String? error;
   String role = 'customer';
   bool courierRegistered = false;
+  String vehicleFilter = 'all';
   List<Map<String, dynamic>> orders = [];
   Map<String, Map<String, dynamic>> contacts = {};
   Map<String, List<Map<String, dynamic>>> events = {};
@@ -1226,6 +1227,19 @@ class _OrdersPageState extends State<OrdersPage> {
   bool _loadingRequest = false;
   SupabaseClient get db => Supabase.instance.client;
   bool get isCourier => courierRegistered && widget.courierMode.value;
+
+  List<Map<String, dynamic>> get visibleOrders {
+    if (!isCourier || vehicleFilter == 'all') return orders;
+    const labels = {
+      'small': 'Transport: Kichik mashina',
+      'medium': 'Transport: O‘rta mashina',
+      'truck': 'Transport: Fura',
+    };
+    final label = labels[vehicleFilter];
+    if (label == null) return orders;
+    return orders.where((order) =>
+        (order['parcel_description'] ?? '').toString().contains(label)).toList();
+  }
 
   @override
   void initState() {
@@ -1472,6 +1486,34 @@ class _OrdersPageState extends State<OrdersPage> {
       Expanded(child: Text(isCourier ? 'Buyurtmalar' : 'Mening buyurtmalarim', style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800))),
       IconButton(onPressed: loading ? null : load, tooltip: 'Yangilash', icon: const Icon(Icons.refresh)),
     ])),
+    if (isCourier)
+      Padding(
+        padding: const EdgeInsets.fromLTRB(14, 0, 14, 8),
+        child: Row(children: [
+          const Icon(Icons.filter_alt_outlined, size: 20),
+          const SizedBox(width: 8),
+          const Text('Mashina turi:',
+              style: TextStyle(fontWeight: FontWeight.w700)),
+          const SizedBox(width: 8),
+          Expanded(
+            child: DropdownButtonFormField<String>(
+              initialValue: vehicleFilter,
+              isExpanded: true,
+              decoration: const InputDecoration(
+                isDense: true,
+                contentPadding: EdgeInsets.symmetric(horizontal: 10, vertical: 9),
+              ),
+              items: const [
+                DropdownMenuItem(value: 'all', child: Text('Barchasi')),
+                DropdownMenuItem(value: 'small', child: Text('Kichik mashina')),
+                DropdownMenuItem(value: 'medium', child: Text('O‘rta mashina')),
+                DropdownMenuItem(value: 'truck', child: Text('Fura')),
+              ],
+              onChanged: (value) => setState(() => vehicleFilter = value ?? 'all'),
+            ),
+          ),
+        ]),
+      ),
     if (!isCourier && role != 'admin')
       Padding(
         padding: const EdgeInsets.fromLTRB(14, 0, 14, 10),
@@ -1491,11 +1533,11 @@ class _OrdersPageState extends State<OrdersPage> {
       ),
     Expanded(child: loading ? const Center(child: CircularProgressIndicator())
       : error != null ? Center(child: Padding(padding: const EdgeInsets.all(20), child: Text('Yuklash xatosi: ' + error!, textAlign: TextAlign.center)))
-      : orders.isEmpty ? Center(child: Text(isCourier ? 'Ochiq buyurtmalar hozircha yo‘q.' : 'Buyurtmalar yo‘q. Yangi tugmasini bosing.', textAlign: TextAlign.center))
+      : visibleOrders.isEmpty ? Center(child: Text(isCourier ? (vehicleFilter == 'all' ? 'Ochiq buyurtmalar hozircha yo‘q.' : 'Tanlangan transport turiga mos buyurtma topilmadi.') : 'Buyurtmalar yo‘q. Yangi tugmasini bosing.', textAlign: TextAlign.center))
       : RefreshIndicator(onRefresh: load, child: ListView.builder(
-        padding: const EdgeInsets.all(12), itemCount: orders.length,
+        padding: const EdgeInsets.all(12), itemCount: visibleOrders.length,
         itemBuilder: (context, i) {
-          final o = orders[i]; final id = o['id'] as String;
+          final o = visibleOrders[i]; final id = o['id'] as String;
           final c = contacts[id]; final s = (o['status'] ?? '').toString();
           final open = s == 'pending' && o['courier_id'] == null;
           return Card(child: Padding(padding: const EdgeInsets.all(14), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
