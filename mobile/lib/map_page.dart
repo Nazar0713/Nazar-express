@@ -18,7 +18,7 @@ class _MapPageState extends State<MapPage> {
   double _zoom = _initialZoom;
 
   void _changeZoom(double delta) {
-    final nextZoom = (_zoom + delta).clamp(4.0, 18.0);
+    final nextZoom = (_zoom + delta).clamp(4.0, 18.0).toDouble();
     setState(() => _zoom = nextZoom);
     _mapController.move(_qarshi, nextZoom);
   }
