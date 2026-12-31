@@ -118,3 +118,31 @@ The Production schema is a viable read-only reference for reconstructing the mis
 The duplicate migration version collision was also confirmed in the repository: both 20261221150000_restrict_direct_order_inserts.sql and 20261221150000_super_admin_order_history_soft_delete.sql use the same timestamp prefix. Do not rename either file or alter migration history until the Production ledger and all branch dependencies are reconciled.
 
 This follow-up remains read-only. It does not make the schema a restorable baseline: complete function bodies, grants, all trigger-function bodies, Auth dependencies, private schemas, and deterministic migration history still need extraction and review.
+
+## Follow-up security and migration reconciliation — 2026-12-31
+
+### Live SECURITY DEFINER review
+
+A fresh Supabase security lint check returned:
+- 21 warnings for public SECURITY DEFINER functions executable by authenticated.
+- 0 of the 42 public SECURITY DEFINER functions are executable by anon.
+- All 42 public functions are executable by service_role.
+- The 21 authenticated-callable functions include both intended user RPCs and administrative RPCs. This warning must not be "fixed" by blanket revocation: each function must be mapped to an app call site and tested with customer, courier, operator, admin and super_admin roles. Administrative functions already contain role checks, but the full authorization matrix still needs negative tests.
+- Most public SECURITY DEFINER functions have an empty pinned search_path. public.handle_new_user() remains the exception with search_path=public and is invoked by auth.users trigger on_auth_user_created. Review and test a hardened search_path using fully qualified names before any deployment.
+- Public triggers are present on orders, service_cities, service_regions and tariffs. Trigger bodies and their caller/privilege effects remain part of the restore validation.
+
+### Delivery confirmation compatibility risk
+
+The live Production public.advance_delivery_status() currently accepts awaiting_confirmation and maps that legacy request to completed without checking a receiver code. The live public.confirm_delivery_code(uuid,text) exists but its EXECUTE privilege is not granted to authenticated; it is service_role-only. This is consistent with a temporary compatibility mode, but it means receiver-code confirmation is not the active client completion path in the live catalog. The historical migrations in the repository show repeated toggles between no-code completion and code-based confirmation. Do not re-enable code enforcement or revoke the legacy path until the mobile app version and customer/receiver confirmation UX are verified end-to-end.
+
+### Migration history reconciliation
+
+The live Supabase migration ledger contains 58 entries. Repository migration filenames must be compared by their 14-digit version prefixes, not by descriptive names. The repository contains a duplicate timestamp prefix for:
+- 20261221150000_restrict_direct_order_inserts.sql
+- 20261221150000_super_admin_order_history_soft_delete.sql
+
+The database ledger instead records two soft-delete-related entries at versions 20261221112222 and 20261221112306, while the repository filenames currently use the duplicated 20261221150000 prefix. This is a concrete ledger/repository naming and ordering mismatch. Do not rename files, insert migration-history rows, or run a repair migration until all 58 ledger entries and repository files have been reconciled and a clean disposable restore has passed.
+
+### Current gate
+
+No Production or Security Test database writes were performed in this follow-up. The next implementation gate is to finish a full migration-ledger/file reconciliation and produce a reviewable schema baseline. The current evidence is not sufficient to apply migrations to the empty Security Test project safely.
