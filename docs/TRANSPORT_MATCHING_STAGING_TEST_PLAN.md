@@ -13,8 +13,8 @@ The customer order RPC records `required_vehicle_type` and the unknown-vehicle p
 
 ## Compatibility and limits
 
-- Existing orders retain `required_vehicle_type = NULL`; they can be accepted only when `allow_unknown_vehicle = true`.
-- Existing courier profiles retain `courier_vehicle_type = NULL`; they cannot accept typed orders until they select a transport.
+- `allow_unknown_vehicle` means a courier whose `courier_vehicle_type` is not set may accept the order. The preference is checked by the server, including for newly created typed orders.
+- A courier with a known category must match `required_vehicle_type` when the order specifies one. When the order category is NULL, any known courier category is eligible; an unknown-category courier still requires `allow_unknown_vehicle = true`.
 - The existing `create_order` function remains the source of customer/profile validation, contact creation, tracking code and delivery code generation. The new wrapper calls it, then adds structured transport fields.
 - Existing database weight limit remains 100,000 grams (100 kg). Pedestrian and scooter caps are additionally checked server-side at 20 kg and 50 kg.
 - Medium/Fura loads above 100 kg remain unsupported until a separately reviewed weight-contract migration is prepared.
@@ -38,9 +38,12 @@ Use a restored, dedicated staging database only. Do not apply this migration to 
 12. A registered dual-role customer/courier is not incorrectly rejected just because `profiles.role` remains `customer`.
 13. An ordinary customer without `courier_enabled` cannot accept orders.
 14. Two couriers racing to accept one order cannot both succeed.
-15. Unknown-category order follows the `allow_unknown_vehicle` preference.
-16. Customer, courier and admin RLS visibility remains unchanged.
-17. Delivery status, contact privacy, notifications and event creation still work after acceptance.
+15. A courier with no saved transport is rejected when `allow_unknown_vehicle = false`, and can accept when it is true.
+16. A known courier with a different category is rejected even when `allow_unknown_vehicle = true`.
+17. A known courier can accept an order whose `required_vehicle_type` is NULL.
+18. Customer, courier and admin RLS visibility remains unchanged.
+19. Delivery status, contact privacy, notifications and event creation still work after acceptance.
+
 
 ## Rollout gates
 
