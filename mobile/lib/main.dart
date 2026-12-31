@@ -1232,20 +1232,11 @@ class _OrdersPageState extends State<OrdersPage> {
     if (!isCourier || vehicleFilter == 'all') return orders;
     if (vehicleFilter == 'unknown') {
       return orders.where((order) =>
-          (order['parcel_description'] ?? '').toString()
-              .contains('noma’lum tur: ha')).toList();
+          order['required_vehicle_type'] == null &&
+          order['allow_unknown_vehicle'] == true).toList();
     }
-    const labels = {
-      'walking': 'Transport: Piyoda',
-      'scooter': 'Transport: Skuter',
-      'small': 'Transport: Kichik mashina',
-      'medium': 'Transport: O‘rta mashina',
-      'truck': 'Transport: Fura',
-    };
-    final label = labels[vehicleFilter];
-    if (label == null) return orders;
     return orders.where((order) =>
-        (order['parcel_description'] ?? '').toString().contains(label)).toList();
+        order['required_vehicle_type'] == vehicleFilter).toList();
   }
 
   @override
@@ -1310,7 +1301,7 @@ class _OrdersPageState extends State<OrdersPage> {
       // Filtrlashni serverda bajaramiz: aks holda so‘nggi 100 ta
       // global buyurtma ichida foydalanuvchining buyurtmalari qolib ketishi mumkin.
       final select = db.from('orders').select(
-        'id, tracking_code, customer_id, courier_id, pickup_address, destination_address, parcel_description, status, created_at');
+        'id, tracking_code, customer_id, courier_id, pickup_address, destination_address, parcel_description, required_vehicle_type, allow_unknown_vehicle, status, created_at');
       final dynamic filteredQuery = isCourier
           ? select.or('courier_id.eq.$uid,and(status.eq.pending,courier_id.is.null)')
           : select.eq('customer_id', uid);
@@ -1979,7 +1970,7 @@ class _CreateOrderPageState extends State<CreateOrderPage> {
       final vehicleInfo =
           '[Transport: ${vehicleLabels[vehicleType]}; noma’lum tur: ${allowUnknownVehicle ? "ha" : "yo‘q"}]';
       final parcelInfo = '${description.text.trim()}\\n$vehicleInfo';
-      final r = await Supabase.instance.client.rpc('create_order', params: {
+      final r = await Supabase.instance.client.rpc('create_order_with_transport', params: {
         'p_pickup_address':pickup.text.trim(),
         'p_destination_address':destination.text.trim(),
         'p_parcel_description':parcelInfo,
@@ -1988,6 +1979,8 @@ class _CreateOrderPageState extends State<CreateOrderPage> {
         'p_recipient_name':recipient.text.trim(),
         'p_recipient_phone':recipientPhone.text.trim(),
         'p_weight_grams':grams,
+        'p_vehicle_type':vehicleType,
+        'p_allow_unknown_vehicle':allowUnknownVehicle,
       });
       final data = Map<String, dynamic>.from(r as Map);
       if (data['success'] != true) throw Exception('Buyurtma yaratilmadi');
@@ -2279,6 +2272,7 @@ class _ProfilePageState extends State<ProfilePage> {
   bool _hasCourier = false;
   String _role = 'customer';
   String _review = 'pending';
+  String? _courierVehicleType;
   String? _error;
   SupabaseClient get _db => Supabase.instance.client;
 
@@ -2302,13 +2296,14 @@ class _ProfilePageState extends State<ProfilePage> {
     try {
       final uid = _db.auth.currentUser!.id;
       final p = await _db.from('profiles')
-          .select('role, courier_enabled, full_name, phone, city, courier_review, is_available')
+          .select('role, courier_enabled, full_name, phone, city, courier_review, is_available, courier_vehicle_type')
           .eq('id', uid).single();
       if (!mounted) return;
       setState(() {
         _role = (p['role'] ?? 'customer').toString();
         _review = (p['courier_review'] ?? 'pending').toString();
         _available = p['is_available'] == true;
+        _courierVehicleType = p['courier_vehicle_type'] as String?;
         _name.text = (p['full_name'] ?? '').toString();
         _phone.text = (p['phone'] ?? '').toString();
         _city.text = (p['city'] ?? '').toString();
@@ -2399,6 +2394,33 @@ class _ProfilePageState extends State<ProfilePage> {
     } catch (e) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('Ro‘yxatdan o‘tish xatosi: $e')));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _setCourierVehicle(String? value) async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    try {
+      final result = await _db.rpc('set_my_courier_vehicle', params: {
+        'p_vehicle_type': value,
+      });
+      if (result is! Map || result['success'] != true) {
+        throw Exception('Transport turi saqlanmadi');
+      }
+      if (mounted) {
+        setState(() => _courierVehicleType = value);
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Kuryer transporti saqlandi.')),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Transportni saqlash xatosi: $e')),
+        );
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -2589,6 +2611,26 @@ class _ProfilePageState extends State<ProfilePage> {
               Text('Ko‘rib chiqish holati: ' + (_review == 'approved' ? 'Tasdiqlangan' : _review == 'rejected' ? 'Rad etilgan' : 'Kutilmoqda')),
               const SizedBox(height: 6),
               const Text('Ochiq buyurtmalarni ko‘rish va qabul qilish uchun faol holatni yoqing. Administrator tasdig‘i kutilayotgan bo‘lsa ham faol kuryer buyurtmalarni ko‘ra oladi.'),
+              DropdownButtonFormField<String>(
+                value: _courierVehicleType ?? '',
+                decoration: const InputDecoration(
+                  labelText: 'Mening transportim',
+                  prefixIcon: Icon(Icons.local_shipping_outlined),
+                ),
+                items: const [
+                  DropdownMenuItem(value: '', child: Text('Transportni tanlang')),
+                  DropdownMenuItem(value: 'walking', child: Text('Piyoda')),
+                  DropdownMenuItem(value: 'scooter', child: Text('Skuter')),
+                  DropdownMenuItem(value: 'small', child: Text('Kichik mashina')),
+                  DropdownMenuItem(value: 'medium', child: Text('O‘rta mashina')),
+                  DropdownMenuItem(value: 'truck', child: Text('Fura')),
+                ],
+                onChanged: _busy
+                    ? null
+                    : (value) => _setCourierVehicle(
+                        value == null || value.isEmpty ? null : value),
+              ),
+              const SizedBox(height: 8),
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
                 title: const Text('Kuryer faol'),
