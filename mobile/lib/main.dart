@@ -1663,6 +1663,7 @@ class _NotificationsPageState extends State<NotificationsPage> {
 
   @override
   Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
     final unread = _items.where((item) => item['is_read'] != true).length;
     return Column(
       children: [
@@ -1724,11 +1725,11 @@ class _NotificationsPageState extends State<NotificationsPage> {
                       final item = _items[index];
                       final read = item['is_read'] == true;
                       return Card(
-                        color: read ? null : const Color(0xFFE5F6E9),
+                        color: read ? null : colors.secondaryContainer,
                         child: ListTile(
                           leading: Icon(
                             read ? Icons.notifications_none : Icons.notifications_active,
-                            color: read ? Colors.black54 : const Color(0xFF0B8F4D)),
+                            color: read ? colors.onSurfaceVariant : colors.primary),
                           title: Text((item['title'] ?? 'Xabar').toString(),
                             style: TextStyle(fontWeight:
                               read ? FontWeight.w500 : FontWeight.w800)),
@@ -1740,7 +1741,7 @@ class _NotificationsPageState extends State<NotificationsPage> {
                               const SizedBox(height: 6),
                               Text(_dateLabel(item['created_at']),
                                 style: const TextStyle(fontSize: 11,
-                                  color: Colors.black54)),
+                                  color: colors.onSurfaceVariant)),
                             ],
                           ),
                           trailing: read ? null : const Icon(
@@ -1798,7 +1799,6 @@ class _CreateOrderPageState extends State<CreateOrderPage> {
         hintText: hint,
         prefixIcon: Icon(icon, color: const Color(0xFF0B8F4D)),
         filled: true,
-        fillColor: const Color(0xFFF8FCF8),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(14),
           borderSide: const BorderSide(color: Color(0xFFD5E6D8)),
@@ -1836,8 +1836,8 @@ class _CreateOrderPageState extends State<CreateOrderPage> {
                 Text(title, style: const TextStyle(
                   fontSize: 17, fontWeight: FontWeight.w800)),
                 const SizedBox(height: 2),
-                Text(subtitle, style: const TextStyle(
-                  color: Colors.black54, fontSize: 12)),
+                Text(subtitle, style: TextStyle(
+                  color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 12)),
               ],
             )),
           ]),
