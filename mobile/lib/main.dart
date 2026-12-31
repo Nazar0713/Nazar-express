@@ -72,19 +72,19 @@ class NazarExpressApp extends StatelessWidget {
 
   ThemeData _lightTheme() {
     final scheme = ColorScheme.fromSeed(
-      seedColor: const Color(0xFF1A73E8),
+      seedColor: const Color(0xFF0B8F4D),
       brightness: Brightness.light,
     ).copyWith(
-      primary: const Color(0xFF1A73E8),
-      secondary: const Color(0xFFF36C21),
+      primary: const Color(0xFF0B8F4D),
+      secondary: const Color(0xFF78D64B),
       surface: Colors.white,
     );
     return ThemeData(
       colorScheme: scheme,
-      scaffoldBackgroundColor: const Color(0xFFF7F8FC),
+      scaffoldBackgroundColor: const Color(0xFFF4FAF5),
       appBarTheme: const AppBarTheme(
         backgroundColor: Colors.white,
-        foregroundColor: Color(0xFF0B2454),
+        foregroundColor: Color(0xFF063B1F),
         elevation: 0,
         centerTitle: false,
       ),
@@ -103,50 +103,50 @@ class NazarExpressApp extends StatelessWidget {
 
   ThemeData _darkTheme() {
     final scheme = ColorScheme.fromSeed(
-      seedColor: const Color(0xFF1A73E8),
+      seedColor: const Color(0xFF0B8F4D),
       brightness: Brightness.dark,
     ).copyWith(
-      primary: const Color(0xFF78AEFF),
-      secondary: const Color(0xFFFFA56E),
-      surface: const Color(0xFF171D2A),
+      primary: const Color(0xFF6EE7A0),
+      secondary: const Color(0xFFA7F36A),
+      surface: const Color(0xFF0B2414),
     );
     return ThemeData(
       brightness: Brightness.dark,
       colorScheme: scheme,
-      scaffoldBackgroundColor: const Color(0xFF101522),
+      scaffoldBackgroundColor: const Color(0xFF06170D),
       appBarTheme: const AppBarTheme(
-        backgroundColor: Color(0xFF171D2A),
+        backgroundColor: Color(0xFF0B2414),
         foregroundColor: Color(0xFFF4F7FC),
         elevation: 0,
         centerTitle: false,
       ),
       cardTheme: CardThemeData(
-        color: const Color(0xFF171D2A),
+        color: const Color(0xFF0B2414),
         elevation: 1.5,
         shadowColor: Colors.black26,
         shape: RoundedRectangleBorder(
           borderRadius: const BorderRadius.all(Radius.circular(20)),
-          side: const BorderSide(color: Color(0xFF303A4D)),
+          side: const BorderSide(color: Color(0xFF25402D)),
         ),
       ),
       dialogTheme: const DialogThemeData(
-        backgroundColor: Color(0xFF171D2A),
+        backgroundColor: Color(0xFF0B2414),
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
-        fillColor: const Color(0xFF202A3A),
-        labelStyle: const TextStyle(color: Color(0xFFB8C5D8)),
-        hintStyle: const TextStyle(color: Color(0xFF91A0B5)),
+        fillColor: const Color(0xFF102E1C),
+        labelStyle: const TextStyle(color: Color(0xFFC3D8C9)),
+        hintStyle: const TextStyle(color: Color(0xFF8EAA96)),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(14),
-          borderSide: const BorderSide(color: Color(0xFF3B4960)),
+          borderSide: const BorderSide(color: Color(0xFF2A4A34)),
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(14),
-          borderSide: const BorderSide(color: Color(0xFF3B4960)),
+          borderSide: const BorderSide(color: Color(0xFF2A4A34)),
         ),
       ),
-      dividerTheme: const DividerThemeData(color: Color(0xFF303A4D)),
+      dividerTheme: const DividerThemeData(color: Color(0xFF25402D)),
       useMaterial3: true,
     );
   }
@@ -221,10 +221,10 @@ class RoleSelectionPage extends StatelessWidget {
             Container(
               width: 64, height: 64,
               decoration: BoxDecoration(
-                color: const Color(0xFF1A73E8).withOpacity(.12),
+                color: const Color(0xFF0B8F4D).withOpacity(.12),
                 borderRadius: BorderRadius.circular(18),
               ),
-              child: Icon(icon, size: 34, color: const Color(0xFF1A73E8)),
+              child: Icon(icon, size: 34, color: const Color(0xFF0B8F4D)),
             ),
             const SizedBox(width: 18),
             Expanded(child: Column(
@@ -973,10 +973,10 @@ class Dashboard extends StatelessWidget {
           Container(
             padding: const EdgeInsets.all(20),
             decoration: BoxDecoration(
-              color: const Color(0xFF0B2454),
+              color: const Color(0xFF063B1F),
               borderRadius: BorderRadius.circular(24),
               gradient: const LinearGradient(
-                colors: [Color(0xFF0B2454), Color(0xFF1769D2)],
+                colors: [Color(0xFF063B1F), Color(0xFF1769D2)],
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
               ),
@@ -1004,7 +1004,7 @@ class Dashboard extends StatelessWidget {
                   onPressed: isCourier ? onOpenOrders : onCreateOrder,
                   style: FilledButton.styleFrom(
                     backgroundColor: Colors.white,
-                    foregroundColor: const Color(0xFF0B2454),
+                    foregroundColor: const Color(0xFF063B1F),
                   ),
                   child: Text(isCourier ? 'Buyurtmalarni ko‘rish' : 'Buyurtma berish'),
                 ),
@@ -1828,7 +1828,7 @@ class _CreateOrderPageState extends State<CreateOrderPage> {
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(22),
               gradient: const LinearGradient(
-                colors: [Color(0xFF0B2454), Color(0xFF1769D2)],
+                colors: [Color(0xFF063B1F), Color(0xFF1769D2)],
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
               ),
@@ -2270,7 +2270,7 @@ class _ProfilePageState extends State<ProfilePage> {
           const SizedBox(height: 14),
           const Card(
             child: ListTile(
-              leading: Icon(Icons.shopping_bag_outlined, color: Color(0xFF1A73E8)),
+              leading: Icon(Icons.shopping_bag_outlined, color: Color(0xFF0B8F4D)),
               title: Text('Mijoz rejimi'),
               subtitle: Text('Buyurtma berish va jo‘natmalaringizni kuzatish uchun Buyurtmalar bo‘limiga o‘ting.'),
             ),
