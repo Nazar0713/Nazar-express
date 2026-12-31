@@ -762,7 +762,7 @@ class _AuthPageState extends State<AuthPage> {
                       ),
                     ],
                     const SizedBox(height: 18),
-                    const Text(
+                    Text(
                       'Hozircha email va parol orqali kirish ishlatiladi. '
                       'Telefon OTP keyinchalik haqiqiy SMS provayder ulangach '
                       'faollashtiriladi.',
@@ -1701,8 +1701,8 @@ class _NotificationsPageState extends State<NotificationsPage> {
                   padding: const EdgeInsets.all(20),
                   child: Text('Xabarlarni yuklash xatosi: $_error')))
               : _items.isEmpty
-                ? const Center(child: Padding(
-                    padding: EdgeInsets.all(24),
+                ? Center(child: Padding(
+                    padding: const EdgeInsets.all(24),
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
