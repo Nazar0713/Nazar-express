@@ -147,8 +147,17 @@ BEGIN
   IF (SELECT auth.uid()) IS NULL THEN
     RAISE EXCEPTION 'Authentication required';
   END IF;
-  IF NOT public.is_approved_available_courier() THEN
-    RAISE EXCEPTION 'Courier must be approved and available to accept orders';
+  -- A customer account may also be a registered courier. Do not require
+  -- role='courier' alone: courier_enabled is the supported dual-role flag.
+  IF NOT EXISTS (
+    SELECT 1
+      FROM public.profiles p
+     WHERE p.id = (SELECT auth.uid())
+       AND (p.role = 'courier'::public.app_role OR p.courier_enabled = true)
+       AND p.courier_review = 'approved'::public.courier_review_status
+       AND p.is_available = true
+  ) THEN
+    RAISE EXCEPTION 'Courier must be registered, approved and available to accept orders';
   END IF;
 
   SELECT o.* INTO v_order
