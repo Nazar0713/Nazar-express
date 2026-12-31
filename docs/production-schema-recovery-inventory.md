@@ -186,3 +186,23 @@ Repository migration files not represented by a same-named Production ledger ent
 - `20261227180000_sync_verified_auth_phone_to_profile.sql`
 
 This comparison is name-based evidence only; it does not prove SQL equivalence. Each unmatched file/ledger item must be traced to its PR, branch history, and actual live catalog effects before constructing the canonical baseline.
+
+## Draft PR compatibility review — 2026-12-31
+
+### PR #52 — order contact RPC
+
+- PR #52 changes Flutter reads from direct `order_contacts` table SELECT to `get_order_contacts(uuid[])`.
+- The Production catalog does not currently contain this RPC, and the PR is still Draft. If the app change is shipped before the matching database migration, order contact reads will fail. Keep the app and DB rollout paired.
+- The proposed RPC returns names to order participants and masks phone numbers unless the caller is super_admin/admin. This behavior needs role-based tests on the restored staging schema.
+
+### PR #53 — four-digit customer delivery-code preference
+
+The draft introduces a per-customer preference, database enforcement trigger, redelivery invalidation and Vault-backed HMAC storage. The direction is useful, but the following are still release blockers:
+
+1. The current migration still writes the raw four-digit code into `notifications.body`. The HMAC digest does not protect this plaintext copy. The PR's own `DELIVERY_CODE_PLAINTEXT_NOTIFICATION_REVIEW.md` correctly identifies this issue, but the migration patch has not yet implemented the encrypted customer-only retrieval design.
+2. The draft's SQL parser workflow checks syntax only. It does not execute the migrations or validate Vault access, RLS, trigger behavior, RPC privileges, or end-to-end mobile flows.
+3. The HMAC migration must be tested against legacy SHA-256 rows, expiry, attempt limits, replay, missing Vault secret, and redelivery. Existing rows must not be silently reinterpreted.
+4. The app reads `requires_delivery_code` directly from `profiles`; confirm that the current profile SELECT policy/column grants permit this field and that users cannot update other users' preference.
+5. PR #53 remains Draft and its four new migrations are not present in the current Production ledger. Do not deploy them until the plaintext notification issue and staging integration tests are complete.
+
+No PR was merged, and no database was changed as part of this review.
