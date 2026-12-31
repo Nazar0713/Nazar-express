@@ -176,14 +176,15 @@ BEGIN
     FROM public.profiles p
    WHERE p.id = (SELECT auth.uid());
 
-  IF v_order.required_vehicle_type IS NOT NULL
-      AND v_courier_vehicle IS DISTINCT FROM v_order.required_vehicle_type THEN
+  -- A courier without a declared vehicle may accept only when the customer
+  -- explicitly allows couriers with an unknown vehicle category.
+  IF v_courier_vehicle IS NULL THEN
+    IF NOT coalesce(v_order.allow_unknown_vehicle, false) THEN
+      RAISE EXCEPTION 'Transport turi noma’lum kuryerlar bu buyurtmani qabul qila olmaydi';
+    END IF;
+  ELSIF v_order.required_vehicle_type IS NOT NULL
+      AND v_courier_vehicle <> v_order.required_vehicle_type THEN
     RAISE EXCEPTION 'Bu buyurtma sizning transport turingizga mos emas';
-  END IF;
-
-  IF v_order.required_vehicle_type IS NULL
-      AND NOT coalesce(v_order.allow_unknown_vehicle, false) THEN
-    RAISE EXCEPTION 'Transport turi noma’lum buyurtmalar qabul qilinmaydi';
   END IF;
 
   UPDATE public.orders
