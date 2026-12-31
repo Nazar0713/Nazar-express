@@ -103,3 +103,14 @@ These were added to the catalog snapshot as customizations only. The managed `au
 **Critical finding — broad default privileges:** the live `pg_default_acl` catalog shows that both `postgres` and `supabase_admin` have default privileges in `public` granting ALL table, sequence and function privileges to `anon`, `authenticated` and `service_role`. This applies to future objects created by those owners. Existing RLS policies do not automatically make future tables safe: a newly created table may be reachable unless RLS and explicit grants are set as part of its creation.
 
 No default privileges were changed. Do not copy these broad defaults into a new test environment without a deliberate security decision. This finding should be treated as a high-priority hardening item, but any Production change must be separately reviewed and tested first.
+
+## Secure schema-only dump workflow
+
+A manual GitHub Actions workflow was added at `.github/workflows/production-schema-dump.yml`. It:
+- runs only when manually dispatched;
+- reads the database connection URL from the `SUPABASE_DB_URL` Actions secret;
+- runs the supported Supabase CLI schema-only dump;
+- uploads the resulting SQL as a short-retention artifact (3 days);
+- does not print or commit the connection URL or schema dump to the repository.
+
+The workflow has not been dispatched because the repository secret is not visible to this integration. To enable it, add a GitHub Actions repository secret named `SUPABASE_DB_URL` using the Production database connection string, then manually run **Export Production schema-only dump**. Do not paste the database URL or password into chat or commit it to Git.
