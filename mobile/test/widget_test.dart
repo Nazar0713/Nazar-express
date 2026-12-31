@@ -74,8 +74,8 @@ void main() {
 
   testWidgets('order form exposes all five approved transport options',
       (WidgetTester tester) async {
-    await tester.view.physicalSize = const Size(1080, 2400);
-    await tester.view.devicePixelRatio = 2.0;
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 2.0;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
 
