@@ -32,10 +32,12 @@ void main() {
       findsOneWidget,
     );
 
-    await tester.tap(find.byTooltip('Kattalashtirish'));
+    // Tap the actual IconButton, not the RawTooltip wrapper returned by
+    // find.byTooltip (whose render position can be outside the test viewport).
+    await tester.tap(find.widgetWithIcon(IconButton, Icons.add_rounded));
     await tester.pump();
     await tester.tap(
-      find.byTooltip('Xaritani boshlang‘ich holatga qaytarish'),
+      find.widgetWithIcon(IconButton, Icons.my_location_rounded),
     );
     await tester.pump();
   });
@@ -47,8 +49,9 @@ void main() {
     );
     await tester.pump();
 
-    final zoomIn = find.byTooltip('Kattalashtirish');
-    final zoomOut = find.byTooltip('Kichraytirish');
+    final zoomIn = find.widgetWithIcon(IconButton, Icons.add_rounded);
+    final zoomOut = find.widgetWithIcon(IconButton, Icons.remove_rounded);
+    final reset = find.widgetWithIcon(IconButton, Icons.my_location_rounded);
 
     // Initial zoom is 12 and the configured maximum is 18.
     for (var i = 0; i < 6; i++) {
@@ -58,9 +61,7 @@ void main() {
     expect(tester.widget<IconButton>(zoomIn).onPressed, isNull);
 
     // Reset returns to 12, where both directions are available.
-    await tester.tap(
-      find.byTooltip('Xaritani boshlang‘ich holatga qaytarish'),
-    );
+    await tester.tap(reset);
     await tester.pump();
     expect(tester.widget<IconButton>(zoomIn).onPressed, isNotNull);
     expect(tester.widget<IconButton>(zoomOut).onPressed, isNotNull);
