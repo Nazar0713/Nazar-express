@@ -212,3 +212,7 @@ No PR was merged, and no database was changed as part of this review.
 The latest PR #53 commit has successful `analyze-and-test` and `parse-migrations` checks. However, inspection of the workflow shows the parser's file list includes the preference, enforcement and redelivery migrations, but omits `20261231150000_delivery_code_hmac_vault.sql`. Therefore, the green parser check does **not** establish that the HMAC/Vault migration parses. Add that fourth file to the parser workflow and rerun CI before treating SQL syntax validation as complete.
 
 PR #52's latest `analyze-and-test` check also completed successfully. This validates the Flutter change only; it does not make the absent Production RPC available. Both PRs remain Draft.
+
+### Follow-up CI correction
+
+The parser workflow on PR #53 was updated in its feature branch to include the fourth HMAC/Vault migration in both the path filter and the SQL parser file list. Commit: `a440abbe32e899cfd8b86d21db525bba382feccf`. The workflow is active, but no check run for this new commit was visible at the time of this inventory update; its syntax validation remains pending until GitHub Actions reports a completed run.
