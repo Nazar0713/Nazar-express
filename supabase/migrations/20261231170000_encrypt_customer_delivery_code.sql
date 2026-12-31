@@ -214,6 +214,65 @@ GRANT EXECUTE ON FUNCTION public.get_my_delivery_confirmation_code(uuid)
 COMMENT ON COLUMN public.delivery_codes.code_ciphertext IS
   'PGP-sym-encrypted four-digit code; decrypted only by customer-scoped RPC.';
 
+-- Preserve customer access to any still-active legacy SHA-256 code before redacting
+-- its original notification. Only migrate a candidate whose digest matches the
+-- existing delivery_codes row; never trust notification text by itself.
+WITH legacy_candidates AS (
+  SELECT DISTINCT ON (dc.order_id)
+         dc.order_id,
+         (pg_catalog.regexp_match(
+           n.body,
+           '4 xonali tasdiqlash kodi: ([0-9]{4})'
+         ))[1] AS code
+    FROM public.delivery_codes dc
+    JOIN public.notifications n
+      ON n.order_id = dc.order_id
+   WHERE dc.hash_version = 'sha256'
+     AND dc.consumed_at IS NULL
+     AND dc.expires_at > pg_catalog.now()
+     AND dc.code_ciphertext IS NULL
+     AND n.notification_type = 'delivery_confirmation'
+     AND n.body ~ '4 xonali tasdiqlash kodi: [0-9]{4}'
+     AND encode(
+           extensions.digest(
+             (pg_catalog.regexp_match(
+               n.body,
+               '4 xonali tasdiqlash kodi: ([0-9]{4})'
+             ))[1],
+             'sha256'
+           ),
+           'hex'
+         ) = dc.code_hash
+   ORDER BY dc.order_id, n.created_at DESC
+)
+UPDATE public.delivery_codes dc
+   SET code_ciphertext = extensions.pgp_sym_encrypt(lc.code, (
+     SELECT decrypted_secret
+       FROM vault.decrypted_secrets
+      WHERE name = 'nazar_delivery_code_encryption_v1'
+   ))
+  FROM legacy_candidates lc
+ WHERE dc.order_id = lc.order_id
+   AND dc.code_ciphertext IS NULL;
+
+-- Fail closed rather than redact the only customer-visible copy of any
+-- unexpired, unconsumed legacy code that could not be safely migrated.
+DO $
+BEGIN
+  IF EXISTS (
+    SELECT 1
+      FROM public.delivery_codes dc
+     WHERE dc.hash_version = 'sha256'
+       AND dc.consumed_at IS NULL
+       AND dc.expires_at > pg_catalog.now()
+       AND dc.code_ciphertext IS NULL
+  ) THEN
+    RAISE EXCEPTION
+      'Cannot redact legacy delivery-code notifications: an active legacy code could not be encrypted. Resolve the unmatched order before retrying this migration.';
+  END IF;
+END;
+$;
+
 -- Remove legacy plaintext from live notification rows. Old backups may still retain it.
 UPDATE public.notifications
    SET body = 'Kuryer buyurtmani topshirmoqda. Tasdiqlash kodini ilovada ko‘ring. Kodni faqat buyurtmani qabul qilganingizdan keyin kuryerga ayting.'
