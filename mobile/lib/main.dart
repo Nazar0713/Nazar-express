@@ -807,8 +807,6 @@ class _HomePageState extends State<HomePage> {
       if (!mounted) return;
       final isAdmin = profile['role'] == 'admin';
       setState(() {
-        _hasCourier = profile['role'] == 'courier' ||
-            profile['courier_enabled'] == true;
         // Rejim faqat tashqi kirish oynasida tanlanadi.
         if (!isAdmin && _tab > 3) _tab = 0;
       });
