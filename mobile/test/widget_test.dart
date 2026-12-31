@@ -72,6 +72,41 @@ void main() {
     expect(tester.widget<IconButton>(zoomOut).onPressed, isNull);
   });
 
+  testWidgets('order form exposes all five approved transport options',
+      (WidgetTester tester) async {
+    await tester.view.physicalSize = const Size(1080, 2400);
+    await tester.view.devicePixelRatio = 2.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(
+      const MaterialApp(home: CreateOrderPage()),
+    );
+
+    await tester.scrollUntilVisible(
+      find.text('Piyoda'),
+      260,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.text('Piyoda'), findsOneWidget);
+    expect(find.text('Skuter'), findsOneWidget);
+    expect(find.text('Kichik mashina'), findsOneWidget);
+    expect(find.text('O‘rta mashina'), findsOneWidget);
+    expect(find.text('Fura'), findsOneWidget);
+
+    await tester.tap(find.text('Skuter').first);
+    await tester.pump();
+    expect(
+      tester.widget<RadioListTile<String>>(
+        find.ancestor(
+          of: find.text('Skuter').first,
+          matching: find.byType(RadioListTile<String>),
+        ).first,
+      ).groupValue,
+      'scooter',
+    );
+  });
+
   test('theme selection updates the app and persists the preference',
       () async {
     SharedPreferences.setMockInitialValues({});
