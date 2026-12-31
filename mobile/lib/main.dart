@@ -1823,6 +1823,8 @@ class _CreateOrderPageState extends State<CreateOrderPage> {
   final description = TextEditingController(), sender = TextEditingController();
   final senderPhone = TextEditingController(), recipient = TextEditingController();
   final recipientPhone = TextEditingController(), weight = TextEditingController();
+  String vehicleType = 'small';
+  bool allowUnknownVehicle = true;
   bool saving = false;
 
   @override
@@ -1910,13 +1912,24 @@ class _CreateOrderPageState extends State<CreateOrderPage> {
     setState(() => saving = true);
     try {
       final grams = weight.text.trim().isEmpty ? null : int.tryParse(weight.text.trim());
-      if (weight.text.trim().isNotEmpty && (grams == null || grams < 1 || grams > 100000)) {
-        throw Exception('Og‘irlik grammda 1–100000 oralig‘ida bo‘lishi kerak.');
+      if (weight.text.trim().isNotEmpty &&
+          (grams == null || grams < 1 || grams > 100000000)) {
+        throw Exception('Og‘irlik grammda 1–100 000 000 oralig‘ida bo‘lishi kerak.');
       }
+      const vehicleLabels = {
+        'small': 'Kichik mashina (3.5 tonnagacha)',
+        'medium': 'O‘rta mashina (3.5–15 tonna)',
+        'truck': 'Fura (15 tonnadan og‘ir)',
+      };
+      final vehicleInfo = [
+        'Transport turi: ${vehicleLabels[vehicleType]}',
+        'Transport turi noma’lum bo‘lgan yuklarga ruxsat: ${allowUnknownVehicle ? "Ha" : "Yo‘q"}',
+      ].join('; ');
+      final parcelInfo = '${description.text.trim()}\\n\\n[$vehicleInfo]';
       final r = await Supabase.instance.client.rpc('create_order', params: {
         'p_pickup_address':pickup.text.trim(),
         'p_destination_address':destination.text.trim(),
-        'p_parcel_description':description.text.trim(),
+        'p_parcel_description':parcelInfo,
         'p_sender_name':sender.text.trim(),
         'p_sender_phone':senderPhone.text.trim(),
         'p_recipient_name':recipient.text.trim(),
@@ -2011,6 +2024,77 @@ class _CreateOrderPageState extends State<CreateOrderPage> {
                 Icons.scale_outlined,
                 type: TextInputType.number, optional: true,
                 hint: 'Masalan: 1500'),
+            ],
+          ),
+          _section(
+            'Filtr',
+            'Yukingizga mos transport turini tanlang.',
+            Icons.filter_alt_outlined,
+            [
+              const Text('Mashina turi',
+                  style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+              const SizedBox(height: 8),
+              RadioListTile<String>(
+                value: 'small',
+                groupValue: vehicleType,
+                onChanged: saving ? null : (value) =>
+                    setState(() => vehicleType = value!),
+                contentPadding: EdgeInsets.zero,
+                secondary: const CircleAvatar(
+                  backgroundColor: Color(0xFF16C96A),
+                  child: Icon(Icons.airport_shuttle_rounded, color: Colors.white),
+                ),
+                title: const Text('Kichik mashina',
+                    style: TextStyle(fontWeight: FontWeight.w800)),
+                subtitle: const Text('Labo, Damas, Kia, Porter, Gazel'),
+              ),
+              const Divider(height: 1),
+              RadioListTile<String>(
+                value: 'medium',
+                groupValue: vehicleType,
+                onChanged: saving ? null : (value) =>
+                    setState(() => vehicleType = value!),
+                contentPadding: EdgeInsets.zero,
+                secondary: const CircleAvatar(
+                  backgroundColor: Color(0xFFFFB300),
+                  child: Icon(Icons.local_shipping_rounded, color: Colors.white),
+                ),
+                title: const Text('O‘rta mashina',
+                    style: TextStyle(fontWeight: FontWeight.w800)),
+                subtitle: const Text('Isuzu, Kamaz, FAW'),
+              ),
+              const Divider(height: 1),
+              RadioListTile<String>(
+                value: 'truck',
+                groupValue: vehicleType,
+                onChanged: saving ? null : (value) =>
+                    setState(() => vehicleType = value!),
+                contentPadding: EdgeInsets.zero,
+                secondary: const CircleAvatar(
+                  backgroundColor: Color(0xFF4169E1),
+                  child: Icon(Icons.fire_truck_rounded, color: Colors.white),
+                ),
+                title: const Text('Fura',
+                    style: TextStyle(fontWeight: FontWeight.w800)),
+                subtitle: const Text('Fura, tent, ref, treyler, shalanda'),
+              ),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Mashina turi noma’lum yuklar ham kelsin',
+                    style: TextStyle(fontWeight: FontWeight.w700)),
+                value: allowUnknownVehicle,
+                onChanged: saving ? null : (value) =>
+                    setState(() => allowUnknownVehicle = value),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                'Mashina nomi ko‘rsatilmasa, og‘irlik bo‘yicha aniqlash uchun: '
+                '3.5 t gacha — kichik, 3.5–15 t — o‘rta, 15 t dan yuqori — fura.',
+                style: TextStyle(
+                  fontSize: 12,
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
+              ),
             ],
           ),
           _section(
