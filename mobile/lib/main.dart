@@ -2600,7 +2600,15 @@ class _AdminPageState extends State<AdminPage> with WidgetsBindingObserver {
     );
     if (saved != true || selectedId == null || !mounted) return;
     try {
-      await _db.rpc('super_admin_manage_staff', params: {'p_user_id': selectedId, 'p_staff_role': selectedRole, 'p_is_active': active});
+      final result = await _db.rpc('super_admin_manage_staff', params: {
+        'p_user_id': selectedId,
+        'p_staff_role': selectedRole,
+        'p_is_active': active,
+      });
+      final data = Map<String, dynamic>.from(result as Map);
+      if (data['success'] != true) {
+        throw Exception('Server xodim vakolati saqlanganini tasdiqlamadi.');
+      }
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Xodim vakolati saqlandi.')));
       await _load();
@@ -2867,11 +2875,15 @@ class _AdminPageState extends State<AdminPage> with WidgetsBindingObserver {
   Future<void> _setCourierAvailability(Map<String, dynamic> courier, bool available) async {
     if (!_canReviewCouriers) return;
     try {
-      await _db.rpc('admin_set_courier_availability', params: {
+      final result = await _db.rpc('admin_set_courier_availability', params: {
         'p_profile_id': courier['id'].toString(),
         'p_available': available,
         'p_note': 'Admin panel orqali o‘zgartirildi',
       });
+      final data = Map<String, dynamic>.from(result as Map);
+      if (data['success'] != true) {
+        throw Exception('Server kuryer holati o‘zgarganini tasdiqlamadi.');
+      }
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
         content: Text(available ? 'Kuryer faollashtirildi.' : 'Kuryer vaqtincha oflayn qilindi.'),
@@ -2886,10 +2898,14 @@ class _AdminPageState extends State<AdminPage> with WidgetsBindingObserver {
   Future<void> _reviewCourier(String id, String review) async {
     if (!_canReviewCouriers) return;
     try {
-      await _db.rpc('admin_set_courier_review', params: {
+      final result = await _db.rpc('admin_set_courier_review', params: {
         'p_profile_id': id,
         'p_review': review,
       });
+      final data = Map<String, dynamic>.from(result as Map);
+      if (data['success'] != true) {
+        throw Exception('Server kuryer tekshiruv holati saqlanganini tasdiqlamadi.');
+      }
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
         content: Text(review == 'approved'
