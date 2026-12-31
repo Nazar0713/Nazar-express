@@ -747,11 +747,18 @@ class _AuthPageState extends State<AuthPage> {
                         padding: const EdgeInsets.all(12),
                         decoration: BoxDecoration(
                           color: _isError
-                              ? const Color(0xFFFFEBEE)
-                              : const Color(0xFFE8F5E9),
+                              ? Theme.of(context).colorScheme.errorContainer
+                              : Theme.of(context).colorScheme.secondaryContainer,
                           borderRadius: BorderRadius.circular(12),
                         ),
-                        child: Text(_message!),
+                        child: Text(
+                          _message!,
+                          style: TextStyle(
+                            color: _isError
+                                ? Theme.of(context).colorScheme.onErrorContainer
+                                : Theme.of(context).colorScheme.onSecondaryContainer,
+                          ),
+                        ),
                       ),
                     ],
                     const SizedBox(height: 18),
