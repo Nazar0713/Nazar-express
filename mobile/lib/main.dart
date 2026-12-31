@@ -87,16 +87,66 @@ class NazarExpressApp extends StatelessWidget {
         foregroundColor: Color(0xFF063B1F),
         elevation: 0,
         centerTitle: false,
+        surfaceTintColor: Colors.transparent,
       ),
       cardTheme: CardThemeData(
         color: Colors.white,
-        elevation: 1.5,
-        shadowColor: const Color(0x180B2454),
+        elevation: 1,
+        shadowColor: const Color(0x16063B1F),
+        margin: const EdgeInsets.symmetric(vertical: 5),
         shape: RoundedRectangleBorder(
           borderRadius: const BorderRadius.all(Radius.circular(20)),
-          side: const BorderSide(color: Color(0xFFE9EDF4)),
+          side: const BorderSide(color: Color(0xFFDCEBDD)),
         ),
       ),
+      inputDecorationTheme: InputDecorationTheme(
+        filled: true,
+        fillColor: const Color(0xFFF8FCF8),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(14),
+          borderSide: const BorderSide(color: Color(0xFFD5E6D8)),
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(14),
+          borderSide: const BorderSide(color: Color(0xFFD5E6D8)),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(14),
+          borderSide: const BorderSide(color: Color(0xFF0B8F4D), width: 1.6),
+        ),
+      ),
+      filledButtonTheme: FilledButtonThemeData(
+        style: FilledButton.styleFrom(
+          minimumSize: const Size(48, 50),
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
+          textStyle: const TextStyle(fontWeight: FontWeight.w700),
+        ),
+      ),
+      outlinedButtonTheme: OutlinedButtonThemeData(
+        style: OutlinedButton.styleFrom(
+          minimumSize: const Size(48, 48),
+          foregroundColor: const Color(0xFF087A3D),
+          side: const BorderSide(color: Color(0xFF9BC9A8)),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
+          textStyle: const TextStyle(fontWeight: FontWeight.w700),
+        ),
+      ),
+      textButtonTheme: TextButtonThemeData(
+        style: TextButton.styleFrom(
+          foregroundColor: const Color(0xFF087A3D),
+          textStyle: const TextStyle(fontWeight: FontWeight.w700),
+        ),
+      ),
+      navigationBarTheme: NavigationBarThemeData(
+        backgroundColor: Colors.white,
+        indicatorColor: const Color(0xFFDDF5E4),
+        labelTextStyle: MaterialStateProperty.resolveWith((states) =>
+          TextStyle(fontSize: 12, fontWeight: states.contains(MaterialState.selected)
+            ? FontWeight.w800 : FontWeight.w500)),
+      ),
+      dividerTheme: const DividerThemeData(color: Color(0xFFDCEBDD)),
       useMaterial3: true,
     );
   }
@@ -131,6 +181,29 @@ class NazarExpressApp extends StatelessWidget {
       ),
       dialogTheme: const DialogThemeData(
         backgroundColor: Color(0xFF0B2414),
+      ),
+      filledButtonTheme: FilledButtonThemeData(
+        style: FilledButton.styleFrom(
+          minimumSize: const Size(48, 50),
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
+          textStyle: const TextStyle(fontWeight: FontWeight.w700),
+        ),
+      ),
+      outlinedButtonTheme: OutlinedButtonThemeData(
+        style: OutlinedButton.styleFrom(
+          minimumSize: const Size(48, 48),
+          foregroundColor: const Color(0xFF9CF0B8),
+          side: const BorderSide(color: Color(0xFF477A56)),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
+        ),
+      ),
+      textButtonTheme: TextButtonThemeData(
+        style: TextButton.styleFrom(foregroundColor: const Color(0xFF9CF0B8)),
+      ),
+      navigationBarTheme: NavigationBarThemeData(
+        backgroundColor: const Color(0xFF0B2414),
+        indicatorColor: const Color(0xFF174C2A),
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
@@ -950,7 +1023,7 @@ class Dashboard extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Icon(icon, size: 30, color: const Color(0xFF1769D2)),
+                Icon(icon, size: 30, color: const Color(0xFF0B8F4D)),
                 const SizedBox(height: 10),
                 Text(title, style: const TextStyle(fontWeight: FontWeight.w800)),
                 const SizedBox(height: 4),
@@ -976,7 +1049,7 @@ class Dashboard extends StatelessWidget {
               color: const Color(0xFF063B1F),
               borderRadius: BorderRadius.circular(24),
               gradient: const LinearGradient(
-                colors: [Color(0xFF063B1F), Color(0xFF1769D2)],
+                colors: [Color(0xFF063B1F), Color(0xFF0B8F4D)],
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
               ),
@@ -997,7 +1070,7 @@ class Dashboard extends StatelessWidget {
                   isCourier
                     ? 'Yangi jo‘natmalarni ko‘ring, qabul qiling va mijozga yetkazing.'
                     : 'Posilka va yuklaringizni O‘zbekiston bo‘ylab yuboring.',
-                  style: const TextStyle(color: Color(0xFFE6ECF7), fontSize: 14),
+                  style: const TextStyle(color: Color(0xFFE5F6E9), fontSize: 14),
                 ),
                 const SizedBox(height: 14),
                 FilledButton(
@@ -1067,7 +1140,7 @@ class Dashboard extends StatelessWidget {
           Card(
             child: ListTile(
               leading: const Icon(Icons.shield_outlined,
-                color: Color(0xFF1769D2)),
+                color: Color(0xFF0B8F4D)),
               title: const Text('Tez. Ishonchli. Har doim siz bilan.',
                 style: TextStyle(fontWeight: FontWeight.w700)),
               subtitle: Text(isCourier
@@ -1394,7 +1467,7 @@ class _OrdersPageState extends State<OrdersPage> {
                       dense: true,
                       contentPadding: EdgeInsets.zero,
                       leading: const Icon(Icons.check_circle_outline,
-                        color: Color(0xFF1769D2), size: 20),
+                        color: Color(0xFF0B8F4D), size: 20),
                       title: Text(statusText((event['status'] ?? '').toString()),
                         style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
                       subtitle: Text([
@@ -1608,7 +1681,7 @@ class _NotificationsPageState extends State<NotificationsPage> {
             child: Align(
               alignment: Alignment.centerLeft,
               child: Text('O‘qilmagan xabarlar: $unread',
-                style: const TextStyle(color: Color(0xFF1769D2),
+                style: const TextStyle(color: Color(0xFF0B8F4D),
                   fontWeight: FontWeight.w700)),
             ),
           ),
@@ -1644,11 +1717,11 @@ class _NotificationsPageState extends State<NotificationsPage> {
                       final item = _items[index];
                       final read = item['is_read'] == true;
                       return Card(
-                        color: read ? null : const Color(0xFFEAF2FF),
+                        color: read ? null : const Color(0xFFE5F6E9),
                         child: ListTile(
                           leading: Icon(
                             read ? Icons.notifications_none : Icons.notifications_active,
-                            color: read ? Colors.black54 : const Color(0xFF1769D2)),
+                            color: read ? Colors.black54 : const Color(0xFF0B8F4D)),
                           title: Text((item['title'] ?? 'Xabar').toString(),
                             style: TextStyle(fontWeight:
                               read ? FontWeight.w500 : FontWeight.w800)),
@@ -1664,7 +1737,7 @@ class _NotificationsPageState extends State<NotificationsPage> {
                             ],
                           ),
                           trailing: read ? null : const Icon(
-                            Icons.circle, size: 10, color: Color(0xFF1769D2)),
+                            Icons.circle, size: 10, color: Color(0xFF0B8F4D)),
                           onTap: read ? null : () => _markRead(item['id'].toString()),
                         ),
                       );
@@ -1716,7 +1789,7 @@ class _CreateOrderPageState extends State<CreateOrderPage> {
       decoration: InputDecoration(
         labelText: label,
         hintText: hint,
-        prefixIcon: Icon(icon, color: const Color(0xFF1769D2)),
+        prefixIcon: Icon(icon, color: const Color(0xFF0B8F4D)),
         filled: true,
         fillColor: const Color(0xFFF8FAFE),
         border: OutlineInputBorder(
@@ -1744,10 +1817,10 @@ class _CreateOrderPageState extends State<CreateOrderPage> {
               width: 40,
               height: 40,
               decoration: BoxDecoration(
-                color: const Color(0xFFEAF2FF),
+                color: const Color(0xFFE5F6E9),
                 borderRadius: BorderRadius.circular(12),
               ),
-              child: Icon(icon, color: const Color(0xFF1769D2)),
+              child: Icon(icon, color: const Color(0xFF0B8F4D)),
             ),
             const SizedBox(width: 12),
             Expanded(child: Column(
@@ -1828,7 +1901,7 @@ class _CreateOrderPageState extends State<CreateOrderPage> {
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(22),
               gradient: const LinearGradient(
-                colors: [Color(0xFF063B1F), Color(0xFF1769D2)],
+                colors: [Color(0xFF063B1F), Color(0xFF0B8F4D)],
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
               ),
@@ -1845,7 +1918,7 @@ class _CreateOrderPageState extends State<CreateOrderPage> {
                       fontSize: 18, fontWeight: FontWeight.w800)),
                   SizedBox(height: 4),
                   Text('Ma’lumotlarni kiriting — kuryer topamiz.',
-                    style: TextStyle(color: Color(0xFFE6ECF7))),
+                    style: TextStyle(color: Color(0xFFE5F6E9))),
                 ],
               )),
             ]),
@@ -1914,12 +1987,12 @@ class _CreateOrderPageState extends State<CreateOrderPage> {
             padding: const EdgeInsets.all(14),
             margin: const EdgeInsets.only(bottom: 14),
             decoration: BoxDecoration(
-              color: const Color(0xFFEAF2FF),
+              color: const Color(0xFFE5F6E9),
               borderRadius: BorderRadius.circular(16),
             ),
             child: const Row(children: [
               Icon(Icons.verified_user_outlined,
-                color: Color(0xFF1769D2)),
+                color: Color(0xFF0B8F4D)),
               SizedBox(width: 10),
               Expanded(child: Text(
                 'Buyurtma ma’lumotlari xavfsiz saqlanadi. '
@@ -2119,8 +2192,17 @@ class _ProfilePageState extends State<ProfilePage> {
     return ListView(
       padding: const EdgeInsets.all(18),
       children: [
-        const Text('Profil',
-            style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800)),
+        Row(
+          children: [
+            const Expanded(child: Text('Profil',
+              style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800))),
+            IconButton(
+              tooltip: 'Profilni yangilash',
+              onPressed: _loading || _busy ? null : _loadProfile,
+              icon: const Icon(Icons.refresh_rounded),
+            ),
+          ],
+        ),
         const SizedBox(height: 12),
         Card(child: ListTile(
           leading: const Icon(Icons.person_outline),
@@ -2130,6 +2212,12 @@ class _ProfilePageState extends State<ProfilePage> {
               : (_hasCourier || _role == 'courier') ? 'Kuryer + Mijoz' : 'Mijoz')),
         )),
         const SizedBox(height: 12),
+        const Padding(
+          padding: EdgeInsets.fromLTRB(4, 8, 4, 2),
+          child: Text('ILOVA SOZLAMALARI',
+            style: TextStyle(fontSize: 12, letterSpacing: 1.1,
+              fontWeight: FontWeight.w800, color: Color(0xFF0B8F4D))),
+        ),
         Card(
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
@@ -2593,7 +2681,7 @@ class _AdminPageState extends State<AdminPage> with WidgetsBindingObserver {
                       child: Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Icon(Icons.circle, size: 9, color: Color(0xFF1769D2)),
+                          const Icon(Icons.circle, size: 9, color: Color(0xFF0B8F4D)),
                           const SizedBox(width: 8),
                           Expanded(
                             child: Column(
@@ -3012,7 +3100,7 @@ class _AdminPageState extends State<AdminPage> with WidgetsBindingObserver {
       child: Padding(
         padding: const EdgeInsets.all(14),
         child: Row(children: [
-          Icon(icon, size: 28, color: const Color(0xFF1769D2)),
+          Icon(icon, size: 28, color: const Color(0xFF0B8F4D)),
           const SizedBox(width: 12),
           Expanded(child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
