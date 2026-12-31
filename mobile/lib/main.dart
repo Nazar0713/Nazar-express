@@ -795,7 +795,6 @@ class _HomePageState extends State<HomePage> {
   String _connectionMessage = 'Ulanish hali tekshirilmagan';
   late final ValueNotifier<bool> _courierMode =
       ValueNotifier<bool>(widget.initialCourierMode);
-  bool _hasCourier = false;
 
   SupabaseClient get _client => Supabase.instance.client;
 
@@ -2217,7 +2216,6 @@ class _ProfilePageState extends State<ProfilePage> {
       if (!mounted) return;
       setState(() {
         _role = (p['role'] ?? 'customer').toString();
-        _hasCourier = _role == 'courier' || p['courier_enabled'] == true;
         _review = (p['courier_review'] ?? 'pending').toString();
         _available = p['is_available'] == true;
         _name.text = (p['full_name'] ?? '').toString();
