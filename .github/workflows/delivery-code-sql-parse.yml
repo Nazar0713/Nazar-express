@@ -5,6 +5,7 @@ on:
     paths:
       - "supabase/migrations/20261231120000_customer_delivery_code_preference.sql"
       - "supabase/migrations/20261231130000_enforce_customer_delivery_code.sql"
+      - "supabase/migrations/20261231140000_invalidate_code_on_redelivery.sql"
       - ".github/workflows/delivery-code-sql-parse.yml"
   push:
     branches:
@@ -38,6 +39,7 @@ jobs:
           files = [
               Path("supabase/migrations/20261231120000_customer_delivery_code_preference.sql"),
               Path("supabase/migrations/20261231130000_enforce_customer_delivery_code.sql"),
+              Path("supabase/migrations/20261231140000_invalidate_code_on_redelivery.sql"),
           ]
           for path in files:
               sql = path.read_text(encoding="utf-8")
