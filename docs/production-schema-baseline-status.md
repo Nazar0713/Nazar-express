@@ -62,7 +62,7 @@ The table-column DDL, constraints, indexes, policies, enums, and trigger definit
 4. Extension prerequisites and Supabase-managed schemas (auth, storage, realtime, vault, extensions, cron/net where required) must be accounted for. A baseline must not attempt to recreate Supabase-managed internals blindly.
 5. The clean baseline must be restored in an isolated disposable database and compared against the Production catalog before it is considered usable.
 
-The separate project named “Nazar Express Security Test” was previously confirmed to have zero public tables and zero migrations. It is not being modified in this phase.
+The separate project named “Nazar Express Security Test” was previously confirmed to have zero public tables. Its migration count has been reported inconsistently in earlier notes (zero in one read, one in a later PR description); re-check its current migration ledger before any restore. It is not being modified in this phase.
 
 ## Safety
 
@@ -84,7 +84,19 @@ A schema-only catalog snapshot has been committed at `docs/production-schema-cat
 - 8 trigger definitions;
 - 161 table privilege statements and 105 function EXECUTE privilege statements.
 
-A grant-signature formatting issue was caught during review and corrected to use PostgreSQL's canonical argument-type list. The snapshot is still a catalog artifact, not a verified restore script. The SQL parser workflow is running against the first commit; after the grant correction, a new run must complete successfully before syntax status can be marked green.
+A grant-signature formatting issue was corrected to use PostgreSQL's canonical argument-type list. The function definitions were also corrected to include statement-ending semicolons.
+
+### Parser CI result — passed
+
+The dedicated PostgreSQL parser workflow completed successfully:
+
+- Workflow: **Schema catalog snapshot SQL parse**
+- Run: [53008080997](https://github.com/Nazar0713/Nazar-express/actions/runs/53008080997)
+- Job: `parse-snapshot` — success
+- Parse step: success
+- Snapshot commit: `5db6d6cba792a3b43e911d50c084787437c388a0`
+
+The current PR #50 head is `334b746ec6322f8c38e8ed6d4160ea258d34acbe`, one documentation-only commit ahead of the parsed snapshot commit. The SQL snapshot itself was unchanged after the successful parse. This validates PostgreSQL syntax parsing only; it does not prove that the snapshot restores cleanly or reproduces Production behavior.
 
 ## Preferred authoritative dump path
 
@@ -114,7 +126,3 @@ A manual GitHub Actions workflow was added at `.github/workflows/production-sche
 - does not print or commit the connection URL or schema dump to the repository.
 
 The workflow has not been dispatched because the repository secret is not visible to this integration. To enable it, add a GitHub Actions repository secret named `SUPABASE_DB_URL` using the Production database connection string, then manually run **Export Production schema-only dump**. Do not paste the database URL or password into chat or commit it to Git.
-
-### SQL parser correction log
-
-The first PostgreSQL parser run failed because the extracted `pg_get_functiondef()` text did not include statement-ending semicolons. All 42 function definitions were corrected to include terminators. The corrected snapshot commit is `5db6d6cba792a3b43e911d50c084787437c388a0`; its GitHub Actions parser run was queued at the last check. Do not mark parser validation as passed until the new run completes successfully.
