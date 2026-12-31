@@ -257,7 +257,7 @@ UPDATE public.delivery_codes dc
 
 -- Fail closed rather than redact the only customer-visible copy of any
 -- unexpired, unconsumed legacy code that could not be safely migrated.
-DO $
+DO $guard$
 BEGIN
   IF EXISTS (
     SELECT 1
@@ -271,7 +271,7 @@ BEGIN
       'Cannot redact legacy delivery-code notifications: an active legacy code could not be encrypted. Resolve the unmatched order before retrying this migration.';
   END IF;
 END;
-$;
+$guard$;
 
 -- Remove legacy plaintext from live notification rows. Old backups may still retain it.
 UPDATE public.notifications
