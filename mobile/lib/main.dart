@@ -810,10 +810,12 @@ class _HomePageState extends State<HomePage> {
       setState(() {
         _hasCourier = profile['role'] == 'courier' ||
             profile['courier_enabled'] == true;
-        // Admin huquqi bo‘lmasa, yashirin Admin sahifasida qolib ketmasin.
+        // Rejim faqat tashqi kirish oynasida tanlanadi.
         if (!isAdmin && _tab > 3) _tab = 0;
       });
-      _courierMode.value = widget.initialCourierMode && _hasCourier;
+      // Keyingi ishga tushishlarda rejim profil roli bo‘yicha tiklanadi.
+      _courierMode.value =
+          profile['role'] == 'courier' || widget.initialCourierMode;
     } catch (_) {
       // Profil yuklanmasa, mijoz ko‘rinishi saqlanadi.
     }
@@ -909,43 +911,6 @@ class _HomePageState extends State<HomePage> {
       ),
       body: Column(
         children: [
-          if (_hasCourier)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 10, 16, 4),
-              child: Card(
-                margin: EdgeInsets.zero,
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: ValueListenableBuilder<bool>(
-                          valueListenable: _courierMode,
-                          builder: (context, isCourier, _) => SegmentedButton<bool>(
-                            showSelectedIcon: false,
-                            segments: const [
-                              ButtonSegment<bool>(
-                                value: false,
-                                icon: Icon(Icons.shopping_bag_outlined),
-                                label: Text('Mijoz'),
-                              ),
-                              ButtonSegment<bool>(
-                                value: true,
-                                icon: Icon(Icons.delivery_dining),
-                                label: Text('Kuryer'),
-                              ),
-                            ],
-                            selected: {isCourier},
-                            onSelectionChanged: (selection) =>
-                                _setAppMode(selection.first),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
           Expanded(
             child: IndexedStack(
               index: _tab,
@@ -958,6 +923,7 @@ class _HomePageState extends State<HomePage> {
                   courierMode: _courierMode,
                   onOpenOrders: () => setState(() => _tab = 1),
                   onCreateOrder: _openCreateOrder,
+                  onOpenMap: () => setState(() => _tab = 4),
                 ),
                 OrdersPage(courierMode: _courierMode),
                 const NotificationsPage(),
@@ -1008,6 +974,7 @@ class Dashboard extends StatelessWidget {
     required this.courierMode,
     required this.onOpenOrders,
     required this.onCreateOrder,
+    required this.onOpenMap,
   });
 
   final bool connected;
@@ -1017,24 +984,25 @@ class Dashboard extends StatelessWidget {
   final ValueNotifier<bool> courierMode;
   final VoidCallback onOpenOrders;
   final VoidCallback onCreateOrder;
+  final VoidCallback onOpenMap;
 
-  Widget _actionCard(BuildContext context, IconData icon, String title,
-      String subtitle, VoidCallback onTap) {
+  Widget _quickAction(BuildContext context, IconData icon, String title,
+      VoidCallback onTap, {Color? iconColor}) {
     return Expanded(
       child: Card(
+        margin: EdgeInsets.zero,
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: onTap,
           child: Padding(
-            padding: const EdgeInsets.all(14),
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 16),
             child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Icon(icon, size: 30, color: const Color(0xFF0B8F4D)),
-                const SizedBox(height: 10),
-                Text(title, style: const TextStyle(fontWeight: FontWeight.w800)),
-                const SizedBox(height: 4),
-                Text(subtitle, style: Theme.of(context).textTheme.bodySmall),
+                Icon(icon, size: 30,
+                    color: iconColor ?? const Color(0xFF0B8F4D)),
+                const SizedBox(height: 9),
+                Text(title, textAlign: TextAlign.center,
+                    style: const TextStyle(fontWeight: FontWeight.w700)),
               ],
             ),
           ),
@@ -1047,116 +1015,202 @@ class Dashboard extends StatelessWidget {
   Widget build(BuildContext context) {
     return ValueListenableBuilder<bool>(
       valueListenable: courierMode,
-      builder: (context, isCourier, _) => ListView(
-        padding: const EdgeInsets.all(18),
-        children: [
-          Container(
-            padding: const EdgeInsets.all(20),
-            decoration: BoxDecoration(
-              color: const Color(0xFF063B1F),
-              borderRadius: BorderRadius.circular(24),
-              gradient: const LinearGradient(
-                colors: [Color(0xFF063B1F), Color(0xFF0B8F4D)],
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-              ),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                SvgPicture.asset('assets/nazar_logo.svg', width: 92, height: 57),
-                const SizedBox(height: 12),
-                Text(
-                  isCourier ? 'Buyurtmalarni tez va ishonchli yetkazing!' :
-                    'Buyurtma bering — vaqtingizni tejang!',
-                  style: const TextStyle(color: Colors.white,
-                    fontSize: 22, fontWeight: FontWeight.w800),
+      builder: (context, isCourier, _) {
+        final greetingName = Supabase.instance.client.auth.currentUser
+                ?.userMetadata?['full_name']?.toString() ??
+            'Nazar';
+        return ListView(
+          padding: const EdgeInsets.fromLTRB(16, 10, 16, 20),
+          children: [
+            Container(
+              padding: const EdgeInsets.all(20),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(24),
+                gradient: const LinearGradient(
+                  colors: [Color(0xFF075C32), Color(0xFF0B9A50)],
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
                 ),
-                const SizedBox(height: 6),
-                Text(
-                  isCourier
-                    ? 'Yangi jo‘natmalarni ko‘ring, qabul qiling va mijozga yetkazing.'
-                    : 'Posilka va yuklaringizni O‘zbekiston bo‘ylab yuboring.',
-                  style: const TextStyle(color: Color(0xFFE5F6E9), fontSize: 14),
-                ),
-                const SizedBox(height: 14),
-                FilledButton(
-                  onPressed: isCourier ? onOpenOrders : onCreateOrder,
-                  style: FilledButton.styleFrom(
-                    backgroundColor: Colors.white,
-                    foregroundColor: const Color(0xFF063B1F),
-                  ),
-                  child: Text(isCourier ? 'Buyurtmalarni ko‘rish' : 'Buyurtma berish'),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 14),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              _actionCard(
-                context,
-                isCourier ? Icons.delivery_dining : Icons.inventory_2_outlined,
-                isCourier ? 'Ochiq buyurtmalar' : 'Posilka yuborish',
-                isCourier ? 'Yangi topshiriqlarni ko‘ring' : 'Jo‘natma yaratish',
-                isCourier ? onOpenOrders : onCreateOrder,
               ),
-              const SizedBox(width: 10),
-              _actionCard(
-                context,
-                isCourier ? Icons.route_outlined : Icons.local_shipping_outlined,
-                isCourier ? 'Yetkazmalarim' : 'Yuk tashish',
-                isCourier ? 'Qabul qilingan buyurtmalar' : 'Yuk uchun buyurtma',
-                onOpenOrders,
-              ),
-            ],
-          ),
-          const SizedBox(height: 14),
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+              child: Row(
                 children: [
-                  Row(children: [
-                    Icon(connected ? Icons.cloud_done_outlined : Icons.cloud_off,
-                      color: connected ? Theme.of(context).colorScheme.primary : Theme.of(context).colorScheme.tertiary),
-                    const SizedBox(width: 8),
-                    const Text('Tizim holati',
-                      style: TextStyle(fontWeight: FontWeight.w800)),
-                    const Spacer(),
-                    Chip(label: Text(connected ? 'ONLINE' : 'TEKSHIRISH')),
-                  ]),
-                  const SizedBox(height: 8),
-                  Text(message),
-                  const SizedBox(height: 8),
-                  Align(
-                    alignment: Alignment.centerLeft,
-                    child: OutlinedButton.icon(
-                      onPressed: checking ? null : onCheck,
-                      icon: const Icon(Icons.refresh),
-                      label: const Text('Ulanishni tekshirish'),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text('Assalomu alaykum,',
+                            style: TextStyle(color: Colors.white70,
+                                fontSize: 15, fontWeight: FontWeight.w600)),
+                        const SizedBox(height: 4),
+                        Text('$greetingName!',
+                            maxLines: 1, overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(color: Colors.white,
+                                fontSize: 25, fontWeight: FontWeight.w900)),
+                        const SizedBox(height: 12),
+                        Text(
+                          isCourier
+                              ? 'Buyurtmalarni tez va ishonchli yetkazing!'
+                              : 'Posilka va yuklaringizni O‘zbekiston bo‘ylab yuboring.',
+                          style: const TextStyle(color: Colors.white,
+                              fontSize: 13, fontWeight: FontWeight.w600),
+                        ),
+                        const SizedBox(height: 14),
+                        FilledButton(
+                          onPressed: isCourier ? onOpenOrders : onCreateOrder,
+                          style: FilledButton.styleFrom(
+                            backgroundColor: Colors.white,
+                            foregroundColor: const Color(0xFF075C32),
+                          ),
+                          child: Text(isCourier
+                              ? 'Buyurtmalarni ko‘rish'
+                              : 'Buyurtma berish'),
+                        ),
+                      ],
                     ),
                   ),
+                  const SizedBox(width: 8),
+                  const Icon(Icons.local_shipping_rounded,
+                      size: 76, color: Color(0xFFD8F5DF)),
                 ],
               ),
             ),
-          ),
-          const SizedBox(height: 14),
-          Card(
-            child: ListTile(
-              leading: const Icon(Icons.shield_outlined,
-                color: Color(0xFF0B8F4D)),
-              title: const Text('Tez. Ishonchli. Har doim siz bilan.',
-                style: TextStyle(fontWeight: FontWeight.w700)),
-              subtitle: Text(isCourier
-                ? 'Mijoz va kuryer rejimlari bitta akkauntda ishlaydi.'
-                : 'Buyurtmangiz holatini ilova orqali kuzatib boring.'),
+            const SizedBox(height: 16),
+            Row(children: [
+              _quickAction(context, Icons.inventory_2_outlined,
+                  'Buyurtmalarim', onOpenOrders),
+              const SizedBox(width: 9),
+              _quickAction(context, Icons.account_balance_wallet_outlined,
+                  'Tariflar', onCreateOrder),
+              const SizedBox(width: 9),
+              _quickAction(context, Icons.support_agent_outlined,
+                  'Yordam', onCheck),
+              const SizedBox(width: 9),
+              _quickAction(context, Icons.help_outline_rounded,
+                  'Qo‘llanma', onOpenMap, iconColor: Colors.blue),
+            ]),
+            const SizedBox(height: 16),
+            Card(
+              color: const Color(0xFFE0F8E8),
+              child: Padding(
+                padding: const EdgeInsets.all(18),
+                child: Row(children: [
+                  Expanded(child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: const [
+                      Text('AKSIYA',
+                          style: TextStyle(color: Color(0xFF087A3D),
+                              fontWeight: FontWeight.w900)),
+                      SizedBox(height: 7),
+                      Text('Butun O‘zbekiston bo‘ylab yetkazib berish',
+                          style: TextStyle(color: Color(0xFF063B1F),
+                              fontSize: 18, fontWeight: FontWeight.w900)),
+                    ],
+                  )),
+                  const Icon(Icons.inventory_2_rounded,
+                      size: 58, color: Color(0xFFE9A52B)),
+                ]),
+              ),
             ),
-          ),
-        ],
-      ),
+            const SizedBox(height: 12),
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Row(children: [
+                  Icon(connected ? Icons.cloud_done_outlined : Icons.cloud_off,
+                      size: 30,
+                      color: connected ? const Color(0xFF0B8F4D) : Colors.orange),
+                  const SizedBox(width: 12),
+                  Expanded(child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text('Tizim holati',
+                          style: TextStyle(fontWeight: FontWeight.w800)),
+                      const SizedBox(height: 4),
+                      Text(connected ? 'Barcha xizmatlar ishlayapti' : message),
+                    ],
+                  )),
+                  Chip(label: Text(connected ? 'ONLINE' : 'TEKSHIRISH')),
+                ]),
+              ),
+            ),
+            const SizedBox(height: 12),
+            Card(
+              clipBehavior: Clip.antiAlias,
+              child: InkWell(
+                onTap: onOpenMap,
+                child: SizedBox(
+                  height: 126,
+                  child: Stack(fit: StackFit.expand, children: [
+                    Container(
+                      decoration: const BoxDecoration(
+                        gradient: LinearGradient(
+                          colors: [Color(0xFFEAF8EF), Color(0xFFC9EED6)],
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                        ),
+                      ),
+                    ),
+                    const Positioned(
+                      right: 24,
+                      top: 15,
+                      child: Icon(Icons.location_on_rounded,
+                          size: 72, color: Color(0xFF0B8F4D)),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.all(18),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: const [
+                          Text('Xarita',
+                              style: TextStyle(fontSize: 21,
+                                  fontWeight: FontWeight.w900,
+                                  color: Color(0xFF063B1F))),
+                          SizedBox(height: 4),
+                          Text('Buyurtmalar va kuryerlar joylashuvi',
+                              style: TextStyle(color: Color(0xFF174B2C))),
+                        ],
+                      ),
+                    ),
+                    const Positioned(
+                      right: 14,
+                      bottom: 14,
+                      child: CircleAvatar(
+                        backgroundColor: Colors.white,
+                        child: Icon(Icons.chevron_right_rounded,
+                            color: Color(0xFF063B1F)),
+                      ),
+                    ),
+                  ]),
+                ),
+              ),
+            ),
+            const SizedBox(height: 12),
+            Card(
+              child: ListTile(
+                leading: const Icon(Icons.verified_user_outlined,
+                    color: Color(0xFF0B8F4D), size: 30),
+                title: const Text('Tez. Ishonchli. Har doim siz bilan.',
+                    style: TextStyle(fontWeight: FontWeight.w800)),
+                subtitle: Text(isCourier
+                    ? 'Yetkazmalar holatini ilova orqali boshqaring.'
+                    : 'Buyurtmangiz holatini ilova orqali kuzatib boring.'),
+              ),
+            ),
+            if (!connected) ...[
+              const SizedBox(height: 6),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: OutlinedButton.icon(
+                  onPressed: checking ? null : onCheck,
+                  icon: const Icon(Icons.refresh),
+                  label: const Text('Ulanishni tekshirish'),
+                ),
+              ),
+            ],
+          ],
+        );
+      },
     );
   }
 }
