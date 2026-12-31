@@ -49,3 +49,8 @@ GitHub SQL parser CI validates syntax only. It does not execute migrations again
 ## Deployment status
 
 No Production or staging database was changed. Do not merge or deploy until the schema-only baseline is restored and all staging/security tests pass.
+
+
+## Concurrency and retrieval safety
+
+The customer retrieval RPC takes a share lock on the order and its delivery-code row while checking status, expiry and consumption and decrypting the code. This serializes retrieval against the courier's completion transaction, which locks the order first and then the delivery-code row. The customer RPC still returns only for the owning customer while the order is awaiting confirmation.
