@@ -214,9 +214,10 @@ GRANT EXECUTE ON FUNCTION public.get_my_delivery_confirmation_code(uuid)
 COMMENT ON COLUMN public.delivery_codes.code_ciphertext IS
   'PGP-sym-encrypted four-digit code; decrypted only by customer-scoped RPC.';
 
--- Preserve customer access to any still-active legacy SHA-256 code before redacting
--- its original notification. Only migrate a candidate whose digest matches the
--- existing delivery_codes row; never trust notification text by itself.
+-- Preserve customer access to every still-active plaintext-notification code
+-- created before this encryption migration, including both legacy SHA-256 and
+-- the intermediate HMAC version. A code is migrated only if the extracted
+-- four-digit value matches its stored digest using that row's hash version.
 WITH legacy_candidates AS (
   SELECT DISTINCT ON (dc.order_id)
          dc.order_id,
@@ -227,13 +228,16 @@ WITH legacy_candidates AS (
     FROM public.delivery_codes dc
     JOIN public.notifications n
       ON n.order_id = dc.order_id
-   WHERE dc.hash_version = 'sha256'
+   WHERE dc.hash_version IN ('sha256', 'hmac-sha256-v1')
      AND dc.consumed_at IS NULL
      AND dc.expires_at > pg_catalog.now()
      AND dc.code_ciphertext IS NULL
      AND n.notification_type = 'delivery_confirmation'
      AND n.body ~ '4 xonali tasdiqlash kodi: [0-9]{4}'
-     AND encode(
+     AND (
+       (
+         dc.hash_version = 'sha256'
+         AND encode(
            extensions.digest(
              (pg_catalog.regexp_match(
                n.body,
@@ -243,6 +247,27 @@ WITH legacy_candidates AS (
            ),
            'hex'
          ) = dc.code_hash
+       )
+       OR
+       (
+         dc.hash_version = 'hmac-sha256-v1'
+         AND encode(
+           extensions.hmac(
+             convert_to((pg_catalog.regexp_match(
+               n.body,
+               '4 xonali tasdiqlash kodi: ([0-9]{4})'
+             ))[1], 'UTF8'),
+             convert_to((
+               SELECT decrypted_secret
+                 FROM vault.decrypted_secrets
+                WHERE name = 'nazar_delivery_code_hmac_v1'
+             ), 'UTF8'),
+             'sha256'
+           ),
+           'hex'
+         ) = dc.code_hash
+       )
+     )
    ORDER BY dc.order_id, n.created_at DESC
 )
 UPDATE public.delivery_codes dc
@@ -256,19 +281,19 @@ UPDATE public.delivery_codes dc
    AND dc.code_ciphertext IS NULL;
 
 -- Fail closed rather than redact the only customer-visible copy of any
--- unexpired, unconsumed legacy code that could not be safely migrated.
+-- unexpired, unconsumed code that could not be safely matched and encrypted.
 DO $guard$
 BEGIN
   IF EXISTS (
     SELECT 1
       FROM public.delivery_codes dc
-     WHERE dc.hash_version = 'sha256'
+     WHERE dc.hash_version IN ('sha256', 'hmac-sha256-v1')
        AND dc.consumed_at IS NULL
        AND dc.expires_at > pg_catalog.now()
        AND dc.code_ciphertext IS NULL
   ) THEN
     RAISE EXCEPTION
-      'Cannot redact legacy delivery-code notifications: an active legacy code could not be encrypted. Resolve the unmatched order before retrying this migration.';
+      'Cannot redact legacy delivery-code notifications: an active code could not be matched and encrypted. Resolve the unmatched order before retrying this migration.';
   END IF;
 END;
 $guard$;
