@@ -91,3 +91,15 @@ A grant-signature formatting issue was caught during review and corrected to use
 Supabase's supported method for a true schema dump is `supabase db dump --remote ...`, which runs a Supabase-filtered `pg_dump` and excludes managed internals. The handcrafted catalog snapshot is useful for inspection, but it cannot safely replace a supported full schema dump. The next step requires an authorized environment with Supabase CLI and a secure database connection; credentials must not be placed in GitHub or chat.
 
 Reference: https://supabase.com/docs/reference/cli/supabase-db-dump
+
+## Additional Supabase-managed customizations and privilege risk
+
+The live catalog also has project-specific objects on Supabase-managed schemas:
+- `auth.users` trigger `on_auth_user_created` calling `public.handle_new_user()`.
+- Two custom policies on `storage.objects` for parcel-photo reads and uploads.
+
+These were added to the catalog snapshot as customizations only. The managed `auth` and `storage` tables themselves must not be recreated from this file.
+
+**Critical finding — broad default privileges:** the live `pg_default_acl` catalog shows that both `postgres` and `supabase_admin` have default privileges in `public` granting ALL table, sequence and function privileges to `anon`, `authenticated` and `service_role`. This applies to future objects created by those owners. Existing RLS policies do not automatically make future tables safe: a newly created table may be reachable unless RLS and explicit grants are set as part of its creation.
+
+No default privileges were changed. Do not copy these broad defaults into a new test environment without a deliberate security decision. This finding should be treated as a high-priority hardening item, but any Production change must be separately reviewed and tested first.
