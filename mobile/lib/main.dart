@@ -1236,6 +1236,8 @@ class _OrdersPageState extends State<OrdersPage> {
               .contains('noma’lum tur: ha')).toList();
     }
     const labels = {
+      'walking': 'Transport: Piyoda',
+      'scooter': 'Transport: Skuter',
       'small': 'Transport: Kichik mashina',
       'medium': 'Transport: O‘rta mashina',
       'truck': 'Transport: Fura',
@@ -1510,6 +1512,8 @@ class _OrdersPageState extends State<OrdersPage> {
               ),
               items: const [
                 DropdownMenuItem(value: 'all', child: Text('Barchasi')),
+                DropdownMenuItem(value: 'walking', child: Text('Piyoda')),
+                DropdownMenuItem(value: 'scooter', child: Text('Skuter')),
                 DropdownMenuItem(value: 'small', child: Text('Kichik mashina')),
                 DropdownMenuItem(value: 'medium', child: Text('O‘rta mashina')),
                 DropdownMenuItem(value: 'truck', child: Text('Fura')),
@@ -1957,10 +1961,18 @@ class _CreateOrderPageState extends State<CreateOrderPage> {
         throw Exception('Og‘irlik grammda 1–100 000 oralig‘ida bo‘lishi kerak.');
       }
       const vehicleLabels = {
+        'walking': 'Piyoda',
+        'scooter': 'Skuter',
         'small': 'Kichik mashina',
         'medium': 'O‘rta mashina',
         'truck': 'Fura',
       };
+      if (grams != null && vehicleType == 'walking' && grams > 20000) {
+        throw Exception('Piyoda yetkazishi uchun yuk 20 kg dan oshmasligi kerak.');
+      }
+      if (grams != null && vehicleType == 'scooter' && grams > 50000) {
+        throw Exception('Skuter yetkazishi uchun yuk 50 kg dan oshmasligi kerak.');
+      }
       final vehicleInfo =
           '[Transport: ${vehicleLabels[vehicleType]}; noma’lum tur: ${allowUnknownVehicle ? "ha" : "yo‘q"}]';
       final parcelInfo = '${description.text.trim()}\\n$vehicleInfo';
@@ -2070,9 +2082,39 @@ class _CreateOrderPageState extends State<CreateOrderPage> {
             'Yukingizga mos transport turini tanlang.',
             Icons.filter_alt_outlined,
             [
-              const Text('Mashina turi',
+              const Text('Transport turi',
                   style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
               const SizedBox(height: 8),
+              RadioListTile<String>(
+                value: 'walking',
+                groupValue: vehicleType,
+                onChanged: saving ? null : (value) =>
+                    setState(() => vehicleType = value!),
+                contentPadding: EdgeInsets.zero,
+                secondary: const CircleAvatar(
+                  backgroundColor: Color(0xFF16A765),
+                  child: Icon(Icons.directions_walk_rounded, color: Colors.white),
+                ),
+                title: const Text('Piyoda',
+                    style: TextStyle(fontWeight: FontWeight.w800)),
+                subtitle: const Text('Yengil va kichik yuklar (0–20 kg)'),
+              ),
+              const Divider(height: 1),
+              RadioListTile<String>(
+                value: 'scooter',
+                groupValue: vehicleType,
+                onChanged: saving ? null : (value) =>
+                    setState(() => vehicleType = value!),
+                contentPadding: EdgeInsets.zero,
+                secondary: const CircleAvatar(
+                  backgroundColor: Color(0xFF0D9F91),
+                  child: Icon(Icons.electric_scooter_rounded, color: Colors.white),
+                ),
+                title: const Text('Skuter',
+                    style: TextStyle(fontWeight: FontWeight.w800)),
+                subtitle: const Text('Shahar ichida tez yetkazish (0–50 kg)'),
+              ),
+              const Divider(height: 1),
               RadioListTile<String>(
                 value: 'small',
                 groupValue: vehicleType,
