@@ -4,29 +4,29 @@ Date: 2026-12-31
 
 ## Finding
 
-The HMAC migration protects the digest in `public.delivery_codes.code_hash`, but it does not by itself protect the actual four-digit code while it is delivered to the customer.
+The initial delivery-code implementation inserted the raw four-digit code into `public.notifications.body`, and the Flutter notifications page displayed that body. This exposed active codes to privileged database readers and backups. HMAC protection of `delivery_codes.code_hash` did not protect this second plaintext copy.
 
-The current `request_delivery_confirmation` RPC inserts the raw code into `public.notifications.body`. The Flutter `NotificationsPage` selects and displays that body. Therefore, a database backup or privileged reader of the notifications table may still obtain active codes in plaintext. HMAC does not mitigate this second storage location.
+## Remediation implemented in the Draft branch
 
-Production currently has recipient-scoped RLS policies for notification reads, and the app queries notifications for the authenticated recipient. This limits ordinary cross-customer access, but does not protect backups or privileged database access.
+Migration: `supabase/migrations/20261231170000_encrypt_customer_delivery_code.sql`
 
-## Recommended correction
+- Adds `delivery_codes.code_ciphertext bytea`.
+- Creates a separate 256-bit encryption secret in Supabase Vault named `nazar_delivery_code_encryption_v1`. It is distinct from the HMAC key and Telegram secrets.
+- Replaces `request_delivery_confirmation` so the code is stored as HMAC plus PGP-symmetric ciphertext; notification body contains only generic text.
+- Adds `get_my_delivery_confirmation_code(uuid)`, which checks `auth.uid() = orders.customer_id`, requires `awaiting_confirmation`, and rejects missing, expired or consumed codes.
+- Grants the retrieval RPC to authenticated only; courier confirmation continues to validate the HMAC and does not return the decrypted code.
+- Redacts matching historical plaintext delivery-code notification bodies in the live table when this migration is applied. Historical backups may still contain old plaintext values.
+- Updates Flutter to show a customer-facing “Tasdiqlash kodini ko‘rish” action and fetch the code only when tapped.
 
-Do not put the raw code in `notifications.body`. Instead:
+## Remaining security and validation requirements
 
-1. Keep the notification body generic (e.g. "Kuryer yetkazib berishni tasdiqlash kodini so‘radi. Ilovada kodni ko‘ring.").
-2. Add a dedicated encrypted-code column to `delivery_codes` (for example `code_ciphertext bytea`).
-3. Use a separate Vault secret for encryption. Do not reuse the HMAC key for encryption.
-4. Encrypt the code inside the SECURITY DEFINER request RPC using `extensions.pgp_sym_encrypt`.
-5. Add a narrow authenticated RPC that returns the decrypted code only when `auth.uid() = orders.customer_id`, order status is `awaiting_confirmation`, code is unconsumed and unexpired, and the row belongs to that order.
-6. Keep the assigned-courier confirmation RPC verifying only the HMAC digest. Never return the decrypted code to a courier or admin through the customer RPC.
-7. Update Flutter notification UI to show a "Kodni ko‘rish" action for `delivery_confirmation` notifications and fetch the code only on tap. Do not cache it or include it in analytics/logging.
-8. Remove or redact historical plaintext code notification bodies where retention and audit requirements permit. Existing backups may still contain prior plaintext codes.
-
-## Important implementation detail
-
-Use a distinct Vault key for encryption and HMAC. The encryption secret should be generated inside PostgreSQL and never returned to the app. The customer RPC must fail closed if the secret is missing.
+- This remediation is committed to the Draft PR branch but has not been executed against PostgreSQL or Supabase.
+- Verify Vault permissions and both secret lookups under the actual SECURITY DEFINER owner.
+- Test that a customer can retrieve only their own order's active code; another customer, assigned courier, unassigned courier, admin, anon and unauthenticated caller must not retrieve it.
+- Test expiry, consumed code, order status changes, missing key, malformed ciphertext and key rotation behavior.
+- Confirm historical redaction scope and retention requirements before Production rollout.
+- Check that the customer app does not persist the returned code in logs, analytics, local storage or crash reports.
 
 ## Status
 
-This is a confirmed code-path finding and a remediation design. No code or database changes were made for this item yet. The HMAC migration remains Draft and must not be merged or deployed until this plaintext notification exposure is fixed and staging tests pass.
+The original plaintext-notification issue has a code-level remediation in the Draft branch. It is **not yet verified as fixed in a running database**. Do not merge or deploy until SQL parser, Flutter checks, isolated staging integration tests and security-role tests pass. No Production or staging database was changed for this remediation.
