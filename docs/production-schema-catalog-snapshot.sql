@@ -2505,4 +2505,37 @@ GRANT EXECUTE ON FUNCTION public.validate_service_city_active_region() TO postgr
 
 GRANT EXECUTE ON FUNCTION public.validate_service_city_active_region() TO service_role;
 
+-- CUSTOMIZATIONS ON SUPABASE-MANAGED SCHEMAS
+-- These definitions are project customizations. Do not recreate managed auth/storage tables.
+CREATE TRIGGER on_auth_user_created AFTER INSERT ON auth.users
+FOR EACH ROW EXECUTE FUNCTION public.handle_new_user();
+
+CREATE POLICY "parcel_photo_read_order_participant" ON storage.objects
+AS PERMISSIVE FOR SELECT TO authenticated
+USING (
+  (bucket_id = 'parcel-photos'::text)
+  AND (
+    ((storage.foldername(name))[1] = (auth.uid())::text)
+    OR EXISTS (
+      SELECT 1 FROM public.orders o
+      WHERE o.photo_path = objects.name
+        AND (o.customer_id = auth.uid() OR o.courier_id = auth.uid() OR public.is_admin())
+    )
+  )
+);
+
+CREATE POLICY "parcel_photo_upload_own_folder" ON storage.objects
+AS PERMISSIVE FOR INSERT TO authenticated
+WITH CHECK (
+  bucket_id = 'parcel-photos'::text
+  AND (storage.foldername(name))[1] = (auth.uid())::text
+);
+
+-- DEFAULT PRIVILEGE FINDING (intentionally not emitted as GRANT statements):
+-- Live default privileges for both postgres and supabase_admin in public grant
+-- ALL table, sequence and function privileges to anon, authenticated and service_role.
+-- This can expose future public objects if RLS/ACLs are not explicitly set.
+-- Do not reproduce these defaults in a new environment without a security decision.
+-- Reset/rebuild default privileges only after role and migration behavior is tested.
+
 -- END OF CATALOG SNAPSHOT
