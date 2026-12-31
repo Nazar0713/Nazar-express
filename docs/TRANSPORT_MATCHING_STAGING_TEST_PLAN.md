@@ -9,7 +9,7 @@ This change adds structured transport categories for couriers and orders:
 - `medium`
 - `truck`
 
-The customer order RPC records `required_vehicle_type` and the unknown-vehicle preference. A courier must have a saved transport category before accepting a typed order. The server-side `accept_order(uuid)` RPC checks approval, availability, and exact category compatibility while holding the order row lock.
+The customer order RPC records `required_vehicle_type` and the unknown-vehicle preference. A courier with a known transport category must match a specified order category; a courier with no saved category is governed by the order's `allow_unknown_vehicle` preference. The server-side `accept_order(uuid)` RPC checks approval, availability, and category compatibility while holding the order row lock.
 
 ## Compatibility and limits
 
