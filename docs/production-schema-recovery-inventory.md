@@ -206,3 +206,9 @@ The draft introduces a per-customer preference, database enforcement trigger, re
 5. PR #53 remains Draft and its four new migrations are not present in the current Production ledger. Do not deploy them until the plaintext notification issue and staging integration tests are complete.
 
 No PR was merged, and no database was changed as part of this review.
+
+### CI scope clarification for PR #53
+
+The latest PR #53 commit has successful `analyze-and-test` and `parse-migrations` checks. However, inspection of the workflow shows the parser's file list includes the preference, enforcement and redelivery migrations, but omits `20261231150000_delivery_code_hmac_vault.sql`. Therefore, the green parser check does **not** establish that the HMAC/Vault migration parses. Add that fourth file to the parser workflow and rerun CI before treating SQL syntax validation as complete.
+
+PR #52's latest `analyze-and-test` check also completed successfully. This validates the Flutter change only; it does not make the absent Production RPC available. Both PRs remain Draft.
