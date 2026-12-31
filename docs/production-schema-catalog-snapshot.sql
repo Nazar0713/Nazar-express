@@ -2295,11 +2295,11 @@ GRANT TRUNCATE ON TABLE public.telegram_processed_updates TO service_role;
 GRANT UPDATE ON TABLE public.telegram_processed_updates TO service_role;
 
 -- FUNCTION EXECUTE PRIVILEGES
-GRANT EXECUTE ON FUNCTION public.accept_order(p_order_id uuid) TO postgres;
+GRANT EXECUTE ON FUNCTION public.accept_order(uuid) TO postgres;
 
-GRANT EXECUTE ON FUNCTION public.accept_order(p_order_id uuid) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.accept_order(uuid) TO authenticated;
 
-GRANT EXECUTE ON FUNCTION public.accept_order(p_order_id uuid) TO service_role;
+GRANT EXECUTE ON FUNCTION public.accept_order(uuid) TO service_role;
 
 GRANT EXECUTE ON FUNCTION public.admin_dashboard_summary() TO postgres;
 
@@ -2307,65 +2307,65 @@ GRANT EXECUTE ON FUNCTION public.admin_dashboard_summary() TO authenticated;
 
 GRANT EXECUTE ON FUNCTION public.admin_dashboard_summary() TO service_role;
 
-GRANT EXECUTE ON FUNCTION public.admin_manage_order(p_order_id uuid, p_action text, p_courier_id uuid, p_note text) TO postgres;
+GRANT EXECUTE ON FUNCTION public.admin_manage_order(uuid, text, uuid, text) TO postgres;
 
-GRANT EXECUTE ON FUNCTION public.admin_manage_order(p_order_id uuid, p_action text, p_courier_id uuid, p_note text) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.admin_manage_order(uuid, text, uuid, text) TO authenticated;
 
-GRANT EXECUTE ON FUNCTION public.admin_manage_order(p_order_id uuid, p_action text, p_courier_id uuid, p_note text) TO service_role;
+GRANT EXECUTE ON FUNCTION public.admin_manage_order(uuid, text, uuid, text) TO service_role;
 
-GRANT EXECUTE ON FUNCTION public.admin_set_courier_availability(p_profile_id uuid, p_available boolean, p_note text) TO postgres;
+GRANT EXECUTE ON FUNCTION public.admin_set_courier_availability(uuid, boolean, text) TO postgres;
 
-GRANT EXECUTE ON FUNCTION public.admin_set_courier_availability(p_profile_id uuid, p_available boolean, p_note text) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.admin_set_courier_availability(uuid, boolean, text) TO authenticated;
 
-GRANT EXECUTE ON FUNCTION public.admin_set_courier_availability(p_profile_id uuid, p_available boolean, p_note text) TO service_role;
+GRANT EXECUTE ON FUNCTION public.admin_set_courier_availability(uuid, boolean, text) TO service_role;
 
-GRANT EXECUTE ON FUNCTION public.admin_set_courier_review(p_profile_id uuid, p_review courier_review_status) TO postgres;
+GRANT EXECUTE ON FUNCTION public.admin_set_courier_review(uuid, courier_review_status) TO postgres;
 
-GRANT EXECUTE ON FUNCTION public.admin_set_courier_review(p_profile_id uuid, p_review courier_review_status) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.admin_set_courier_review(uuid, courier_review_status) TO authenticated;
 
-GRANT EXECUTE ON FUNCTION public.admin_set_courier_review(p_profile_id uuid, p_review courier_review_status) TO service_role;
+GRANT EXECUTE ON FUNCTION public.admin_set_courier_review(uuid, courier_review_status) TO service_role;
 
-GRANT EXECUTE ON FUNCTION public.advance_delivery_status(p_order_id uuid, p_next_status order_status) TO postgres;
+GRANT EXECUTE ON FUNCTION public.advance_delivery_status(uuid, order_status) TO postgres;
 
-GRANT EXECUTE ON FUNCTION public.advance_delivery_status(p_order_id uuid, p_next_status order_status) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.advance_delivery_status(uuid, order_status) TO authenticated;
 
-GRANT EXECUTE ON FUNCTION public.advance_delivery_status(p_order_id uuid, p_next_status order_status) TO service_role;
+GRANT EXECUTE ON FUNCTION public.advance_delivery_status(uuid, order_status) TO service_role;
 
 GRANT EXECUTE ON FUNCTION public.audit_admin_catalog_change() TO postgres;
 
 GRANT EXECUTE ON FUNCTION public.audit_admin_catalog_change() TO service_role;
 
-GRANT EXECUTE ON FUNCTION public.claim_telegram_outbox(p_limit integer) TO postgres;
+GRANT EXECUTE ON FUNCTION public.claim_telegram_outbox(integer) TO postgres;
 
-GRANT EXECUTE ON FUNCTION public.claim_telegram_outbox(p_limit integer) TO service_role;
+GRANT EXECUTE ON FUNCTION public.claim_telegram_outbox(integer) TO service_role;
 
-GRANT EXECUTE ON FUNCTION public.claim_telegram_update(p_update_id bigint) TO postgres;
+GRANT EXECUTE ON FUNCTION public.claim_telegram_update(bigint) TO postgres;
 
-GRANT EXECUTE ON FUNCTION public.claim_telegram_update(p_update_id bigint) TO service_role;
+GRANT EXECUTE ON FUNCTION public.claim_telegram_update(bigint) TO service_role;
 
-GRANT EXECUTE ON FUNCTION public.complete_telegram_outbox(p_id bigint) TO postgres;
+GRANT EXECUTE ON FUNCTION public.complete_telegram_outbox(bigint) TO postgres;
 
-GRANT EXECUTE ON FUNCTION public.complete_telegram_outbox(p_id bigint) TO service_role;
+GRANT EXECUTE ON FUNCTION public.complete_telegram_outbox(bigint) TO service_role;
 
-GRANT EXECUTE ON FUNCTION public.confirm_delivery_code(p_order_id uuid, p_code text) TO postgres;
+GRANT EXECUTE ON FUNCTION public.confirm_delivery_code(uuid, text) TO postgres;
 
-GRANT EXECUTE ON FUNCTION public.confirm_delivery_code(p_order_id uuid, p_code text) TO service_role;
+GRANT EXECUTE ON FUNCTION public.confirm_delivery_code(uuid, text) TO service_role;
 
-GRANT EXECUTE ON FUNCTION public.consume_telegram_link_token(p_token_hash text, p_chat_id bigint) TO postgres;
+GRANT EXECUTE ON FUNCTION public.consume_telegram_link_token(text, bigint) TO postgres;
 
-GRANT EXECUTE ON FUNCTION public.consume_telegram_link_token(p_token_hash text, p_chat_id bigint) TO service_role;
+GRANT EXECUTE ON FUNCTION public.consume_telegram_link_token(text, bigint) TO service_role;
 
-GRANT EXECUTE ON FUNCTION public.create_order(p_pickup_address text, p_destination_address text, p_parcel_description text, p_sender_name text, p_sender_phone text, p_recipient_name text, p_recipient_phone text, p_weight_grams integer) TO postgres;
+GRANT EXECUTE ON FUNCTION public.create_order(text, text, text, text, text, text, text, integer) TO postgres;
 
-GRANT EXECUTE ON FUNCTION public.create_order(p_pickup_address text, p_destination_address text, p_parcel_description text, p_sender_name text, p_sender_phone text, p_recipient_name text, p_recipient_phone text, p_weight_grams integer) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.create_order(text, text, text, text, text, text, text, integer) TO authenticated;
 
-GRANT EXECUTE ON FUNCTION public.create_order(p_pickup_address text, p_destination_address text, p_parcel_description text, p_sender_name text, p_sender_phone text, p_recipient_name text, p_recipient_phone text, p_weight_grams integer) TO service_role;
+GRANT EXECUTE ON FUNCTION public.create_order(text, text, text, text, text, text, text, integer) TO service_role;
 
-GRANT EXECUTE ON FUNCTION public.customer_cancel_order(p_order_id uuid) TO postgres;
+GRANT EXECUTE ON FUNCTION public.customer_cancel_order(uuid) TO postgres;
 
-GRANT EXECUTE ON FUNCTION public.customer_cancel_order(p_order_id uuid) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.customer_cancel_order(uuid) TO authenticated;
 
-GRANT EXECUTE ON FUNCTION public.customer_cancel_order(p_order_id uuid) TO service_role;
+GRANT EXECUTE ON FUNCTION public.customer_cancel_order(uuid) TO service_role;
 
 GRANT EXECUTE ON FUNCTION public.disable_cities_when_region_disabled() TO postgres;
 
@@ -2375,13 +2375,13 @@ GRANT EXECUTE ON FUNCTION public.enqueue_order_telegram_events() TO postgres;
 
 GRANT EXECUTE ON FUNCTION public.enqueue_order_telegram_events() TO service_role;
 
-GRANT EXECUTE ON FUNCTION public.enqueue_telegram_message(p_order_id uuid, p_chat_id bigint, p_event_type text, p_dedupe_key text, p_message_text text) TO postgres;
+GRANT EXECUTE ON FUNCTION public.enqueue_telegram_message(uuid, bigint, text, text, text) TO postgres;
 
-GRANT EXECUTE ON FUNCTION public.enqueue_telegram_message(p_order_id uuid, p_chat_id bigint, p_event_type text, p_dedupe_key text, p_message_text text) TO service_role;
+GRANT EXECUTE ON FUNCTION public.enqueue_telegram_message(uuid, bigint, text, text, text) TO service_role;
 
-GRANT EXECUTE ON FUNCTION public.fail_telegram_outbox(p_id bigint, p_error text) TO postgres;
+GRANT EXECUTE ON FUNCTION public.fail_telegram_outbox(bigint, text) TO postgres;
 
-GRANT EXECUTE ON FUNCTION public.fail_telegram_outbox(p_id bigint, p_error text) TO service_role;
+GRANT EXECUTE ON FUNCTION public.fail_telegram_outbox(bigint, text) TO service_role;
 
 GRANT EXECUTE ON FUNCTION public.get_my_admin_membership() TO postgres;
 
@@ -2389,19 +2389,19 @@ GRANT EXECUTE ON FUNCTION public.get_my_admin_membership() TO authenticated;
 
 GRANT EXECUTE ON FUNCTION public.get_my_admin_membership() TO service_role;
 
-GRANT EXECUTE ON FUNCTION public.get_telegram_runtime_secret(p_name text) TO postgres;
+GRANT EXECUTE ON FUNCTION public.get_telegram_runtime_secret(text) TO postgres;
 
-GRANT EXECUTE ON FUNCTION public.get_telegram_runtime_secret(p_name text) TO service_role;
+GRANT EXECUTE ON FUNCTION public.get_telegram_runtime_secret(text) TO service_role;
 
 GRANT EXECUTE ON FUNCTION public.handle_new_user() TO postgres;
 
 GRANT EXECUTE ON FUNCTION public.handle_new_user() TO service_role;
 
-GRANT EXECUTE ON FUNCTION public.has_staff_role(p_allowed_roles text[]) TO postgres;
+GRANT EXECUTE ON FUNCTION public.has_staff_role(text[]) TO postgres;
 
-GRANT EXECUTE ON FUNCTION public.has_staff_role(p_allowed_roles text[]) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.has_staff_role(text[]) TO authenticated;
 
-GRANT EXECUTE ON FUNCTION public.has_staff_role(p_allowed_roles text[]) TO service_role;
+GRANT EXECUTE ON FUNCTION public.has_staff_role(text[]) TO service_role;
 
 GRANT EXECUTE ON FUNCTION public.is_active_courier() TO postgres;
 
@@ -2431,31 +2431,31 @@ GRANT EXECUTE ON FUNCTION public.notify_active_couriers_new_order() TO postgres;
 
 GRANT EXECUTE ON FUNCTION public.notify_active_couriers_new_order() TO service_role;
 
-GRANT EXECUTE ON FUNCTION public.register_as_courier(p_full_name text, p_phone text, p_city text) TO postgres;
+GRANT EXECUTE ON FUNCTION public.register_as_courier(text, text, text) TO postgres;
 
-GRANT EXECUTE ON FUNCTION public.register_as_courier(p_full_name text, p_phone text, p_city text) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.register_as_courier(text, text, text) TO authenticated;
 
-GRANT EXECUTE ON FUNCTION public.register_as_courier(p_full_name text, p_phone text, p_city text) TO service_role;
+GRANT EXECUTE ON FUNCTION public.register_as_courier(text, text, text) TO service_role;
 
-GRANT EXECUTE ON FUNCTION public.release_telegram_update(p_update_id bigint) TO postgres;
+GRANT EXECUTE ON FUNCTION public.release_telegram_update(bigint) TO postgres;
 
-GRANT EXECUTE ON FUNCTION public.release_telegram_update(p_update_id bigint) TO service_role;
+GRANT EXECUTE ON FUNCTION public.release_telegram_update(bigint) TO service_role;
 
-GRANT EXECUTE ON FUNCTION public.request_delivery_confirmation(p_order_id uuid) TO postgres;
+GRANT EXECUTE ON FUNCTION public.request_delivery_confirmation(uuid) TO postgres;
 
-GRANT EXECUTE ON FUNCTION public.request_delivery_confirmation(p_order_id uuid) TO service_role;
+GRANT EXECUTE ON FUNCTION public.request_delivery_confirmation(uuid) TO service_role;
 
-GRANT EXECUTE ON FUNCTION public.set_courier_availability(p_available boolean) TO postgres;
+GRANT EXECUTE ON FUNCTION public.set_courier_availability(boolean) TO postgres;
 
-GRANT EXECUTE ON FUNCTION public.set_courier_availability(p_available boolean) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.set_courier_availability(boolean) TO authenticated;
 
-GRANT EXECUTE ON FUNCTION public.set_courier_availability(p_available boolean) TO service_role;
+GRANT EXECUTE ON FUNCTION public.set_courier_availability(boolean) TO service_role;
 
-GRANT EXECUTE ON FUNCTION public.super_admin_delete_order(p_order_id uuid, p_reason text) TO postgres;
+GRANT EXECUTE ON FUNCTION public.super_admin_delete_order(uuid, text) TO postgres;
 
-GRANT EXECUTE ON FUNCTION public.super_admin_delete_order(p_order_id uuid, p_reason text) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.super_admin_delete_order(uuid, text) TO authenticated;
 
-GRANT EXECUTE ON FUNCTION public.super_admin_delete_order(p_order_id uuid, p_reason text) TO service_role;
+GRANT EXECUTE ON FUNCTION public.super_admin_delete_order(uuid, text) TO service_role;
 
 GRANT EXECUTE ON FUNCTION public.super_admin_list_deleted_orders() TO postgres;
 
@@ -2463,43 +2463,43 @@ GRANT EXECUTE ON FUNCTION public.super_admin_list_deleted_orders() TO authentica
 
 GRANT EXECUTE ON FUNCTION public.super_admin_list_deleted_orders() TO service_role;
 
-GRANT EXECUTE ON FUNCTION public.super_admin_manage_staff(p_user_id uuid, p_staff_role text, p_is_active boolean) TO postgres;
+GRANT EXECUTE ON FUNCTION public.super_admin_manage_staff(uuid, text, boolean) TO postgres;
 
-GRANT EXECUTE ON FUNCTION public.super_admin_manage_staff(p_user_id uuid, p_staff_role text, p_is_active boolean) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.super_admin_manage_staff(uuid, text, boolean) TO authenticated;
 
-GRANT EXECUTE ON FUNCTION public.super_admin_manage_staff(p_user_id uuid, p_staff_role text, p_is_active boolean) TO service_role;
+GRANT EXECUTE ON FUNCTION public.super_admin_manage_staff(uuid, text, boolean) TO service_role;
 
-GRANT EXECUTE ON FUNCTION public.super_admin_restore_order(p_order_id uuid) TO postgres;
+GRANT EXECUTE ON FUNCTION public.super_admin_restore_order(uuid) TO postgres;
 
-GRANT EXECUTE ON FUNCTION public.super_admin_restore_order(p_order_id uuid) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.super_admin_restore_order(uuid) TO authenticated;
 
-GRANT EXECUTE ON FUNCTION public.super_admin_restore_order(p_order_id uuid) TO service_role;
+GRANT EXECUTE ON FUNCTION public.super_admin_restore_order(uuid) TO service_role;
 
-GRANT EXECUTE ON FUNCTION public.telegram_bot_accept_order(p_chat_id bigint, p_order_id uuid) TO postgres;
+GRANT EXECUTE ON FUNCTION public.telegram_bot_accept_order(bigint, uuid) TO postgres;
 
-GRANT EXECUTE ON FUNCTION public.telegram_bot_accept_order(p_chat_id bigint, p_order_id uuid) TO service_role;
+GRANT EXECUTE ON FUNCTION public.telegram_bot_accept_order(bigint, uuid) TO service_role;
 
-GRANT EXECUTE ON FUNCTION public.telegram_bot_create_order(p_chat_id bigint, p_pickup_address text, p_destination_address text, p_parcel_description text, p_weight_grams integer, p_transport_mode text, p_sender_name text, p_sender_phone text, p_recipient_name text, p_recipient_phone text) TO postgres;
+GRANT EXECUTE ON FUNCTION public.telegram_bot_create_order(bigint, text, text, text, integer, text, text, text, text, text) TO postgres;
 
-GRANT EXECUTE ON FUNCTION public.telegram_bot_create_order(p_chat_id bigint, p_pickup_address text, p_destination_address text, p_parcel_description text, p_weight_grams integer, p_transport_mode text, p_sender_name text, p_sender_phone text, p_recipient_name text, p_recipient_phone text) TO service_role;
+GRANT EXECUTE ON FUNCTION public.telegram_bot_create_order(bigint, text, text, text, integer, text, text, text, text, text) TO service_role;
 
-GRANT EXECUTE ON FUNCTION public.telegram_bot_link_chat(p_chat_id bigint, p_user_id uuid) TO postgres;
+GRANT EXECUTE ON FUNCTION public.telegram_bot_link_chat(bigint, uuid) TO postgres;
 
-GRANT EXECUTE ON FUNCTION public.telegram_bot_link_chat(p_chat_id bigint, p_user_id uuid) TO service_role;
+GRANT EXECUTE ON FUNCTION public.telegram_bot_link_chat(bigint, uuid) TO service_role;
 
-GRANT EXECUTE ON FUNCTION public.telegram_bot_request_courier(p_chat_id bigint) TO postgres;
+GRANT EXECUTE ON FUNCTION public.telegram_bot_request_courier(bigint) TO postgres;
 
-GRANT EXECUTE ON FUNCTION public.telegram_bot_request_courier(p_chat_id bigint) TO service_role;
+GRANT EXECUTE ON FUNCTION public.telegram_bot_request_courier(bigint) TO service_role;
 
-GRANT EXECUTE ON FUNCTION public.telegram_bot_set_availability(p_chat_id bigint, p_available boolean) TO postgres;
+GRANT EXECUTE ON FUNCTION public.telegram_bot_set_availability(bigint, boolean) TO postgres;
 
-GRANT EXECUTE ON FUNCTION public.telegram_bot_set_availability(p_chat_id bigint, p_available boolean) TO service_role;
+GRANT EXECUTE ON FUNCTION public.telegram_bot_set_availability(bigint, boolean) TO service_role;
 
-GRANT EXECUTE ON FUNCTION public.update_my_profile(p_full_name text, p_phone text, p_city text) TO postgres;
+GRANT EXECUTE ON FUNCTION public.update_my_profile(text, text, text) TO postgres;
 
-GRANT EXECUTE ON FUNCTION public.update_my_profile(p_full_name text, p_phone text, p_city text) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.update_my_profile(text, text, text) TO authenticated;
 
-GRANT EXECUTE ON FUNCTION public.update_my_profile(p_full_name text, p_phone text, p_city text) TO service_role;
+GRANT EXECUTE ON FUNCTION public.update_my_profile(text, text, text) TO service_role;
 
 GRANT EXECUTE ON FUNCTION public.validate_service_city_active_region() TO postgres;
 
