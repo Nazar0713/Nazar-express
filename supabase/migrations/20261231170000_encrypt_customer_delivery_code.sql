@@ -166,7 +166,8 @@ BEGIN
   SELECT o.customer_id, o.status
     INTO v_customer_id, v_status
     FROM public.orders o
-   WHERE o.id = p_order_id;
+   WHERE o.id = p_order_id
+   FOR SHARE;
 
   IF NOT FOUND OR v_customer_id IS DISTINCT FROM auth.uid() THEN
     RAISE EXCEPTION 'Buyurtma topilmadi yoki ruxsat yo‘q.';
@@ -179,7 +180,8 @@ BEGIN
   SELECT dc.code_ciphertext, dc.expires_at, dc.consumed_at
     INTO v_ciphertext, v_expires_at, v_consumed_at
     FROM public.delivery_codes dc
-   WHERE dc.order_id = p_order_id;
+   WHERE dc.order_id = p_order_id
+   FOR SHARE;
 
   IF v_ciphertext IS NULL OR v_consumed_at IS NOT NULL
      OR v_expires_at <= pg_catalog.now() THEN
