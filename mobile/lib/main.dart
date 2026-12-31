@@ -821,11 +821,6 @@ class _HomePageState extends State<HomePage> {
     }
   }
 
-  void _setAppMode(bool courier) {
-    if (!_hasCourier) return;
-    _courierMode.value = courier;
-  }
-
   Future<void> _openCreateOrder() async {
     if (_courierMode.value) {
       setState(() => _tab = 1);
@@ -1913,8 +1908,8 @@ class _CreateOrderPageState extends State<CreateOrderPage> {
     try {
       final grams = weight.text.trim().isEmpty ? null : int.tryParse(weight.text.trim());
       if (weight.text.trim().isNotEmpty &&
-          (grams == null || grams < 1 || grams > 100000000)) {
-        throw Exception('Og‘irlik grammda 1–100 000 000 oralig‘ida bo‘lishi kerak.');
+          (grams == null || grams < 1 || grams > 100000)) {
+        throw Exception('Og‘irlik grammda 1–100 000 oralig‘ida bo‘lishi kerak.');
       }
       const vehicleLabels = {
         'small': 'Kichik mashina (3.5 tonnagacha)',
