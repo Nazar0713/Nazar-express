@@ -32,13 +32,15 @@ Use a restored, dedicated staging database only. Do not apply this migration to 
 6. Walking order over 20 kg is rejected by the server.
 7. Scooter order over 50 kg is rejected by the server.
 8. Order above the existing 100 kg limit is rejected.
-9. Approved, available courier with matching category can accept.
+9. Approved, available courier with matching category can accept, including a customer account with `courier_enabled = true` and role still set to customer.
 10. Approved, available courier with a different category is rejected.
 11. Unapproved or unavailable courier is rejected, even when category matches.
-12. Two couriers racing to accept one order cannot both succeed.
-13. Unknown-category order follows the `allow_unknown_vehicle` preference.
-14. Customer, courier and admin RLS visibility remains unchanged.
-15. Delivery status, contact privacy, notifications and event creation still work after acceptance.
+12. A registered dual-role customer/courier is not incorrectly rejected just because `profiles.role` remains `customer`.
+13. An ordinary customer without `courier_enabled` cannot accept orders.
+14. Two couriers racing to accept one order cannot both succeed.
+15. Unknown-category order follows the `allow_unknown_vehicle` preference.
+16. Customer, courier and admin RLS visibility remains unchanged.
+17. Delivery status, contact privacy, notifications and event creation still work after acceptance.
 
 ## Rollout gates
 
