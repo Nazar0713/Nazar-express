@@ -1,0 +1,39 @@
+name: Schema catalog snapshot SQL parse
+
+on:
+  pull_request:
+    paths:
+      - "docs/production-schema-catalog-snapshot.sql"
+      - ".github/workflows/schema-catalog-snapshot-parse.yml"
+  push:
+    branches:
+      - "backend/production-schema-catalog"
+    paths:
+      - "docs/production-schema-catalog-snapshot.sql"
+      - ".github/workflows/schema-catalog-snapshot-parse.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  parse-snapshot:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install PostgreSQL parser
+        run: python -m pip install --disable-pip-version-check pglast
+      - name: Parse catalog snapshot
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          from pglast import parse_sql
+
+          path = Path("docs/production-schema-catalog-snapshot.sql")
+          statements = parse_sql(path.read_text(encoding="utf-8"))
+          print(f"SQL syntax OK: {len(statements)} statements in {path}")
+          PY
