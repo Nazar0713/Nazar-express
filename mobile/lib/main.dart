@@ -1230,6 +1230,11 @@ class _OrdersPageState extends State<OrdersPage> {
 
   List<Map<String, dynamic>> get visibleOrders {
     if (!isCourier || vehicleFilter == 'all') return orders;
+    if (vehicleFilter == 'unknown') {
+      return orders.where((order) =>
+          (order['parcel_description'] ?? '').toString()
+              .contains('noma’lum tur: ha')).toList();
+    }
     const labels = {
       'small': 'Transport: Kichik mashina',
       'medium': 'Transport: O‘rta mashina',
@@ -1508,6 +1513,7 @@ class _OrdersPageState extends State<OrdersPage> {
                 DropdownMenuItem(value: 'small', child: Text('Kichik mashina')),
                 DropdownMenuItem(value: 'medium', child: Text('O‘rta mashina')),
                 DropdownMenuItem(value: 'truck', child: Text('Fura')),
+                DropdownMenuItem(value: 'unknown', child: Text('Noma’lum transport')),
               ],
               onChanged: (value) => setState(() => vehicleFilter = value ?? 'all'),
             ),
