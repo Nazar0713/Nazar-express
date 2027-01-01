@@ -83,7 +83,7 @@ jobs:
       - name: Install Supabase CLI
         uses: supabase/setup-cli@v1
         with:
-          version: latest
+          version: 2.67.1
       - name: Start disposable local Supabase
         run: |
           mkdir -p /tmp/nazar-schema-smoke
@@ -144,5 +144,7 @@ jobs:
       - name: Stop disposable Supabase
         if: always()
         run: |
-          cd /tmp/nazar-schema-smoke
-          supabase stop --no-backup
+          if [ -d /tmp/nazar-schema-smoke ]; then
+            cd /tmp/nazar-schema-smoke
+            supabase stop --no-backup || true
+          fi
