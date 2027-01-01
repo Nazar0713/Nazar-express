@@ -18,7 +18,7 @@ Decision: reuse the existing `Nazar Express Security Test` project as the isolat
 - The `postgres` default ACL for future public objects was tightened by that migration.
 - Platform-managed `supabase_admin` default ACLs were not modified.
 - Required extensions already installed include `pgcrypto` (schema `extensions`), `supabase_vault` (schema `vault`), `pg_stat_statements` (schema `extensions`), and `uuid-ossp` (schema `extensions`).
-- `pg_net` is available as an extension in this project. Its installation status must be checked before any integration test that relies on it.
+- `pg_net` is available in the extension catalog but is **not installed** in the test project. The current Production schema dump contains only its CREATE EXTENSION statement; a text scan found no `net.*` function references in the exported schema. Keep it uninstalled unless a reviewed integration migration demonstrates that it is required. `pg_cron` is also not installed and is not included in the staging baseline candidate.
 
 ## Safe deployment boundary
 
@@ -35,3 +35,15 @@ Before managed staging deployment:
 6. Verify Telegram and service-role integrations with staging-only secrets.
 
 No full schema baseline or PR #58/#59 migration has been applied to the managed test project. Production remains unchanged.
+
+
+## Follow-up verification — 2027-01-01
+
+A live read-only extension query confirmed the installed extensions:
+`pgcrypto`, `supabase_vault`, `pg_stat_statements`, and `uuid-ossp`.
+The extension catalog lists `pg_net`, but `pg_extension` has no installed
+row for it. No current exported SQL function body references `net.*`.
+Do not install optional extensions speculatively.
+
+No schema migration has been applied to the managed test project. Production
+is unchanged.
