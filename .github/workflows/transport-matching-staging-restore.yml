@@ -7,6 +7,12 @@ on:
     paths:
       - 'supabase/migrations/20270101010000_add_structured_courier_transport_matching.sql'
       - '.github/workflows/transport-matching-staging-restore.yml'
+  pull_request:
+    branches:
+      - main
+    paths:
+      - 'supabase/migrations/20270101010000_add_structured_courier_transport_matching.sql'
+      - '.github/workflows/transport-matching-staging-restore.yml'
   workflow_dispatch:
 
 permissions:
