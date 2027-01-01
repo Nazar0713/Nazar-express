@@ -222,3 +222,21 @@ No database objects or rows were changed during these checks.
 The parser checks SQL syntax only. They do not execute SQL, validate schema dependencies, verify RLS behavior, or authorize deployment.
 
 PR #33 remains open, Draft, and unmerged.
+
+
+## Active SQL body comparison: important qualification
+
+A normalized text comparison was run for all 31 active files with exact Production version-prefix matches. After stripping comments, collapsing whitespace, trimming trailing semicolons and lowercasing:
+- 20 matched under this normalization.
+- 11 did not match and are listed in the recovery branch's current reconciliation report.
+
+Not all 11 are necessarily semantic differences; punctuation/formatting can create false positives. However, several are clearly substantive:
+- Production version `20261217115609` contains five helper-function REVOKE/GRANT statements, while the active file is only a comment marker.
+- Production version `20261219075713` contains service-region/tariff read policies and grants omitted by the active file.
+- Production version `20261219120000` contains a full null-guarded `admin_manage_order` function, while the active file is only a DO-block assertion; the function was reorganized into the preceding active file.
+- The active `restrict_operator_order_actions` and `enforce_active_service_city_parent_region` files contain additional behavior beyond the recorded Production SQL.
+
+The full flagged-file list and evidence are in:
+`supabase/recovered_migrations/CURRENT_RECONCILIATION_2027-01-01.md` on branch `recovery/production-migration-archive`.
+
+**Conclusion:** the 62 Production registry rows now all have corresponding active-version files or exact archived SQL, but not all active files are proven identical to their Production statements. The 11 flagged files must be reconciled before using the repository as a faithful Production replay sequence.
