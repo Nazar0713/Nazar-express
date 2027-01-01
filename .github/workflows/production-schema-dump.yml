@@ -24,7 +24,7 @@ jobs:
         env:
           SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
         run: |
-          npx --yes supabase@latest db dump --remote "$SUPABASE_DB_URL" -f production-schema.sql
+          npx --yes supabase@latest db dump --db-url "$SUPABASE_DB_URL" -f production-schema.sql
           test -s production-schema.sql
 
       - name: Upload schema artifact
