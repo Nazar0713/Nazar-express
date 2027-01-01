@@ -41,9 +41,14 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh run download 53071088064 \
-            --repo "${GITHUB_REPOSITORY}" \
-            --name nazar-express-production-schema-only \
+          run_id="$(gh run list --workflow production-schema-dump.yml --branch main --status success --limit 1 --json databaseId --jq '.[0].databaseId')"
+          if [ -z "$run_id" ] || [ "$run_id" = "null" ]; then
+            echo "::error::No successful Production schema export found. Run the manual Export Production schema-only dump workflow first."
+            exit 1
+          fi
+          gh run download "$run_id" \\
+            --repo "${GITHUB_REPOSITORY}" \\
+            --name nazar-express-production-schema-only \\
             --dir /tmp/nazar-schema-smoke/dump
           test -s /tmp/nazar-schema-smoke/dump/production-schema.sql
 
