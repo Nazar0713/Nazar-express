@@ -104,7 +104,7 @@ jobs:
                 SELECT count(*) INTO v_rls
                 FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
                 WHERE n.nspname = 'public' AND c.relkind = 'r' AND c.relrowsecurity;
-                IF v_tables <> 20 OR v_functions <> 42 OR v_policies <> 21 OR v_rls <> 20 THEN
+                IF v_tables <> 21 OR v_functions <> 46 OR v_policies <> 20 OR v_rls <> 21 THEN
                   RAISE EXCEPTION 'Unexpected restore counts: tables %, functions %, policies %, RLS tables %',
                     v_tables, v_functions, v_policies, v_rls;
                 END IF;
