@@ -96,6 +96,50 @@ jobs:
               \$\$;
             "
 
+      - name: Inspect restored schema for safe functional test fixtures
+        run: |
+          psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" \
+            --set ON_ERROR_STOP=1 --pset pager=off --command "
+              SELECT 'COLUMNS' AS section, table_name, column_name,
+                     data_type, is_nullable, column_default
+              FROM information_schema.columns
+              WHERE table_schema='public'
+                AND table_name IN ('profiles','orders','order_contacts','delivery_codes','order_events','notifications')
+              ORDER BY table_name, ordinal_position;
+
+              SELECT 'ENUMS' AS section, t.typname AS enum_name, e.enumlabel, e.enumsortorder
+              FROM pg_type t
+              JOIN pg_enum e ON e.enumtypid=t.oid
+              JOIN pg_namespace n ON n.oid=t.typnamespace
+              WHERE n.nspname='public'
+                AND t.typname IN ('app_role','courier_review_status','order_status')
+              ORDER BY t.typname, e.enumsortorder;
+
+              SELECT 'POLICIES' AS section, tablename, policyname, roles,
+                     cmd, qual, with_check
+              FROM pg_policies
+              WHERE schemaname='public'
+                AND tablename IN ('profiles','orders','order_contacts','notifications','order_events')
+              ORDER BY tablename, policyname;
+
+              SELECT 'TRIGGERS' AS section, event_object_table, trigger_name,
+                     action_timing, event_manipulation, action_statement
+              FROM information_schema.triggers
+              WHERE event_object_schema='auth'
+                 OR (event_object_schema='public'
+                     AND event_object_table IN ('profiles','orders','notifications','order_events'))
+              ORDER BY event_object_schema, event_object_table, trigger_name;
+
+              SELECT 'FUNCTIONS' AS section, p.oid::regprocedure AS signature,
+                     pg_get_functiondef(p.oid) AS definition
+              FROM pg_proc p
+              JOIN pg_namespace n ON n.oid=p.pronamespace
+              WHERE n.nspname='public'
+                AND p.proname IN ('create_order','accept_order','is_active_courier',
+                                  'is_approved_available_courier')
+              ORDER BY p.proname;
+            "
+
       - name: Stop disposable Supabase
         if: always()
         run: |
