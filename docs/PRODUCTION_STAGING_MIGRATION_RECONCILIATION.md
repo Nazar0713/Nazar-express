@@ -42,3 +42,17 @@ Therefore the privacy work in PR #58 and the per-staff visibility controls in PR
 ## Current decision
 
 Do not apply the branch's entire migration directory to the empty test project as-is. The migration ledger and filenames are not a safe one-to-one deployment manifest. No Production change is authorized by this audit.
+
+## Additional schema-dump security finding
+
+The schema-only dump was inspected directly. Its final default-privilege statements grant ALL on future public-schema tables, sequences, and functions to `anon`, `authenticated`, and `service_role`. This is broader than the intended least-privilege baseline and must not be copied blindly into staging.
+
+Before any restore, prepare a reviewed staging-specific copy that:
+- preserves the dump's explicit per-object grants and RLS definitions;
+- omits or replaces the broad `ALTER DEFAULT PRIVILEGES ... GRANT ALL` statements;
+- explicitly revokes default table, sequence, and function privileges from `anon`, `authenticated`, and `service_role` for objects created by `postgres`;
+- adds only narrowly scoped grants required by verified application flows.
+
+The Production dump also includes `pg_cron`, `pg_net`, `pg_stat_statements`, `pgcrypto`, `supabase_vault`, and `uuid-ossp`. The test project already has pgcrypto, supabase_vault, pg_net, pg_stat_statements, and uuid-ossp installed; pg_cron was not shown as installed. Do not blindly create platform-managed extensions or schemas; verify the supported extension setup and required jobs first.
+
+This is a security-sensitive baseline change. No staging restore or default-privilege change has been run.
