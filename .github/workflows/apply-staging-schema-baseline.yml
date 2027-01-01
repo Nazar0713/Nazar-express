@@ -91,7 +91,8 @@ jobs:
         run: |
           supabase migration repair 20270101090000 \
             --status applied \
-            --db-url "$STAGING_DB_URL"
+            --db-url "$STAGING_DB_URL" \
+            --yes
 
       - name: Verify staging baseline
         env:
