@@ -1,0 +1,54 @@
+# Current Production migration recovery reconciliation
+
+Date: 2027-01-01
+
+## Read-only evidence
+
+- Production Supabase project: `gngzbkqmgmouelsvtjqo`.
+- Current Production migration registry: **62 records**.
+- Current PR/test branch `test/security-pr18-phone-privacy` has **45** files in `supabase/migrations/`.
+- **31** Production version IDs have an exact version-prefix match in that active migration directory.
+- The other **31** Production records now have corresponding SQL files in `supabase/recovered_migrations/`.
+- The archive contains **31 SQL files** after this update.
+- The four newest Production migration statements were retrieved directly using a read-only SELECT from `supabase_migrations.schema_migrations.statements[1]`, then archived under their exact Production version/name.
+
+The reconciliation was computed by comparing the live migration registry versions against the first 14 digits of filenames in the active and recovered directories. No migration was applied, marked as applied, renamed in the active directory, or removed.
+
+## Four newly recovered Production SQL statements
+
+| Version | Recorded name | Archived file |
+|---|---|---|
+| `20270101103252` | `only_approved_couriers_see_open_orders` | `20270101103252_only_approved_couriers_see_open_orders.sql` |
+| `20270101103302` | `priced_orders` | `20270101103302_priced_orders.sql` |
+| `20270101103939` | `telegram_bot_order_actions` | `20270101103939_telegram_bot_order_actions.sql` |
+| `20270101112549` | `telegram_load_board` | `20270101112549_telegram_load_board.sql` |
+
+These four files preserve the SQL statement text returned by the Production migration registry. The archive adds provenance comments only. They are stored outside `supabase/migrations/` and must not be treated as runnable migrations.
+
+## Important SQL observations
+
+1. `only_approved_couriers_see_open_orders` replaces `public.is_active_courier()` so it requires courier role/capability, approved review status, and availability. This is a material security behavior that must be compared with the current live function and app expectations.
+2. `priced_orders` defines `public.create_priced_order(...)`, reads an active row from `public.tariffs`, calls `public.create_order(...)`, calculates a price from base price, included weight and extra kilogram price, and writes `orders.price_uzs`.
+3. `telegram_bot_order_actions` is a SECURITY DEFINER RPC granted only to `service_role`. It sets request JWT claims for the linked Telegram user, then delegates to the existing customer-cancel or delivery-status RPC.
+4. `telegram_load_board` creates `public.board_users` and `public.board_loads`, enables RLS, and revokes direct API-role table access.
+
+These observations describe the archived SQL text, not an independent proof of current runtime behavior. The functions/tables should be inspected read-only in Production and the separate test project before any future change.
+
+## Historical 58-record snapshot
+
+The original 2026-12-31 archive README and reconciliation report recorded 58 Production migration rows and 27 missing-version SQL files. The current Production registry has four additional rows dated 2027-01-01. The four newly archived files above extend the earlier 27-file archive to 31 files and reconcile the current registry to 62 records.
+
+## Remaining validation
+
+- Active same-prefix files are not automatically byte-identical to the statements recorded in Production. Compare their SQL bodies before replay or deployment.
+- Keep the two separate `super_admin_order_history_soft_delete` records distinct. Their SQL bodies are similar but not identical.
+- The current migration registry and SQL archive do not create a schema-only baseline for the empty security-test project.
+- The archived SQL must be syntax-checked and dependency-reviewed separately; the existing SQL CI workflow does not automatically include `supabase/recovered_migrations/`.
+- Runtime behavior, function grants, RLS policies, trigger wiring, and schema dependencies still require a read-only inventory and isolated test coverage.
+
+## Safety boundary
+
+- Production and the security-test project were not modified.
+- Do not copy recovered SQL into `supabase/migrations/` or run it as a batch.
+- Do not mark migrations as applied or alter migration history.
+- Do not merge PR #33 or apply any Production migration without explicit user approval after isolated validation.
