@@ -5,7 +5,7 @@ on:
   pull_request:
     paths:
       - "supabase/migrations/20270101070000_super_admin_contact_phone_visibility.sql"
-      - "staging/00_revoke_postgres_public_default_privileges.sql"
+      - "staging/**"
       - "mobile/**"
       - "docs/SUPER_ADMIN_CONTACT_PHONE_VISIBILITY_TESTS.md"
       - "docs/PRODUCTION_STAGING_MIGRATION_RECONCILIATION.md"
@@ -46,6 +46,8 @@ jobs:
           for path in paths:
               parse_sql(path.read_text(encoding="utf-8"))
               print(f"SQL syntax OK: {path}")
+          PY
+          PYTHONPATH=staging python -m unittest discover -s staging -p "test_*.py" -v
           PY
 
   flutter:
