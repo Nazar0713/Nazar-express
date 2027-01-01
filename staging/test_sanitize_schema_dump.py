@@ -25,13 +25,13 @@ class SanitizeSchemaDumpTests(unittest.TestCase):
         ]
         statements += ['ALTER PUBLICATION "supabase_realtime" OWNER TO "postgres";']
         explicit = 'GRANT SELECT ON TABLE public.service_regions TO anon;'
-        output, removed = sanitize("\\n".join(statements + [explicit]) + "\\n")
+        output, removed = sanitize("\n".join(statements + [explicit]) + "\n")
         self.assertEqual(sum(removed.values()), 87)
-        self.assertEqual(output, explicit + "\\n")
+        self.assertEqual(output, explicit + "\n")
 
     def test_fails_closed_on_unexpected_dump(self):
         with self.assertRaises(ValueError):
-            sanitize('ALTER DEFAULT PRIVILEGES FOR ROLE "postgres" IN SCHEMA "public" GRANT ALL ON TABLES TO "anon";\\n')
+            sanitize('ALTER DEFAULT PRIVILEGES FOR ROLE "postgres" IN SCHEMA "public" GRANT ALL ON TABLES TO "anon";\n')
 
     def test_contact_visibility_migration_has_required_guards(self):
         migration = (
