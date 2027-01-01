@@ -10,6 +10,7 @@ on:
   push:
     branches:
       - main
+      - 'design/green-brand-rollout'
     paths:
       - 'mobile/**'
       - '.github/workflows/flutter-checks.yml'
@@ -46,3 +47,37 @@ jobs:
       - name: Run Flutter tests
         working-directory: mobile
         run: flutter test
+
+      - name: Generate missing Android platform files
+        working-directory: mobile
+        run: |
+          if [ ! -d android ]; then
+            flutter create --platforms=android --project-name nazar_express_mobile .
+          fi
+
+      - name: Build Android debug APK
+        working-directory: mobile
+        env:
+          SUPABASE_URL: ${{ vars.SUPABASE_URL }}
+          SUPABASE_PUBLISHABLE_KEY: ${{ vars.SUPABASE_PUBLISHABLE_KEY }}
+        run: |
+          set -euo pipefail
+          if [ -z "${SUPABASE_URL}" ] || [ -z "${SUPABASE_PUBLISHABLE_KEY}" ]; then
+            echo "::error::Set SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY in GitHub Settings > Secrets and variables > Actions > Variables."
+            exit 1
+          fi
+          case "${SUPABASE_URL}" in
+            https://*) ;;
+            *) echo "::error::SUPABASE_URL must start with https://"; exit 1 ;;
+          esac
+          flutter build apk --debug \
+            --dart-define="SUPABASE_URL=${SUPABASE_URL}" \
+            --dart-define="SUPABASE_PUBLISHABLE_KEY=${SUPABASE_PUBLISHABLE_KEY}"
+
+      - name: Upload Android debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: nazar-express-android-debug
+          path: mobile/build/app/outputs/flutter-apk/app-debug.apk
+          if-no-files-found: error
+          retention-days: 7

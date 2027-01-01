@@ -72,81 +72,154 @@ class NazarExpressApp extends StatelessWidget {
 
   ThemeData _lightTheme() {
     final scheme = ColorScheme.fromSeed(
-      seedColor: const Color(0xFF1A73E8),
+      seedColor: const Color(0xFF0B8F4D),
       brightness: Brightness.light,
     ).copyWith(
-      primary: const Color(0xFF1A73E8),
-      secondary: const Color(0xFFF36C21),
+      primary: const Color(0xFF0B8F4D),
+      secondary: const Color(0xFF78D64B),
       surface: Colors.white,
     );
     return ThemeData(
       colorScheme: scheme,
-      scaffoldBackgroundColor: const Color(0xFFF7F8FC),
+      scaffoldBackgroundColor: const Color(0xFFF4FAF5),
       appBarTheme: const AppBarTheme(
         backgroundColor: Colors.white,
-        foregroundColor: Color(0xFF0B2454),
+        foregroundColor: Color(0xFF063B1F),
         elevation: 0,
         centerTitle: false,
+        surfaceTintColor: Colors.transparent,
       ),
       cardTheme: CardThemeData(
         color: Colors.white,
-        elevation: 1.5,
-        shadowColor: const Color(0x180B2454),
+        elevation: 1,
+        shadowColor: const Color(0x16063B1F),
+        margin: const EdgeInsets.symmetric(vertical: 5),
         shape: RoundedRectangleBorder(
           borderRadius: const BorderRadius.all(Radius.circular(20)),
-          side: const BorderSide(color: Color(0xFFE9EDF4)),
+          side: const BorderSide(color: Color(0xFFDCEBDD)),
         ),
       ),
+      inputDecorationTheme: InputDecorationTheme(
+        filled: true,
+        fillColor: const Color(0xFFF8FCF8),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(14),
+          borderSide: const BorderSide(color: Color(0xFFD5E6D8)),
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(14),
+          borderSide: const BorderSide(color: Color(0xFFD5E6D8)),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(14),
+          borderSide: const BorderSide(color: Color(0xFF0B8F4D), width: 1.6),
+        ),
+      ),
+      filledButtonTheme: FilledButtonThemeData(
+        style: FilledButton.styleFrom(
+          minimumSize: const Size(48, 50),
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
+          textStyle: const TextStyle(fontWeight: FontWeight.w700),
+        ),
+      ),
+      outlinedButtonTheme: OutlinedButtonThemeData(
+        style: OutlinedButton.styleFrom(
+          minimumSize: const Size(48, 48),
+          foregroundColor: const Color(0xFF087A3D),
+          side: const BorderSide(color: Color(0xFF9BC9A8)),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
+          textStyle: const TextStyle(fontWeight: FontWeight.w700),
+        ),
+      ),
+      textButtonTheme: TextButtonThemeData(
+        style: TextButton.styleFrom(
+          foregroundColor: const Color(0xFF087A3D),
+          textStyle: const TextStyle(fontWeight: FontWeight.w700),
+        ),
+      ),
+      navigationBarTheme: NavigationBarThemeData(
+        backgroundColor: Colors.white,
+        indicatorColor: const Color(0xFFDDF5E4),
+        labelTextStyle: WidgetStateProperty.resolveWith((states) =>
+          TextStyle(fontSize: 12, fontWeight: states.contains(WidgetState.selected)
+            ? FontWeight.w800 : FontWeight.w500)),
+      ),
+      dividerTheme: const DividerThemeData(color: Color(0xFFDCEBDD)),
       useMaterial3: true,
     );
   }
 
   ThemeData _darkTheme() {
     final scheme = ColorScheme.fromSeed(
-      seedColor: const Color(0xFF1A73E8),
+      seedColor: const Color(0xFF0B8F4D),
       brightness: Brightness.dark,
     ).copyWith(
-      primary: const Color(0xFF78AEFF),
-      secondary: const Color(0xFFFFA56E),
-      surface: const Color(0xFF171D2A),
+      primary: const Color(0xFF6EE7A0),
+      secondary: const Color(0xFFA7F36A),
+      surface: const Color(0xFF0B2414),
     );
     return ThemeData(
       brightness: Brightness.dark,
       colorScheme: scheme,
-      scaffoldBackgroundColor: const Color(0xFF101522),
+      scaffoldBackgroundColor: const Color(0xFF06170D),
       appBarTheme: const AppBarTheme(
-        backgroundColor: Color(0xFF171D2A),
+        backgroundColor: Color(0xFF0B2414),
         foregroundColor: Color(0xFFF4F7FC),
         elevation: 0,
         centerTitle: false,
       ),
       cardTheme: CardThemeData(
-        color: const Color(0xFF171D2A),
+        color: const Color(0xFF0B2414),
         elevation: 1.5,
         shadowColor: Colors.black26,
         shape: RoundedRectangleBorder(
           borderRadius: const BorderRadius.all(Radius.circular(20)),
-          side: const BorderSide(color: Color(0xFF303A4D)),
+          side: const BorderSide(color: Color(0xFF25402D)),
         ),
       ),
       dialogTheme: const DialogThemeData(
-        backgroundColor: Color(0xFF171D2A),
+        backgroundColor: Color(0xFF0B2414),
+      ),
+      filledButtonTheme: FilledButtonThemeData(
+        style: FilledButton.styleFrom(
+          minimumSize: const Size(48, 50),
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
+          textStyle: const TextStyle(fontWeight: FontWeight.w700),
+        ),
+      ),
+      outlinedButtonTheme: OutlinedButtonThemeData(
+        style: OutlinedButton.styleFrom(
+          minimumSize: const Size(48, 48),
+          foregroundColor: const Color(0xFF9CF0B8),
+          side: const BorderSide(color: Color(0xFF477A56)),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
+        ),
+      ),
+      textButtonTheme: TextButtonThemeData(
+        style: TextButton.styleFrom(foregroundColor: const Color(0xFF9CF0B8)),
+      ),
+      navigationBarTheme: NavigationBarThemeData(
+        backgroundColor: const Color(0xFF0B2414),
+        indicatorColor: const Color(0xFF174C2A),
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
-        fillColor: const Color(0xFF202A3A),
-        labelStyle: const TextStyle(color: Color(0xFFB8C5D8)),
-        hintStyle: const TextStyle(color: Color(0xFF91A0B5)),
+        fillColor: const Color(0xFF102E1C),
+        labelStyle: const TextStyle(color: Color(0xFFC3D8C9)),
+        hintStyle: const TextStyle(color: Color(0xFF8EAA96)),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(14),
-          borderSide: const BorderSide(color: Color(0xFF3B4960)),
+          borderSide: const BorderSide(color: Color(0xFF2A4A34)),
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(14),
-          borderSide: const BorderSide(color: Color(0xFF3B4960)),
+          borderSide: const BorderSide(color: Color(0xFF2A4A34)),
         ),
       ),
-      dividerTheme: const DividerThemeData(color: Color(0xFF303A4D)),
+      dividerTheme: const DividerThemeData(color: Color(0xFF25402D)),
       useMaterial3: true,
     );
   }
@@ -221,10 +294,10 @@ class RoleSelectionPage extends StatelessWidget {
             Container(
               width: 64, height: 64,
               decoration: BoxDecoration(
-                color: const Color(0xFF1A73E8).withOpacity(.12),
+                color: const Color(0xFF0B8F4D).withValues(alpha: .12),
                 borderRadius: BorderRadius.circular(18),
               ),
-              child: Icon(icon, size: 34, color: const Color(0xFF1A73E8)),
+              child: Icon(icon, size: 34, color: const Color(0xFF0B8F4D)),
             ),
             const SizedBox(width: 18),
             Expanded(child: Column(
@@ -636,11 +709,11 @@ class _AuthPageState extends State<AuthPage> {
                         ),
                       )
                     else
-                      const Padding(
-                        padding: EdgeInsets.only(top: 10),
+                      Padding(
+                        padding: const EdgeInsets.only(top: 10),
                         child: Text(
                           'Ro‘yxatdan o‘tgach, email tasdiqlash talab qilinishi mumkin.',
-                          style: TextStyle(color: Colors.black54),
+                          style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant),
                         ),
                       ),
                     const SizedBox(height: 12),
@@ -674,20 +747,27 @@ class _AuthPageState extends State<AuthPage> {
                         padding: const EdgeInsets.all(12),
                         decoration: BoxDecoration(
                           color: _isError
-                              ? const Color(0xFFFFEBEE)
-                              : const Color(0xFFE8F5E9),
+                              ? Theme.of(context).colorScheme.errorContainer
+                              : Theme.of(context).colorScheme.secondaryContainer,
                           borderRadius: BorderRadius.circular(12),
                         ),
-                        child: Text(_message!),
+                        child: Text(
+                          _message!,
+                          style: TextStyle(
+                            color: _isError
+                                ? Theme.of(context).colorScheme.onErrorContainer
+                                : Theme.of(context).colorScheme.onSecondaryContainer,
+                          ),
+                        ),
                       ),
                     ],
                     const SizedBox(height: 18),
-                    const Text(
+                    Text(
                       'Hozircha email va parol orqali kirish ishlatiladi. '
                       'Telefon OTP keyinchalik haqiqiy SMS provayder ulangach '
                       'faollashtiriladi.',
                       textAlign: TextAlign.center,
-                      style: TextStyle(fontSize: 12, color: Colors.black54),
+                      style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant),
                     ),
                   ],
                 ),
@@ -715,7 +795,6 @@ class _HomePageState extends State<HomePage> {
   String _connectionMessage = 'Ulanish hali tekshirilmagan';
   late final ValueNotifier<bool> _courierMode =
       ValueNotifier<bool>(widget.initialCourierMode);
-  bool _hasCourier = false;
 
   SupabaseClient get _client => Supabase.instance.client;
 
@@ -728,20 +807,15 @@ class _HomePageState extends State<HomePage> {
       if (!mounted) return;
       final isAdmin = profile['role'] == 'admin';
       setState(() {
-        _hasCourier = profile['role'] == 'courier' ||
-            profile['courier_enabled'] == true;
-        // Admin huquqi bo‘lmasa, yashirin Admin sahifasida qolib ketmasin.
+        // Rejim faqat tashqi kirish oynasida tanlanadi.
         if (!isAdmin && _tab > 3) _tab = 0;
       });
-      _courierMode.value = widget.initialCourierMode && _hasCourier;
+      // Keyingi ishga tushishlarda rejim profil roli bo‘yicha tiklanadi.
+      _courierMode.value =
+          profile['role'] == 'courier' || widget.initialCourierMode;
     } catch (_) {
       // Profil yuklanmasa, mijoz ko‘rinishi saqlanadi.
     }
-  }
-
-  void _setAppMode(bool courier) {
-    if (!_hasCourier) return;
-    _courierMode.value = courier;
   }
 
   Future<void> _openCreateOrder() async {
@@ -820,7 +894,7 @@ class _HomePageState extends State<HomePage> {
             child: Chip(
               avatar: Icon(
                 _connected ? Icons.cloud_done : Icons.cloud_off,
-                color: _connected ? Colors.green : Colors.orange,
+                color: _connected ? Theme.of(context).colorScheme.primary : Theme.of(context).colorScheme.tertiary,
               ),
               label: Text(_connected ? 'ONLINE' : 'ULANISH'),
             ),
@@ -829,43 +903,6 @@ class _HomePageState extends State<HomePage> {
       ),
       body: Column(
         children: [
-          if (_hasCourier)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 10, 16, 4),
-              child: Card(
-                margin: EdgeInsets.zero,
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: ValueListenableBuilder<bool>(
-                          valueListenable: _courierMode,
-                          builder: (context, isCourier, _) => SegmentedButton<bool>(
-                            showSelectedIcon: false,
-                            segments: const [
-                              ButtonSegment<bool>(
-                                value: false,
-                                icon: Icon(Icons.shopping_bag_outlined),
-                                label: Text('Mijoz'),
-                              ),
-                              ButtonSegment<bool>(
-                                value: true,
-                                icon: Icon(Icons.delivery_dining),
-                                label: Text('Kuryer'),
-                              ),
-                            ],
-                            selected: {isCourier},
-                            onSelectionChanged: (selection) =>
-                                _setAppMode(selection.first),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
           Expanded(
             child: IndexedStack(
               index: _tab,
@@ -878,6 +915,7 @@ class _HomePageState extends State<HomePage> {
                   courierMode: _courierMode,
                   onOpenOrders: () => setState(() => _tab = 1),
                   onCreateOrder: _openCreateOrder,
+                  onOpenMap: () => setState(() => _tab = 4),
                 ),
                 OrdersPage(courierMode: _courierMode),
                 const NotificationsPage(),
@@ -928,6 +966,7 @@ class Dashboard extends StatelessWidget {
     required this.courierMode,
     required this.onOpenOrders,
     required this.onCreateOrder,
+    required this.onOpenMap,
   });
 
   final bool connected;
@@ -937,24 +976,25 @@ class Dashboard extends StatelessWidget {
   final ValueNotifier<bool> courierMode;
   final VoidCallback onOpenOrders;
   final VoidCallback onCreateOrder;
+  final VoidCallback onOpenMap;
 
-  Widget _actionCard(BuildContext context, IconData icon, String title,
-      String subtitle, VoidCallback onTap) {
+  Widget _quickAction(BuildContext context, IconData icon, String title,
+      VoidCallback onTap, {Color? iconColor}) {
     return Expanded(
       child: Card(
+        margin: EdgeInsets.zero,
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: onTap,
           child: Padding(
-            padding: const EdgeInsets.all(14),
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 16),
             child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Icon(icon, size: 30, color: const Color(0xFF1769D2)),
-                const SizedBox(height: 10),
-                Text(title, style: const TextStyle(fontWeight: FontWeight.w800)),
-                const SizedBox(height: 4),
-                Text(subtitle, style: Theme.of(context).textTheme.bodySmall),
+                Icon(icon, size: 30,
+                    color: iconColor ?? const Color(0xFF0B8F4D)),
+                const SizedBox(height: 9),
+                Text(title, textAlign: TextAlign.center,
+                    style: const TextStyle(fontWeight: FontWeight.w700)),
               ],
             ),
           ),
@@ -967,116 +1007,202 @@ class Dashboard extends StatelessWidget {
   Widget build(BuildContext context) {
     return ValueListenableBuilder<bool>(
       valueListenable: courierMode,
-      builder: (context, isCourier, _) => ListView(
-        padding: const EdgeInsets.all(18),
-        children: [
-          Container(
-            padding: const EdgeInsets.all(20),
-            decoration: BoxDecoration(
-              color: const Color(0xFF0B2454),
-              borderRadius: BorderRadius.circular(24),
-              gradient: const LinearGradient(
-                colors: [Color(0xFF0B2454), Color(0xFF1769D2)],
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-              ),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                SvgPicture.asset('assets/nazar_logo.svg', width: 92, height: 57),
-                const SizedBox(height: 12),
-                Text(
-                  isCourier ? 'Buyurtmalarni tez va ishonchli yetkazing!' :
-                    'Buyurtma bering — vaqtingizni tejang!',
-                  style: const TextStyle(color: Colors.white,
-                    fontSize: 22, fontWeight: FontWeight.w800),
+      builder: (context, isCourier, _) {
+        final greetingName = Supabase.instance.client.auth.currentUser
+                ?.userMetadata?['full_name']?.toString() ??
+            'Nazar';
+        return ListView(
+          padding: const EdgeInsets.fromLTRB(16, 10, 16, 20),
+          children: [
+            Container(
+              padding: const EdgeInsets.all(20),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(24),
+                gradient: const LinearGradient(
+                  colors: [Color(0xFF075C32), Color(0xFF0B9A50)],
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
                 ),
-                const SizedBox(height: 6),
-                Text(
-                  isCourier
-                    ? 'Yangi jo‘natmalarni ko‘ring, qabul qiling va mijozga yetkazing.'
-                    : 'Posilka va yuklaringizni O‘zbekiston bo‘ylab yuboring.',
-                  style: const TextStyle(color: Color(0xFFE6ECF7), fontSize: 14),
-                ),
-                const SizedBox(height: 14),
-                FilledButton(
-                  onPressed: isCourier ? onOpenOrders : onCreateOrder,
-                  style: FilledButton.styleFrom(
-                    backgroundColor: Colors.white,
-                    foregroundColor: const Color(0xFF0B2454),
-                  ),
-                  child: Text(isCourier ? 'Buyurtmalarni ko‘rish' : 'Buyurtma berish'),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 14),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              _actionCard(
-                context,
-                isCourier ? Icons.delivery_dining : Icons.inventory_2_outlined,
-                isCourier ? 'Ochiq buyurtmalar' : 'Posilka yuborish',
-                isCourier ? 'Yangi topshiriqlarni ko‘ring' : 'Jo‘natma yaratish',
-                isCourier ? onOpenOrders : onCreateOrder,
               ),
-              const SizedBox(width: 10),
-              _actionCard(
-                context,
-                isCourier ? Icons.route_outlined : Icons.local_shipping_outlined,
-                isCourier ? 'Yetkazmalarim' : 'Yuk tashish',
-                isCourier ? 'Qabul qilingan buyurtmalar' : 'Yuk uchun buyurtma',
-                onOpenOrders,
-              ),
-            ],
-          ),
-          const SizedBox(height: 14),
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+              child: Row(
                 children: [
-                  Row(children: [
-                    Icon(connected ? Icons.cloud_done_outlined : Icons.cloud_off,
-                      color: connected ? Colors.green : Colors.orange),
-                    const SizedBox(width: 8),
-                    const Text('Tizim holati',
-                      style: TextStyle(fontWeight: FontWeight.w800)),
-                    const Spacer(),
-                    Chip(label: Text(connected ? 'ONLINE' : 'TEKSHIRISH')),
-                  ]),
-                  const SizedBox(height: 8),
-                  Text(message),
-                  const SizedBox(height: 8),
-                  Align(
-                    alignment: Alignment.centerLeft,
-                    child: OutlinedButton.icon(
-                      onPressed: checking ? null : onCheck,
-                      icon: const Icon(Icons.refresh),
-                      label: const Text('Ulanishni tekshirish'),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text('Assalomu alaykum,',
+                            style: TextStyle(color: Colors.white70,
+                                fontSize: 15, fontWeight: FontWeight.w600)),
+                        const SizedBox(height: 4),
+                        Text('$greetingName!',
+                            maxLines: 1, overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(color: Colors.white,
+                                fontSize: 25, fontWeight: FontWeight.w900)),
+                        const SizedBox(height: 12),
+                        Text(
+                          isCourier
+                              ? 'Buyurtmalarni tez va ishonchli yetkazing!'
+                              : 'Posilka va yuklaringizni O‘zbekiston bo‘ylab yuboring.',
+                          style: const TextStyle(color: Colors.white,
+                              fontSize: 13, fontWeight: FontWeight.w600),
+                        ),
+                        const SizedBox(height: 14),
+                        FilledButton(
+                          onPressed: isCourier ? onOpenOrders : onCreateOrder,
+                          style: FilledButton.styleFrom(
+                            backgroundColor: Colors.white,
+                            foregroundColor: const Color(0xFF075C32),
+                          ),
+                          child: Text(isCourier
+                              ? 'Buyurtmalarni ko‘rish'
+                              : 'Buyurtma berish'),
+                        ),
+                      ],
                     ),
                   ),
+                  const SizedBox(width: 8),
+                  const Icon(Icons.local_shipping_rounded,
+                      size: 76, color: Color(0xFFD8F5DF)),
                 ],
               ),
             ),
-          ),
-          const SizedBox(height: 14),
-          Card(
-            child: ListTile(
-              leading: const Icon(Icons.shield_outlined,
-                color: Color(0xFF1769D2)),
-              title: const Text('Tez. Ishonchli. Har doim siz bilan.',
-                style: TextStyle(fontWeight: FontWeight.w700)),
-              subtitle: Text(isCourier
-                ? 'Mijoz va kuryer rejimlari bitta akkauntda ishlaydi.'
-                : 'Buyurtmangiz holatini ilova orqali kuzatib boring.'),
+            const SizedBox(height: 16),
+            Row(children: [
+              _quickAction(context, Icons.inventory_2_outlined,
+                  'Buyurtmalarim', onOpenOrders),
+              const SizedBox(width: 9),
+              _quickAction(context, Icons.account_balance_wallet_outlined,
+                  'Tariflar', onCreateOrder),
+              const SizedBox(width: 9),
+              _quickAction(context, Icons.support_agent_outlined,
+                  'Yordam', onCheck),
+              const SizedBox(width: 9),
+              _quickAction(context, Icons.help_outline_rounded,
+                  'Qo‘llanma', onOpenMap, iconColor: Colors.blue),
+            ]),
+            const SizedBox(height: 16),
+            Card(
+              color: const Color(0xFFE0F8E8),
+              child: Padding(
+                padding: const EdgeInsets.all(18),
+                child: Row(children: [
+                  Expanded(child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: const [
+                      Text('AKSIYA',
+                          style: TextStyle(color: Color(0xFF087A3D),
+                              fontWeight: FontWeight.w900)),
+                      SizedBox(height: 7),
+                      Text('Butun O‘zbekiston bo‘ylab yetkazib berish',
+                          style: TextStyle(color: Color(0xFF063B1F),
+                              fontSize: 18, fontWeight: FontWeight.w900)),
+                    ],
+                  )),
+                  const Icon(Icons.inventory_2_rounded,
+                      size: 58, color: Color(0xFFE9A52B)),
+                ]),
+              ),
             ),
-          ),
-        ],
-      ),
+            const SizedBox(height: 12),
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Row(children: [
+                  Icon(connected ? Icons.cloud_done_outlined : Icons.cloud_off,
+                      size: 30,
+                      color: connected ? const Color(0xFF0B8F4D) : Colors.orange),
+                  const SizedBox(width: 12),
+                  Expanded(child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text('Tizim holati',
+                          style: TextStyle(fontWeight: FontWeight.w800)),
+                      const SizedBox(height: 4),
+                      Text(connected ? 'Barcha xizmatlar ishlayapti' : message),
+                    ],
+                  )),
+                  Chip(label: Text(connected ? 'ONLINE' : 'TEKSHIRISH')),
+                ]),
+              ),
+            ),
+            const SizedBox(height: 12),
+            Card(
+              clipBehavior: Clip.antiAlias,
+              child: InkWell(
+                onTap: onOpenMap,
+                child: SizedBox(
+                  height: 126,
+                  child: Stack(fit: StackFit.expand, children: [
+                    Container(
+                      decoration: const BoxDecoration(
+                        gradient: LinearGradient(
+                          colors: [Color(0xFFEAF8EF), Color(0xFFC9EED6)],
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                        ),
+                      ),
+                    ),
+                    const Positioned(
+                      right: 24,
+                      top: 15,
+                      child: Icon(Icons.location_on_rounded,
+                          size: 72, color: Color(0xFF0B8F4D)),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.all(18),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: const [
+                          Text('Xarita',
+                              style: TextStyle(fontSize: 21,
+                                  fontWeight: FontWeight.w900,
+                                  color: Color(0xFF063B1F))),
+                          SizedBox(height: 4),
+                          Text('Buyurtmalar va kuryerlar joylashuvi',
+                              style: TextStyle(color: Color(0xFF174B2C))),
+                        ],
+                      ),
+                    ),
+                    const Positioned(
+                      right: 14,
+                      bottom: 14,
+                      child: CircleAvatar(
+                        backgroundColor: Colors.white,
+                        child: Icon(Icons.chevron_right_rounded,
+                            color: Color(0xFF063B1F)),
+                      ),
+                    ),
+                  ]),
+                ),
+              ),
+            ),
+            const SizedBox(height: 12),
+            Card(
+              child: ListTile(
+                leading: const Icon(Icons.verified_user_outlined,
+                    color: Color(0xFF0B8F4D), size: 30),
+                title: const Text('Tez. Ishonchli. Har doim siz bilan.',
+                    style: TextStyle(fontWeight: FontWeight.w800)),
+                subtitle: Text(isCourier
+                    ? 'Yetkazmalar holatini ilova orqali boshqaring.'
+                    : 'Buyurtmangiz holatini ilova orqali kuzatib boring.'),
+              ),
+            ),
+            if (!connected) ...[
+              const SizedBox(height: 6),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: OutlinedButton.icon(
+                  onPressed: checking ? null : onCheck,
+                  icon: const Icon(Icons.refresh),
+                  label: const Text('Ulanishni tekshirish'),
+                ),
+              ),
+            ],
+          ],
+        );
+      },
     );
   }
 }
@@ -1093,6 +1219,7 @@ class _OrdersPageState extends State<OrdersPage> {
   String? error;
   String role = 'customer';
   bool courierRegistered = false;
+  String vehicleFilter = 'all';
   List<Map<String, dynamic>> orders = [];
   Map<String, Map<String, dynamic>> contacts = {};
   Map<String, List<Map<String, dynamic>>> events = {};
@@ -1100,6 +1227,17 @@ class _OrdersPageState extends State<OrdersPage> {
   bool _loadingRequest = false;
   SupabaseClient get db => Supabase.instance.client;
   bool get isCourier => courierRegistered && widget.courierMode.value;
+
+  List<Map<String, dynamic>> get visibleOrders {
+    if (!isCourier || vehicleFilter == 'all') return orders;
+    if (vehicleFilter == 'unknown') {
+      return orders.where((order) =>
+          order['required_vehicle_type'] == null &&
+          order['allow_unknown_vehicle'] == true).toList();
+    }
+    return orders.where((order) =>
+        order['required_vehicle_type'] == vehicleFilter).toList();
+  }
 
   @override
   void initState() {
@@ -1163,7 +1301,7 @@ class _OrdersPageState extends State<OrdersPage> {
       // Filtrlashni serverda bajaramiz: aks holda so‘nggi 100 ta
       // global buyurtma ichida foydalanuvchining buyurtmalari qolib ketishi mumkin.
       final select = db.from('orders').select(
-        'id, tracking_code, customer_id, courier_id, pickup_address, destination_address, parcel_description, status, created_at');
+        'id, tracking_code, customer_id, courier_id, pickup_address, destination_address, parcel_description, required_vehicle_type, allow_unknown_vehicle, status, created_at');
       final dynamic filteredQuery = isCourier
           ? select.or('courier_id.eq.$uid,and(status.eq.pending,courier_id.is.null)')
           : select.eq('customer_id', uid);
@@ -1346,6 +1484,37 @@ class _OrdersPageState extends State<OrdersPage> {
       Expanded(child: Text(isCourier ? 'Buyurtmalar' : 'Mening buyurtmalarim', style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800))),
       IconButton(onPressed: loading ? null : load, tooltip: 'Yangilash', icon: const Icon(Icons.refresh)),
     ])),
+    if (isCourier)
+      Padding(
+        padding: const EdgeInsets.fromLTRB(14, 0, 14, 8),
+        child: Row(children: [
+          const Icon(Icons.filter_alt_outlined, size: 20),
+          const SizedBox(width: 8),
+          const Text('Mashina turi:',
+              style: TextStyle(fontWeight: FontWeight.w700)),
+          const SizedBox(width: 8),
+          Expanded(
+            child: DropdownButtonFormField<String>(
+              initialValue: vehicleFilter,
+              isExpanded: true,
+              decoration: const InputDecoration(
+                isDense: true,
+                contentPadding: EdgeInsets.symmetric(horizontal: 10, vertical: 9),
+              ),
+              items: const [
+                DropdownMenuItem(value: 'all', child: Text('Barchasi')),
+                DropdownMenuItem(value: 'walking', child: Text('Piyoda')),
+                DropdownMenuItem(value: 'scooter', child: Text('Skuter')),
+                DropdownMenuItem(value: 'small', child: Text('Kichik mashina')),
+                DropdownMenuItem(value: 'medium', child: Text('O‘rta mashina')),
+                DropdownMenuItem(value: 'truck', child: Text('Fura')),
+                DropdownMenuItem(value: 'unknown', child: Text('Noma’lum transport')),
+              ],
+              onChanged: (value) => setState(() => vehicleFilter = value ?? 'all'),
+            ),
+          ),
+        ]),
+      ),
     if (!isCourier && role != 'admin')
       Padding(
         padding: const EdgeInsets.fromLTRB(14, 0, 14, 10),
@@ -1365,11 +1534,11 @@ class _OrdersPageState extends State<OrdersPage> {
       ),
     Expanded(child: loading ? const Center(child: CircularProgressIndicator())
       : error != null ? Center(child: Padding(padding: const EdgeInsets.all(20), child: Text('Yuklash xatosi: ' + error!, textAlign: TextAlign.center)))
-      : orders.isEmpty ? Center(child: Text(isCourier ? 'Ochiq buyurtmalar hozircha yo‘q.' : 'Buyurtmalar yo‘q. Yangi tugmasini bosing.', textAlign: TextAlign.center))
+      : visibleOrders.isEmpty ? Center(child: Text(isCourier ? (vehicleFilter == 'all' ? 'Ochiq buyurtmalar hozircha yo‘q.' : 'Tanlangan transport turiga mos buyurtma topilmadi.') : 'Buyurtmalar yo‘q. Yangi tugmasini bosing.', textAlign: TextAlign.center))
       : RefreshIndicator(onRefresh: load, child: ListView.builder(
-        padding: const EdgeInsets.all(12), itemCount: orders.length,
+        padding: const EdgeInsets.all(12), itemCount: visibleOrders.length,
         itemBuilder: (context, i) {
-          final o = orders[i]; final id = o['id'] as String;
+          final o = visibleOrders[i]; final id = o['id'] as String;
           final c = contacts[id]; final s = (o['status'] ?? '').toString();
           final open = s == 'pending' && o['courier_id'] == null;
           return Card(child: Padding(padding: const EdgeInsets.all(14), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -1394,7 +1563,7 @@ class _OrdersPageState extends State<OrdersPage> {
                       dense: true,
                       contentPadding: EdgeInsets.zero,
                       leading: const Icon(Icons.check_circle_outline,
-                        color: Color(0xFF1769D2), size: 20),
+                        color: Color(0xFF0B8F4D), size: 20),
                       title: Text(statusText((event['status'] ?? '').toString()),
                         style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
                       subtitle: Text([
@@ -1583,6 +1752,7 @@ class _NotificationsPageState extends State<NotificationsPage> {
 
   @override
   Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
     final unread = _items.where((item) => item['is_read'] != true).length;
     return Column(
       children: [
@@ -1608,7 +1778,7 @@ class _NotificationsPageState extends State<NotificationsPage> {
             child: Align(
               alignment: Alignment.centerLeft,
               child: Text('O‘qilmagan xabarlar: $unread',
-                style: const TextStyle(color: Color(0xFF1769D2),
+                style: TextStyle(color: colors.primary,
                   fontWeight: FontWeight.w700)),
             ),
           ),
@@ -1620,20 +1790,20 @@ class _NotificationsPageState extends State<NotificationsPage> {
                   padding: const EdgeInsets.all(20),
                   child: Text('Xabarlarni yuklash xatosi: $_error')))
               : _items.isEmpty
-                ? const Center(child: Padding(
-                    padding: EdgeInsets.all(24),
+                ? Center(child: Padding(
+                    padding: const EdgeInsets.all(24),
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Icon(Icons.notifications_none, size: 52,
-                          color: Colors.black38),
+                          color: colors.onSurfaceVariant),
                         SizedBox(height: 12),
                         Text('Hozircha xabarlar yo‘q',
                           style: TextStyle(fontWeight: FontWeight.w700)),
                         SizedBox(height: 4),
                         Text('Yangi buyurtmalar haqida xabarlar shu yerda ko‘rinadi.',
                           textAlign: TextAlign.center,
-                          style: TextStyle(color: Colors.black54)),
+                          style: TextStyle(color: colors.onSurfaceVariant)),
                       ],
                     ),
                   ))
@@ -1644,11 +1814,11 @@ class _NotificationsPageState extends State<NotificationsPage> {
                       final item = _items[index];
                       final read = item['is_read'] == true;
                       return Card(
-                        color: read ? null : const Color(0xFFEAF2FF),
+                        color: read ? null : colors.secondaryContainer,
                         child: ListTile(
                           leading: Icon(
                             read ? Icons.notifications_none : Icons.notifications_active,
-                            color: read ? Colors.black54 : const Color(0xFF1769D2)),
+                            color: read ? colors.onSurfaceVariant : colors.primary),
                           title: Text((item['title'] ?? 'Xabar').toString(),
                             style: TextStyle(fontWeight:
                               read ? FontWeight.w500 : FontWeight.w800)),
@@ -1659,12 +1829,12 @@ class _NotificationsPageState extends State<NotificationsPage> {
                               Text((item['body'] ?? '').toString()),
                               const SizedBox(height: 6),
                               Text(_dateLabel(item['created_at']),
-                                style: const TextStyle(fontSize: 11,
-                                  color: Colors.black54)),
+                                style: TextStyle(fontSize: 11,
+                                  color: colors.onSurfaceVariant)),
                             ],
                           ),
                           trailing: read ? null : const Icon(
-                            Icons.circle, size: 10, color: Color(0xFF1769D2)),
+                            Icons.circle, size: 10, color: Color(0xFF0B8F4D)),
                           onTap: read ? null : () => _markRead(item['id'].toString()),
                         ),
                       );
@@ -1688,6 +1858,8 @@ class _CreateOrderPageState extends State<CreateOrderPage> {
   final description = TextEditingController(), sender = TextEditingController();
   final senderPhone = TextEditingController(), recipient = TextEditingController();
   final recipientPhone = TextEditingController(), weight = TextEditingController();
+  String vehicleType = 'small';
+  bool allowUnknownVehicle = true;
   bool saving = false;
 
   @override
@@ -1716,16 +1888,15 @@ class _CreateOrderPageState extends State<CreateOrderPage> {
       decoration: InputDecoration(
         labelText: label,
         hintText: hint,
-        prefixIcon: Icon(icon, color: const Color(0xFF1769D2)),
+        prefixIcon: Icon(icon, color: Theme.of(context).colorScheme.primary),
         filled: true,
-        fillColor: const Color(0xFFF8FAFE),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(14),
-          borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+          borderSide: BorderSide(color: Theme.of(context).colorScheme.outlineVariant),
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(14),
-          borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+          borderSide: BorderSide(color: Theme.of(context).colorScheme.outlineVariant),
         ),
       ),
     ),
@@ -1744,10 +1915,13 @@ class _CreateOrderPageState extends State<CreateOrderPage> {
               width: 40,
               height: 40,
               decoration: BoxDecoration(
-                color: const Color(0xFFEAF2FF),
+                color: Theme.of(context).colorScheme.primaryContainer,
                 borderRadius: BorderRadius.circular(12),
               ),
-              child: Icon(icon, color: const Color(0xFF1769D2)),
+              child: Icon(
+                icon,
+                color: Theme.of(context).colorScheme.onPrimaryContainer,
+              ),
             ),
             const SizedBox(width: 12),
             Expanded(child: Column(
@@ -1756,8 +1930,8 @@ class _CreateOrderPageState extends State<CreateOrderPage> {
                 Text(title, style: const TextStyle(
                   fontSize: 17, fontWeight: FontWeight.w800)),
                 const SizedBox(height: 2),
-                Text(subtitle, style: const TextStyle(
-                  color: Colors.black54, fontSize: 12)),
+                Text(subtitle, style: TextStyle(
+                  color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 12)),
               ],
             )),
           ]),
@@ -1772,19 +1946,41 @@ class _CreateOrderPageState extends State<CreateOrderPage> {
     if (!form.currentState!.validate() || saving) return;
     setState(() => saving = true);
     try {
-      final grams = weight.text.trim().isEmpty ? null : int.tryParse(weight.text.trim());
-      if (weight.text.trim().isNotEmpty && (grams == null || grams < 1 || grams > 100000)) {
-        throw Exception('Og‘irlik grammda 1–100000 oralig‘ida bo‘lishi kerak.');
+      final rawWeight = weight.text.trim().replaceAll(',', '.');
+      final weightKg = rawWeight.isEmpty ? null : double.tryParse(rawWeight);
+      final grams = weightKg == null ? null : (weightKg * 1000).round();
+      if (rawWeight.isNotEmpty &&
+          (weightKg == null || !weightKg.isFinite ||
+              weightKg <= 0 || weightKg > 100)) {
+        throw Exception('Og‘irlik 0,001–100 kg oralig‘ida bo‘lishi kerak.');
       }
-      final r = await Supabase.instance.client.rpc('create_order', params: {
+      const vehicleLabels = {
+        'walking': 'Piyoda',
+        'scooter': 'Skuter',
+        'small': 'Kichik mashina',
+        'medium': 'O‘rta mashina',
+        'truck': 'Fura',
+      };
+      if (grams != null && vehicleType == 'walking' && grams > 20000) {
+        throw Exception('Piyoda yetkazishi uchun yuk 20 kg dan oshmasligi kerak.');
+      }
+      if (grams != null && vehicleType == 'scooter' && grams > 50000) {
+        throw Exception('Skuter yetkazishi uchun yuk 50 kg dan oshmasligi kerak.');
+      }
+      final vehicleInfo =
+          '[Transport: ${vehicleLabels[vehicleType]}; noma’lum tur: ${allowUnknownVehicle ? "ha" : "yo‘q"}]';
+      final parcelInfo = '${description.text.trim()}\\n$vehicleInfo';
+      final r = await Supabase.instance.client.rpc('create_order_with_transport', params: {
         'p_pickup_address':pickup.text.trim(),
         'p_destination_address':destination.text.trim(),
-        'p_parcel_description':description.text.trim(),
+        'p_parcel_description':parcelInfo,
         'p_sender_name':sender.text.trim(),
         'p_sender_phone':senderPhone.text.trim(),
         'p_recipient_name':recipient.text.trim(),
         'p_recipient_phone':recipientPhone.text.trim(),
         'p_weight_grams':grams,
+        'p_vehicle_type':vehicleType,
+        'p_allow_unknown_vehicle':allowUnknownVehicle,
       });
       final data = Map<String, dynamic>.from(r as Map);
       if (data['success'] != true) throw Exception('Buyurtma yaratilmadi');
@@ -1828,7 +2024,7 @@ class _CreateOrderPageState extends State<CreateOrderPage> {
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(22),
               gradient: const LinearGradient(
-                colors: [Color(0xFF0B2454), Color(0xFF1769D2)],
+                colors: [Color(0xFF063B1F), Color(0xFF0B8F4D)],
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
               ),
@@ -1845,7 +2041,7 @@ class _CreateOrderPageState extends State<CreateOrderPage> {
                       fontSize: 18, fontWeight: FontWeight.w800)),
                   SizedBox(height: 4),
                   Text('Ma’lumotlarni kiriting — kuryer topamiz.',
-                    style: TextStyle(color: Color(0xFFE6ECF7))),
+                    style: TextStyle(color: Color(0xFFE5F6E9))),
                 ],
               )),
             ]),
@@ -1866,14 +2062,117 @@ class _CreateOrderPageState extends State<CreateOrderPage> {
                     ? null : 'Manzil kamida 5 ta belgidan iborat bo‘lsin',
                 hint: 'Masalan: Toshkent, Yunusobod 4'),
               field(description, 'Jo‘natma tavsifi',
-                Icons.inventory_2_outlined, maxLength: 500,
-                validate: (v) => (v?.trim().length ?? 0) >= 2
-                    ? null : 'Tavsif kamida 2 ta belgidan iborat bo‘lsin',
+                Icons.inventory_2_outlined, maxLength: 350,
+                validate: (v) => (v?.trim().length ?? 0) >= 2 &&
+                        (v?.trim().length ?? 0) <= 350
+                    ? null : 'Tavsif 2–350 belgi oralig‘ida bo‘lsin',
                 hint: 'Masalan: Hujjatlar, kiyim-kechak'),
-              field(weight, 'Og‘irligi (gramm, ixtiyoriy)',
+              field(weight, 'Og‘irligi (kg, ixtiyoriy)',
                 Icons.scale_outlined,
-                type: TextInputType.number, optional: true,
-                hint: 'Masalan: 1500'),
+                type: const TextInputType.numberWithOptions(decimal: true),
+                optional: true,
+                hint: 'Masalan: 2.5'),
+            ],
+          ),
+          _section(
+            'Filtr',
+            'Yukingizga mos transport turini tanlang.',
+            Icons.filter_alt_outlined,
+            [
+              const Text('Transport turi',
+                  style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+              const SizedBox(height: 8),
+              RadioListTile<String>(
+                value: 'walking',
+                groupValue: vehicleType,
+                onChanged: saving ? null : (value) =>
+                    setState(() => vehicleType = value!),
+                contentPadding: EdgeInsets.zero,
+                secondary: const CircleAvatar(
+                  backgroundColor: Color(0xFF16A765),
+                  child: Icon(Icons.directions_walk_rounded, color: Colors.white),
+                ),
+                title: const Text('Piyoda',
+                    style: TextStyle(fontWeight: FontWeight.w800)),
+                subtitle: const Text('Yengil va kichik yuklar (0–20 kg)'),
+              ),
+              const Divider(height: 1),
+              RadioListTile<String>(
+                value: 'scooter',
+                groupValue: vehicleType,
+                onChanged: saving ? null : (value) =>
+                    setState(() => vehicleType = value!),
+                contentPadding: EdgeInsets.zero,
+                secondary: const CircleAvatar(
+                  backgroundColor: Color(0xFF0D9F91),
+                  child: Icon(Icons.electric_scooter_rounded, color: Colors.white),
+                ),
+                title: const Text('Skuter',
+                    style: TextStyle(fontWeight: FontWeight.w800)),
+                subtitle: const Text('Shahar ichida tez yetkazish (0–50 kg)'),
+              ),
+              const Divider(height: 1),
+              RadioListTile<String>(
+                value: 'small',
+                groupValue: vehicleType,
+                onChanged: saving ? null : (value) =>
+                    setState(() => vehicleType = value!),
+                contentPadding: EdgeInsets.zero,
+                secondary: const CircleAvatar(
+                  backgroundColor: Color(0xFF16C96A),
+                  child: Icon(Icons.airport_shuttle_rounded, color: Colors.white),
+                ),
+                title: const Text('Kichik mashina',
+                    style: TextStyle(fontWeight: FontWeight.w800)),
+                subtitle: const Text('Labo, Damas, Kia, Porter, Gazel'),
+              ),
+              const Divider(height: 1),
+              RadioListTile<String>(
+                value: 'medium',
+                groupValue: vehicleType,
+                onChanged: saving ? null : (value) =>
+                    setState(() => vehicleType = value!),
+                contentPadding: EdgeInsets.zero,
+                secondary: const CircleAvatar(
+                  backgroundColor: Color(0xFFFFB300),
+                  child: Icon(Icons.local_shipping_rounded, color: Colors.white),
+                ),
+                title: const Text('O‘rta mashina',
+                    style: TextStyle(fontWeight: FontWeight.w800)),
+                subtitle: const Text('Isuzu, Kamaz, FAW'),
+              ),
+              const Divider(height: 1),
+              RadioListTile<String>(
+                value: 'truck',
+                groupValue: vehicleType,
+                onChanged: saving ? null : (value) =>
+                    setState(() => vehicleType = value!),
+                contentPadding: EdgeInsets.zero,
+                secondary: const CircleAvatar(
+                  backgroundColor: Color(0xFF4169E1),
+                  child: Icon(Icons.fire_truck_rounded, color: Colors.white),
+                ),
+                title: const Text('Fura',
+                    style: TextStyle(fontWeight: FontWeight.w800)),
+                subtitle: const Text('Fura, tent, ref, treyler, shalanda'),
+              ),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Transporti ko‘rsatilmagan kuryerlar ham qabul qilsin',
+                    style: TextStyle(fontWeight: FontWeight.w700)),
+                value: allowUnknownVehicle,
+                onChanged: saving ? null : (value) =>
+                    setState(() => allowUnknownVehicle = value),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                'Mashina nomi ko‘rsatilmasa, og‘irlik bo‘yicha aniqlash uchun: '
+                '3.5 t gacha — kichik, 3.5–15 t — o‘rta, 15 t dan yuqori — fura.',
+                style: TextStyle(
+                  fontSize: 12,
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
+              ),
             ],
           ),
           _section(
@@ -1914,17 +2213,22 @@ class _CreateOrderPageState extends State<CreateOrderPage> {
             padding: const EdgeInsets.all(14),
             margin: const EdgeInsets.only(bottom: 14),
             decoration: BoxDecoration(
-              color: const Color(0xFFEAF2FF),
+              color: Theme.of(context).colorScheme.secondaryContainer,
               borderRadius: BorderRadius.circular(16),
             ),
-            child: const Row(children: [
-              Icon(Icons.verified_user_outlined,
-                color: Color(0xFF1769D2)),
-              SizedBox(width: 10),
+            child: Row(children: [
+              Icon(
+                Icons.verified_user_outlined,
+                color: Theme.of(context).colorScheme.onSecondaryContainer,
+              ),
+              const SizedBox(width: 10),
               Expanded(child: Text(
                 'Buyurtma ma’lumotlari xavfsiz saqlanadi. '
                 'Kuzatuv raqami buyurtma yaratilgach beriladi.',
-                style: TextStyle(fontSize: 12, color: Color(0xFF263B5C)),
+                style: TextStyle(
+                  fontSize: 12,
+                  color: Theme.of(context).colorScheme.onSecondaryContainer,
+                ),
               )),
             ]),
           ),
@@ -1968,6 +2272,7 @@ class _ProfilePageState extends State<ProfilePage> {
   bool _hasCourier = false;
   String _role = 'customer';
   String _review = 'pending';
+  String? _courierVehicleType;
   String? _error;
   SupabaseClient get _db => Supabase.instance.client;
 
@@ -1991,14 +2296,14 @@ class _ProfilePageState extends State<ProfilePage> {
     try {
       final uid = _db.auth.currentUser!.id;
       final p = await _db.from('profiles')
-          .select('role, courier_enabled, full_name, phone, city, courier_review, is_available')
+          .select('role, courier_enabled, full_name, phone, city, courier_review, is_available, courier_vehicle_type')
           .eq('id', uid).single();
       if (!mounted) return;
       setState(() {
         _role = (p['role'] ?? 'customer').toString();
-        _hasCourier = _role == 'courier' || p['courier_enabled'] == true;
         _review = (p['courier_review'] ?? 'pending').toString();
         _available = p['is_available'] == true;
+        _courierVehicleType = p['courier_vehicle_type'] as String?;
         _name.text = (p['full_name'] ?? '').toString();
         _phone.text = (p['phone'] ?? '').toString();
         _city.text = (p['city'] ?? '').toString();
@@ -2094,11 +2399,44 @@ class _ProfilePageState extends State<ProfilePage> {
     }
   }
 
+  Future<void> _setCourierVehicle(String? value) async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    try {
+      final result = await _db.rpc('set_my_courier_vehicle', params: {
+        'p_vehicle_type': value,
+      });
+      if (result is! Map || result['success'] != true) {
+        throw Exception('Transport turi saqlanmadi');
+      }
+      if (mounted) {
+        setState(() => _courierVehicleType = value);
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Kuryer transporti saqlandi.')),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Transportni saqlash xatosi: $e')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
   Future<void> _setAvailability(bool value) async {
     if (_busy) return;
     setState(() => _busy = true);
     try {
-      await _db.rpc('set_courier_availability', params: {'p_available': value});
+      final result = await _db.rpc(
+        'set_courier_availability',
+        params: {'p_available': value},
+      );
+      if (result is! Map || result['success'] != true) {
+        throw Exception('Kuryer faolligi server tomonidan tasdiqlanmadi.');
+      }
       if (mounted) setState(() => _available = value);
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(
         content: Text(value
@@ -2119,8 +2457,17 @@ class _ProfilePageState extends State<ProfilePage> {
     return ListView(
       padding: const EdgeInsets.all(18),
       children: [
-        const Text('Profil',
-            style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800)),
+        Row(
+          children: [
+            const Expanded(child: Text('Profil',
+              style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800))),
+            IconButton(
+              tooltip: 'Profilni yangilash',
+              onPressed: _loading || _busy ? null : _loadProfile,
+              icon: const Icon(Icons.refresh_rounded),
+            ),
+          ],
+        ),
         const SizedBox(height: 12),
         Card(child: ListTile(
           leading: const Icon(Icons.person_outline),
@@ -2130,6 +2477,13 @@ class _ProfilePageState extends State<ProfilePage> {
               : (_hasCourier || _role == 'courier') ? 'Kuryer + Mijoz' : 'Mijoz')),
         )),
         const SizedBox(height: 12),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(4, 8, 4, 2),
+          child: Text('ILOVA SOZLAMALARI',
+            style: TextStyle(fontSize: 12, letterSpacing: 1.1,
+              fontWeight: FontWeight.w800,
+              color: Theme.of(context).colorScheme.primary)),
+        ),
         Card(
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
@@ -2257,6 +2611,26 @@ class _ProfilePageState extends State<ProfilePage> {
               Text('Ko‘rib chiqish holati: ' + (_review == 'approved' ? 'Tasdiqlangan' : _review == 'rejected' ? 'Rad etilgan' : 'Kutilmoqda')),
               const SizedBox(height: 6),
               const Text('Ochiq buyurtmalarni ko‘rish va qabul qilish uchun faol holatni yoqing. Administrator tasdig‘i kutilayotgan bo‘lsa ham faol kuryer buyurtmalarni ko‘ra oladi.'),
+              DropdownButtonFormField<String>(
+                value: _courierVehicleType ?? '',
+                decoration: const InputDecoration(
+                  labelText: 'Mening transportim',
+                  prefixIcon: Icon(Icons.local_shipping_outlined),
+                ),
+                items: const [
+                  DropdownMenuItem(value: '', child: Text('Transportni tanlang')),
+                  DropdownMenuItem(value: 'walking', child: Text('Piyoda')),
+                  DropdownMenuItem(value: 'scooter', child: Text('Skuter')),
+                  DropdownMenuItem(value: 'small', child: Text('Kichik mashina')),
+                  DropdownMenuItem(value: 'medium', child: Text('O‘rta mashina')),
+                  DropdownMenuItem(value: 'truck', child: Text('Fura')),
+                ],
+                onChanged: _busy
+                    ? null
+                    : (value) => _setCourierVehicle(
+                        value == null || value.isEmpty ? null : value),
+              ),
+              const SizedBox(height: 8),
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
                 title: const Text('Kuryer faol'),
@@ -2270,7 +2644,7 @@ class _ProfilePageState extends State<ProfilePage> {
           const SizedBox(height: 14),
           const Card(
             child: ListTile(
-              leading: Icon(Icons.shopping_bag_outlined, color: Color(0xFF1A73E8)),
+              leading: Icon(Icons.shopping_bag_outlined, color: Color(0xFF0B8F4D)),
               title: Text('Mijoz rejimi'),
               subtitle: Text('Buyurtma berish va jo‘natmalaringizni kuzatish uchun Buyurtmalar bo‘limiga o‘ting.'),
             ),
@@ -2490,7 +2864,15 @@ class _AdminPageState extends State<AdminPage> with WidgetsBindingObserver {
     );
     if (saved != true || selectedId == null || !mounted) return;
     try {
-      await _db.rpc('super_admin_manage_staff', params: {'p_user_id': selectedId, 'p_staff_role': selectedRole, 'p_is_active': active});
+      final result = await _db.rpc('super_admin_manage_staff', params: {
+        'p_user_id': selectedId,
+        'p_staff_role': selectedRole,
+        'p_is_active': active,
+      });
+      final data = Map<String, dynamic>.from(result as Map);
+      if (data['success'] != true) {
+        throw Exception('Server xodim vakolati saqlanganini tasdiqlamadi.');
+      }
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Xodim vakolati saqlandi.')));
       await _load();
@@ -2550,7 +2932,13 @@ class _AdminPageState extends State<AdminPage> with WidgetsBindingObserver {
     }
     if (!mounted) return;
 
-    String? selectedCourier = order['courier_id']?.toString();
+    final assignableCouriers = _couriers
+        .where((courier) => courier['courier_review'] != 'rejected')
+        .toList();
+    final currentCourierId = order['courier_id']?.toString();
+    String? selectedCourier = assignableCouriers.any(
+      (courier) => courier['id'].toString() == currentCourierId,
+    ) ? currentCourierId : null;
     final note = TextEditingController();
     final currentStatus = (order['status'] ?? '').toString();
     final canManage = _canManageOrders && (currentStatus == 'pending' || currentStatus == 'assigned');
@@ -2593,7 +2981,7 @@ class _AdminPageState extends State<AdminPage> with WidgetsBindingObserver {
                       child: Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Icon(Icons.circle, size: 9, color: Color(0xFF1769D2)),
+                          const Icon(Icons.circle, size: 9, color: Color(0xFF0B8F4D)),
                           const SizedBox(width: 8),
                           Expanded(
                             child: Column(
@@ -2621,7 +3009,7 @@ class _AdminPageState extends State<AdminPage> with WidgetsBindingObserver {
                       value: selectedCourier,
                       isExpanded: true,
                       decoration: const InputDecoration(labelText: 'Kuryerni tanlang'),
-                      items: _couriers.map((courier) => DropdownMenuItem<String>(
+                      items: assignableCouriers.map((courier) => DropdownMenuItem<String>(
                         value: courier['id'].toString(),
                         child: Text((courier['full_name'] ?? 'Kuryer').toString()),
                       )).toList(),
@@ -2636,9 +3024,21 @@ class _AdminPageState extends State<AdminPage> with WidgetsBindingObserver {
                         border: OutlineInputBorder(),
                       ),
                     ),
-                  ] else
+                  ] else ...[
                     Text(_canManageOrders ? 'Bu buyurtma yakuniy holatda. O‘zgartirish mumkin emas.' : 'Sizda buyurtmani o‘zgartirish vakolati yo‘q. Tafsilotlar faqat ko‘rish uchun.',
-                      style: TextStyle(color: Colors.grey)),
+                      style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
+                    if (_staffRole == 'super_admin') ...[
+                      const SizedBox(height: 10),
+                      TextField(
+                        controller: note,
+                        maxLength: 300,
+                        decoration: const InputDecoration(
+                          labelText: 'O‘chirish sababi (ixtiyoriy)',
+                          border: OutlineInputBorder(),
+                        ),
+                      ),
+                    ],
+                  ],
                 ],
               ),
             ),
@@ -2739,11 +3139,15 @@ class _AdminPageState extends State<AdminPage> with WidgetsBindingObserver {
   Future<void> _setCourierAvailability(Map<String, dynamic> courier, bool available) async {
     if (!_canReviewCouriers) return;
     try {
-      await _db.rpc('admin_set_courier_availability', params: {
+      final result = await _db.rpc('admin_set_courier_availability', params: {
         'p_profile_id': courier['id'].toString(),
         'p_available': available,
         'p_note': 'Admin panel orqali o‘zgartirildi',
       });
+      final data = Map<String, dynamic>.from(result as Map);
+      if (data['success'] != true) {
+        throw Exception('Server kuryer holati o‘zgarganini tasdiqlamadi.');
+      }
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
         content: Text(available ? 'Kuryer faollashtirildi.' : 'Kuryer vaqtincha oflayn qilindi.'),
@@ -2758,10 +3162,14 @@ class _AdminPageState extends State<AdminPage> with WidgetsBindingObserver {
   Future<void> _reviewCourier(String id, String review) async {
     if (!_canReviewCouriers) return;
     try {
-      await _db.rpc('admin_set_courier_review', params: {
+      final result = await _db.rpc('admin_set_courier_review', params: {
         'p_profile_id': id,
         'p_review': review,
       });
+      final data = Map<String, dynamic>.from(result as Map);
+      if (data['success'] != true) {
+        throw Exception('Server kuryer tekshiruv holati saqlanganini tasdiqlamadi.');
+      }
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
         content: Text(review == 'approved'
@@ -3012,7 +3420,7 @@ class _AdminPageState extends State<AdminPage> with WidgetsBindingObserver {
       child: Padding(
         padding: const EdgeInsets.all(14),
         child: Row(children: [
-          Icon(icon, size: 28, color: const Color(0xFF1769D2)),
+          Icon(icon, size: 28, color: const Color(0xFF0B8F4D)),
           const SizedBox(width: 12),
           Expanded(child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -3121,7 +3529,7 @@ class _AdminPageState extends State<AdminPage> with WidgetsBindingObserver {
               title: Text('Kuryerlar ro‘yxati (${_couriers.length} ta, oxirgi 50)'),
               children: [for (final courier in _couriers)
                 ListTile(
-                  leading: Icon(courier['is_available'] == true ? Icons.wifi : Icons.wifi_off, color: courier['is_available'] == true ? Colors.green : Colors.grey),
+                  leading: Icon(courier['is_available'] == true ? Icons.wifi : Icons.wifi_off, color: courier['is_available'] == true ? Theme.of(context).colorScheme.primary : Theme.of(context).colorScheme.onSurfaceVariant),
                   title: Text((courier['full_name'] ?? 'Ismsiz kuryer').toString()),
                   subtitle: Text('${courier['city'] ?? 'Shahar yo‘q'} • ${courier['phone'] ?? 'Telefon yo‘q'} • ${{'pending': 'Tekshiruvda', 'approved': 'Tasdiqlangan', 'rejected': 'Rad etilgan'}[courier['courier_review']] ?? 'Noma’lum'}'),
                   trailing: _canReviewCouriers
@@ -3135,9 +3543,9 @@ class _AdminPageState extends State<AdminPage> with WidgetsBindingObserver {
           const Text('Kuryerlarni tekshirish',
             style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
           if (pending.isEmpty)
-            const Card(child: ListTile(
-              leading: Icon(Icons.verified_outlined, color: Colors.green),
-              title: Text('Tasdiq kutayotgan kuryer yo‘q'),
+            Card(child: ListTile(
+              leading: Icon(Icons.verified_outlined, color: Theme.of(context).colorScheme.primary),
+              title: const Text('Tasdiq kutayotgan kuryer yo‘q'),
             )),
           for (final courier in pending)
             Card(child: Padding(
@@ -3299,7 +3707,7 @@ class _AdminPageState extends State<AdminPage> with WidgetsBindingObserver {
               Map<String, dynamic>? profile;
               for (final candidate in _allProfiles) { if (candidate['id']?.toString() == member['user_id']?.toString()) { profile = candidate; break; } }
               final label = {'admin': 'Administrator', 'operator': 'Operator', 'supervisor': 'Nazoratchi', 'super_admin': 'Super Admin'}[member['staff_role']] ?? member['staff_role'].toString();
-              return Card(child: ListTile(leading: Icon(member['is_active'] == true ? Icons.verified_user_outlined : Icons.block, color: member['is_active'] == true ? Colors.green : Colors.grey), title: Text((profile?['full_name'] ?? 'Foydalanuvchi').toString()), subtitle: Text('$label • ${profile?['phone'] ?? ''} • ${member['is_active'] == true ? 'Faol' : 'Bloklangan'}'), trailing: member['staff_role'] == 'super_admin' ? const Icon(Icons.shield) : IconButton(tooltip: 'Tahrirlash', onPressed: () => _manageStaff({...member, 'full_name': profile?['full_name'], 'phone': profile?['phone']}), icon: const Icon(Icons.edit_outlined))));
+              return Card(child: ListTile(leading: Icon(member['is_active'] == true ? Icons.verified_user_outlined : Icons.block, color: member['is_active'] == true ? Theme.of(context).colorScheme.primary : Theme.of(context).colorScheme.onSurfaceVariant), title: Text((profile?['full_name'] ?? 'Foydalanuvchi').toString()), subtitle: Text('$label • ${profile?['phone'] ?? ''} • ${member['is_active'] == true ? 'Faol' : 'Bloklangan'}'), trailing: member['staff_role'] == 'super_admin' ? const Icon(Icons.shield) : IconButton(tooltip: 'Tahrirlash', onPressed: () => _manageStaff({...member, 'full_name': profile?['full_name'], 'phone': profile?['phone']}), icon: const Icon(Icons.edit_outlined))));
             }),
           ],
           const SizedBox(height: 12),

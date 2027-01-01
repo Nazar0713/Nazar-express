@@ -1,7 +1,20 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 320">
-  <g transform="translate(51.2 32) scale(0.8)">
-    <path d="M28 160C83 83 157 39 246 39c92 0 174 47 238 121-64 75-146 121-238 121C157 281 83 237 28 160Z" fill="none" stroke="#0B2454" stroke-width="23" stroke-linecap="round" stroke-linejoin="round"/>
-    <path d="M135 160c0-53 43-96 96-96s96 43 96 96-43 96-96 96-96-43-96-96Z" fill="#0B2454"/>
-    <path d="M205 119c0-21 17-38 38-38 20 0 37 17 37 38s-17 38-37 38c-21 0-38-17-38-38Z" fill="#FFFFFF"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 320" role="img" aria-labelledby="title desc">
+  <title id="title">Nazar Express</title>
+  <desc id="desc">Green delivery package with location pin</desc>
+  <defs>
+    <linearGradient id="green" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#9BFF54"/>
+      <stop offset="1" stop-color="#087A3D"/>
+    </linearGradient>
+  </defs>
+  <g transform="translate(42 22)">
+    <path d="M72 92 174 38l104 54-104 55Z" fill="#B8FF83"/>
+    <path d="M72 92v118l102 57V147Z" fill="#0B8F4D"/>
+    <path d="M278 92v118l-104 57V147Z" fill="url(#green)"/>
+    <path d="M174 38v109" stroke="#064D2A" stroke-width="9" opacity=".7"/>
+    <path d="M226 72c0-27 22-49 49-49s49 22 49 49c0 37-49 86-49 86s-49-49-49-86Z" fill="#063B1F" stroke="#9BFF54" stroke-width="8"/>
+    <circle cx="275" cy="72" r="17" fill="#9BFF54"/>
+    <path d="M118 158h38m-38 23h38" stroke="#E9FFE0" stroke-width="9" stroke-linecap="round"/>
+    <path d="M205 175h43" stroke="#063B1F" stroke-width="8" stroke-linecap="round"/>
   </g>
 </svg>

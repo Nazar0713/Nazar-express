@@ -1,0 +1,561 @@
+name: Transport matching isolated staging restore
+
+on:
+  push:
+    branches:
+      - design/green-brand-rollout
+    paths:
+      - 'supabase/migrations/20270101010000_add_structured_courier_transport_matching.sql'
+      - '.github/workflows/transport-matching-staging-restore.yml'
+  pull_request:
+    branches:
+      - main
+    paths:
+      - 'supabase/migrations/20270101010000_add_structured_courier_transport_matching.sql'
+      - '.github/workflows/transport-matching-staging-restore.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  restore-and-apply:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Supabase CLI
+        uses: supabase/setup-cli@v1
+        with:
+          version: 2.67.1
+
+      - name: Start disposable local Supabase
+        run: |
+          mkdir -p /tmp/nazar-transport-staging
+          cd /tmp/nazar-transport-staging
+          supabase init --force
+          supabase start
+
+      - name: Download sanitized staging baseline artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh run download 53100640863 \
+            --repo "${GITHUB_REPOSITORY}" \
+            --name nazar-express-staging-baseline-candidate \
+            --dir /tmp/nazar-transport-staging/dump
+          test -s /tmp/nazar-transport-staging/dump/schema.sql
+
+      - name: Restore isolated baseline
+        run: |
+          psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" \
+            --set ON_ERROR_STOP=1 --single-transaction \
+            --file /tmp/nazar-transport-staging/dump/schema.sql
+
+      - name: Apply transport matching migration locally
+        run: |
+          psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" \
+            --set ON_ERROR_STOP=1 --single-transaction \
+            --file supabase/migrations/20270101010000_add_structured_courier_transport_matching.sql
+
+      - name: Verify columns, RPCs and execute grants
+        run: |
+          psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" \
+            --set ON_ERROR_STOP=1 --command "
+              DO \$\$
+              BEGIN
+                IF NOT EXISTS (
+                  SELECT 1 FROM information_schema.columns
+                  WHERE table_schema='public' AND table_name='profiles'
+                    AND column_name='courier_vehicle_type'
+                ) THEN RAISE EXCEPTION 'profiles.courier_vehicle_type missing'; END IF;
+
+                IF NOT EXISTS (
+                  SELECT 1 FROM information_schema.columns
+                  WHERE table_schema='public' AND table_name='orders'
+                    AND column_name='required_vehicle_type'
+                ) THEN RAISE EXCEPTION 'orders.required_vehicle_type missing'; END IF;
+
+                IF NOT EXISTS (
+                  SELECT 1 FROM information_schema.columns
+                  WHERE table_schema='public' AND table_name='orders'
+                    AND column_name='allow_unknown_vehicle'
+                ) THEN RAISE EXCEPTION 'orders.allow_unknown_vehicle missing'; END IF;
+
+                IF to_regprocedure('public.set_my_courier_vehicle(text)') IS NULL
+                   OR to_regprocedure('public.create_order_with_transport(text,text,text,text,text,text,text,integer,text,boolean)') IS NULL
+                   OR to_regprocedure('public.accept_order(uuid)') IS NULL
+                THEN RAISE EXCEPTION 'One or more transport RPCs are missing'; END IF;
+
+                IF has_function_privilege('anon','public.set_my_courier_vehicle(text)','EXECUTE')
+                   OR has_function_privilege('anon','public.create_order_with_transport(text,text,text,text,text,text,text,integer,text,boolean)','EXECUTE')
+                   OR has_function_privilege('anon','public.accept_order(uuid)','EXECUTE')
+                THEN RAISE EXCEPTION 'anon unexpectedly has transport RPC execute access'; END IF;
+
+                IF NOT has_function_privilege('authenticated','public.set_my_courier_vehicle(text)','EXECUTE')
+                   OR NOT has_function_privilege('authenticated','public.create_order_with_transport(text,text,text,text,text,text,text,integer,text,boolean)','EXECUTE')
+                   OR NOT has_function_privilege('authenticated','public.accept_order(uuid)','EXECUTE')
+                THEN RAISE EXCEPTION 'authenticated is missing transport RPC execute access'; END IF;
+              END
+              \$\$;
+            "
+
+      - name: Inspect restored schema for safe functional test fixtures
+        run: |
+          psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" \
+            --set ON_ERROR_STOP=1 --pset pager=off --command "
+              SELECT 'COLUMNS' AS section, table_name, column_name,
+                     data_type, is_nullable, column_default
+              FROM information_schema.columns
+              WHERE table_schema='public'
+                AND table_name IN ('profiles','orders','order_contacts','delivery_codes','order_events','notifications')
+              ORDER BY table_name, ordinal_position;
+
+              SELECT 'ENUMS' AS section, t.typname AS enum_name, e.enumlabel, e.enumsortorder
+              FROM pg_type t
+              JOIN pg_enum e ON e.enumtypid=t.oid
+              JOIN pg_namespace n ON n.oid=t.typnamespace
+              WHERE n.nspname='public'
+                AND t.typname IN ('app_role','courier_review_status','order_status')
+              ORDER BY t.typname, e.enumsortorder;
+
+              SELECT 'POLICIES' AS section, tablename, policyname, roles,
+                     cmd, qual, with_check
+              FROM pg_policies
+              WHERE schemaname='public'
+                AND tablename IN ('profiles','orders','order_contacts','notifications','order_events')
+              ORDER BY tablename, policyname;
+
+              SELECT 'TRIGGERS' AS section, event_object_table, trigger_name,
+                     action_timing, event_manipulation, action_statement
+              FROM information_schema.triggers
+              WHERE event_object_schema='auth'
+                 OR (event_object_schema='public'
+                     AND event_object_table IN ('profiles','orders','notifications','order_events'))
+              ORDER BY event_object_schema, event_object_table, trigger_name;
+
+              SELECT 'CONSTRAINTS' AS section, c.conrelid::regclass AS table_name,
+                     c.conname, pg_get_constraintdef(c.oid) AS definition
+              FROM pg_constraint c
+              WHERE c.conrelid IN ('public.profiles'::regclass, 'public.orders'::regclass,
+                                   'public.order_contacts'::regclass, 'public.delivery_codes'::regclass,
+                                   'public.order_events'::regclass, 'public.notifications'::regclass)
+              ORDER BY c.conrelid::regclass::text, c.conname;
+
+              SELECT 'AUTH_USERS' AS section, column_name, data_type, is_nullable, column_default
+              FROM information_schema.columns
+              WHERE table_schema='auth' AND table_name='users'
+              ORDER BY ordinal_position;
+
+              SELECT 'FUNCTIONS' AS section, p.oid::regprocedure AS signature,
+                     pg_get_functiondef(p.oid) AS definition
+              FROM pg_proc p
+              JOIN pg_namespace n ON n.oid=p.pronamespace
+              WHERE n.nspname='public'
+                AND p.proname IN ('create_order','accept_order','is_active_courier',
+                                  'is_approved_available_courier')
+              ORDER BY p.proname;
+            "
+
+      - name: Run transport matching functional smoke tests
+        run: |
+          cat > /tmp/nazar-transport-staging/functional-tests.sql <<'SQL'
+          \set ON_ERROR_STOP on
+          INSERT INTO auth.users (
+            id, aud, role, email, encrypted_password, email_confirmed_at,
+            raw_app_meta_data, raw_user_meta_data, created_at, updated_at,
+            is_sso_user, is_anonymous
+          ) VALUES
+            ('10000000-0000-4000-8000-000000000001','authenticated','authenticated','customer-test@nazar.invalid','','now()','{}','{}',now(),now(),false,false),
+            ('10000000-0000-4000-8000-000000000002','authenticated','authenticated','scooter-test@nazar.invalid','','now()','{}','{}',now(),now(),false,false),
+            ('10000000-0000-4000-8000-000000000003','authenticated','authenticated','walking-test@nazar.invalid','','now()','{}','{}',now(),now(),false,false),
+            ('10000000-0000-4000-8000-000000000004','authenticated','authenticated','unknown-test@nazar.invalid','','now()','{}','{}',now(),now(),false,false),
+            ('10000000-0000-4000-8000-000000000005','authenticated','authenticated','unapproved-test@nazar.invalid','','now()','{}','{}',now(),now(),false,false),
+            ('10000000-0000-4000-8000-000000000006','authenticated','authenticated','unavailable-test@nazar.invalid','','now()','{}','{}',now(),now(),false,false),
+            ('10000000-0000-4000-8000-000000000007','authenticated','authenticated','dual-role-test@nazar.invalid','','now()','{}','{}',now(),now(),false,false);
+
+          INSERT INTO public.profiles (id, role, full_name, courier_review, is_available, courier_enabled)
+          VALUES
+            ('10000000-0000-4000-8000-000000000001','customer','Test Customer','pending',false,false),
+            ('10000000-0000-4000-8000-000000000002','courier','Test Scooter','approved',true,true),
+            ('10000000-0000-4000-8000-000000000003','courier','Test Walker','approved',true,true),
+            ('10000000-0000-4000-8000-000000000004','courier','Test Unknown','approved',true,true),
+            ('10000000-0000-4000-8000-000000000005','courier','Test Unapproved','pending',true,true),
+            ('10000000-0000-4000-8000-000000000006','courier','Test Unavailable','approved',false,true),
+            ('10000000-0000-4000-8000-000000000007','customer','Test Dual Role','approved',true,true);
+          UPDATE public.profiles
+             SET courier_vehicle_type='small'
+           WHERE id='10000000-0000-4000-8000-000000000007';
+
+          DO $test$
+          DECLARE
+            v_result jsonb;
+            v_order uuid;
+            v_failed boolean;
+          BEGIN
+            -- Unauthenticated vehicle update must fail.
+            PERFORM set_config('request.jwt.claim.sub','',true);
+            v_failed := false;
+            BEGIN
+              PERFORM public.set_my_courier_vehicle('scooter');
+            EXCEPTION WHEN OTHERS THEN v_failed := true;
+            END;
+            IF NOT v_failed THEN RAISE EXCEPTION 'FAIL: unauthenticated vehicle update was accepted'; END IF;
+
+            -- Courier vehicle preference is saved.
+            PERFORM set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000002',true);
+            v_result := public.set_my_courier_vehicle('scooter');
+            IF coalesce((v_result->>'success')::boolean,false) IS NOT TRUE THEN
+              RAISE EXCEPTION 'FAIL: courier vehicle preference was not saved';
+            END IF;
+
+            -- Customer creates a scooter order within the weight limit.
+            PERFORM set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000001',true);
+            v_result := public.create_order_with_transport(
+              'Qarshi markaziy manzil','Shahrisabz markaziy manzil','Test jo‘natma',
+              'Test Sender','998901234567','Test Recipient','998909876543',
+              15000,'scooter',false
+            );
+            IF coalesce((v_result->>'success')::boolean,false) IS NOT TRUE THEN
+              RAISE EXCEPTION 'FAIL: valid transport order creation failed: %',v_result;
+            END IF;
+            v_order := (v_result->>'order_id')::uuid;
+
+            -- Wrong transport category must be rejected.
+            PERFORM set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000003',true);
+            v_failed := false;
+            BEGIN
+              PERFORM public.accept_order(v_order);
+            EXCEPTION WHEN OTHERS THEN v_failed := true;
+            END;
+            IF NOT v_failed THEN RAISE EXCEPTION 'FAIL: mismatched vehicle accepted order'; END IF;
+
+            -- Matching scooter courier can accept; assignment/event/notification are checked.
+            PERFORM set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000002',true);
+            v_result := public.accept_order(v_order);
+            IF coalesce((v_result->>'success')::boolean,false) IS NOT TRUE THEN
+              RAISE EXCEPTION 'FAIL: matching courier could not accept order: %',v_result;
+            END IF;
+            IF NOT EXISTS (SELECT 1 FROM public.orders WHERE id=v_order
+                           AND courier_id='10000000-0000-4000-8000-000000000002'
+                           AND status='assigned') THEN
+              RAISE EXCEPTION 'FAIL: order assignment state is incorrect';
+            END IF;
+            IF NOT EXISTS (SELECT 1 FROM public.order_events WHERE order_id=v_order AND status='assigned') THEN
+              RAISE EXCEPTION 'FAIL: assignment event was not created';
+            END IF;
+            IF NOT EXISTS (SELECT 1 FROM public.notifications WHERE order_id=v_order
+                           AND recipient_id='10000000-0000-4000-8000-000000000001'
+                           AND notification_type='order_status') THEN
+              RAISE EXCEPTION 'FAIL: customer assignment notification was not created';
+            END IF;
+
+            -- Scooter weight above 50 kg must be rejected.
+            PERFORM set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000001',true);
+            v_failed := false;
+            BEGIN
+              PERFORM public.create_order_with_transport(
+                'Qarshi markaziy manzil','Kitob markaziy manzil','Og‘ir test jo‘natma',
+                'Test Sender','998901234567','Test Recipient','998909876543',
+                51000,'scooter',true
+              );
+            EXCEPTION WHEN OTHERS THEN v_failed := true;
+            END;
+            IF NOT v_failed THEN RAISE EXCEPTION 'FAIL: scooter order above 50 kg was accepted'; END IF;
+
+            -- Unknown-vehicle courier cannot accept when customer disallows it.
+            v_result := public.create_order_with_transport(
+              'Qarshi markaziy manzil','G‘uzor markaziy manzil','Noma’lum transport testi',
+              'Test Sender','998901234567','Test Recipient','998909876543',
+              5000,'small',false
+            );
+            v_order := (v_result->>'order_id')::uuid;
+            PERFORM set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000004',true);
+            v_failed := false;
+            BEGIN
+              PERFORM public.accept_order(v_order);
+            EXCEPTION WHEN OTHERS THEN v_failed := true;
+            END;
+            IF NOT v_failed THEN RAISE EXCEPTION 'FAIL: unknown-vehicle courier accepted disallowed order'; END IF;
+
+            -- Invalid and non-courier vehicle preference changes must be rejected.
+            PERFORM set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000002',true);
+            v_failed := false;
+            BEGIN
+              PERFORM public.set_my_courier_vehicle('airplane');
+            EXCEPTION WHEN OTHERS THEN v_failed := true;
+            END;
+            IF NOT v_failed THEN RAISE EXCEPTION 'FAIL: invalid vehicle category was accepted'; END IF;
+
+            PERFORM set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000001',true);
+            v_failed := false;
+            BEGIN
+              PERFORM public.set_my_courier_vehicle('small');
+            EXCEPTION WHEN OTHERS THEN v_failed := true;
+            END;
+            IF NOT v_failed THEN RAISE EXCEPTION 'FAIL: customer changed courier vehicle preference'; END IF;
+
+            -- Walking limit is enforced at 20 kg; a 21 kg parcel is rejected.
+            v_failed := false;
+            BEGIN
+              PERFORM public.create_order_with_transport(
+                'Qarshi markaziy manzil','Koson markaziy manzil','Og‘ir piyoda jo‘natma',
+                'Test Sender','998901234567','Test Recipient','998909876543',
+                21000,'walking',true
+              );
+            EXCEPTION WHEN OTHERS THEN v_failed := true;
+            END;
+            IF NOT v_failed THEN RAISE EXCEPTION 'FAIL: walking order above 20 kg was accepted'; END IF;
+
+            -- Exactly 20 kg walking order can be accepted by an approved, available walker.
+            PERFORM set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000003',true);
+            v_result := public.set_my_courier_vehicle('walking');
+            IF coalesce((v_result->>'success')::boolean,false) IS NOT TRUE THEN
+              RAISE EXCEPTION 'FAIL: walking courier preference was not saved';
+            END IF;
+            PERFORM set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000001',true);
+            v_result := public.create_order_with_transport(
+              'Qarshi markaziy manzil','Koson markaziy manzil','20 kg piyoda jo‘natma',
+              'Test Sender','998901234567','Test Recipient','998909876543',
+              20000,'walking',false
+            );
+            IF coalesce((v_result->>'success')::boolean,false) IS NOT TRUE THEN
+              RAISE EXCEPTION 'FAIL: walking order at 20 kg was rejected';
+            END IF;
+            v_order := (v_result->>'order_id')::uuid;
+            PERFORM set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000003',true);
+            v_result := public.accept_order(v_order);
+            IF coalesce((v_result->>'success')::boolean,false) IS NOT TRUE THEN
+              RAISE EXCEPTION 'FAIL: matching walking courier could not accept 20 kg order';
+            END IF;
+
+            -- Unapproved courier must not accept an order.
+            PERFORM set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000001',true);
+            v_result := public.create_order_with_transport(
+              'Qarshi markaziy manzil','Muborak markaziy manzil','Unapproved courier test',
+              'Test Sender','998901234567','Test Recipient','998909876543',
+              3000,'small',false
+            );
+            v_order := (v_result->>'order_id')::uuid;
+            PERFORM set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000005',true);
+            v_failed := false;
+            BEGIN
+              PERFORM public.accept_order(v_order);
+            EXCEPTION WHEN OTHERS THEN v_failed := true;
+            END;
+            IF NOT v_failed THEN RAISE EXCEPTION 'FAIL: unapproved courier accepted an order'; END IF;
+
+            -- Approved but unavailable courier must not accept an order.
+            PERFORM set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000001',true);
+            v_result := public.create_order_with_transport(
+              'Qarshi markaziy manzil','Dehqonobod markaziy manzil','Unavailable courier test',
+              'Test Sender','998901234567','Test Recipient','998909876543',
+              3000,'small',false
+            );
+            v_order := (v_result->>'order_id')::uuid;
+            PERFORM set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000006',true);
+            v_failed := false;
+            BEGIN
+              PERFORM public.accept_order(v_order);
+            EXCEPTION WHEN OTHERS THEN v_failed := true;
+            END;
+            IF NOT v_failed THEN RAISE EXCEPTION 'FAIL: unavailable courier accepted an order'; END IF;
+
+            -- A customer account with courier_enabled=true is a supported dual-role courier.
+            PERFORM set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000001',true);
+            v_result := public.create_order_with_transport(
+              'Qarshi markaziy manzil','Chiroqchi markaziy manzil','Dual role courier test',
+              'Test Sender','998901234567','Test Recipient','998909876543',
+              3000,'small',false
+            );
+            v_order := (v_result->>'order_id')::uuid;
+            PERFORM set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000007',true);
+            v_result := public.accept_order(v_order);
+            IF coalesce((v_result->>'success')::boolean,false) IS NOT TRUE THEN
+              RAISE EXCEPTION 'FAIL: approved available dual-role courier could not accept order: %',v_result;
+            END IF;
+
+            -- Unknown vehicle is allowed only when the customer opts in.
+            PERFORM set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000001',true);
+            v_result := public.create_order_with_transport(
+              'Qarshi markaziy manzil','Nishon markaziy manzil','Noma’lum transport ruxsatli',
+              'Test Sender','998901234567','Test Recipient','998909876543',
+              5000,'small',true
+            );
+            IF coalesce((v_result->>'success')::boolean,false) IS NOT TRUE THEN
+              RAISE EXCEPTION 'FAIL: order allowing unknown vehicle could not be created';
+            END IF;
+            v_order := (v_result->>'order_id')::uuid;
+            PERFORM set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000004',true);
+            v_result := public.accept_order(v_order);
+            IF coalesce((v_result->>'success')::boolean,false) IS NOT TRUE THEN
+              RAISE EXCEPTION 'FAIL: unknown-vehicle courier could not accept opted-in order';
+            END IF;
+          END;
+          $test$;
+
+          SELECT 'PASS: transport functional smoke tests completed' AS result;
+          SQL
+          psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" \
+            --set ON_ERROR_STOP=1 --single-transaction \
+            --file /tmp/nazar-transport-staging/functional-tests.sql
+
+      - name: Verify RLS isolation for authenticated and anonymous roles
+        run: |
+          cat > /tmp/nazar-transport-staging/rls-tests.sql <<'SQL'
+          \set ON_ERROR_STOP on
+          -- Verify row-level security is enabled on sensitive application tables.
+          DO $rls$
+          BEGIN
+            IF EXISTS (
+              SELECT 1 FROM pg_class c
+              JOIN pg_namespace n ON n.oid=c.relnamespace
+              WHERE n.nspname='public'
+                AND c.relname IN ('profiles','orders','order_contacts','order_events','notifications')
+                AND c.relrowsecurity IS NOT TRUE
+            ) THEN
+              RAISE EXCEPTION 'FAIL: RLS is disabled on a sensitive application table';
+            END IF;
+          END;
+          $rls$;
+
+          -- Create a private order and contact/notification fixtures using the isolated DB owner.
+          SELECT set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000001',false);
+          SELECT public.create_order_with_transport(
+            'Qarshi RLS test pickup','Qarshi RLS test destination','RLS privacy test',
+            'Private Sender','998901234567','Private Recipient','998909876543',
+            1000,'small',false
+          ) AS rls_order_result
+          \gset
+          SELECT (:'rls_order_result'::jsonb->>'order_id') AS rls_order_id \gset
+          SELECT set_config('nazar.rls_order_id', :'rls_order_id', false);
+
+          INSERT INTO public.notifications(recipient_id,order_id,notification_type,title,body)
+          VALUES
+            ('10000000-0000-4000-8000-000000000001', current_setting('nazar.rls_order_id')::uuid,'order_status','Private customer notice','private');
+
+          BEGIN;
+          SET LOCAL ROLE authenticated;
+          SELECT set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000001',true);
+          DO $customer$
+          DECLARE v_count integer;
+          BEGIN
+            SELECT count(*) INTO v_count FROM public.profiles;
+            IF v_count <> 1 THEN RAISE EXCEPTION 'FAIL: customer can read another profile (visible=%)',v_count; END IF;
+            SELECT count(*) INTO v_count FROM public.orders WHERE id=current_setting('nazar.rls_order_id')::uuid;
+            IF v_count <> 1 THEN RAISE EXCEPTION 'FAIL: customer cannot read own order'; END IF;
+            SELECT count(*) INTO v_count FROM public.order_contacts WHERE order_id=current_setting('nazar.rls_order_id')::uuid;
+            IF v_count <> 1 THEN RAISE EXCEPTION 'FAIL: customer cannot read own order contacts'; END IF;
+            SELECT count(*) INTO v_count FROM public.notifications
+             WHERE order_id=current_setting('nazar.rls_order_id')::uuid AND recipient_id='10000000-0000-4000-8000-000000000001';
+            IF v_count <> 1 THEN RAISE EXCEPTION 'FAIL: customer cannot read own notification'; END IF;
+          END;
+          $customer$;
+          ROLLBACK;
+
+          BEGIN;
+          SET LOCAL ROLE authenticated;
+          SELECT set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000004',true);
+          DO $other$
+          DECLARE v_count integer;
+          BEGIN
+            SELECT count(*) INTO v_count FROM public.profiles;
+            IF v_count <> 1 THEN RAISE EXCEPTION 'FAIL: courier can read another user profile'; END IF;
+            SELECT count(*) INTO v_count FROM public.order_contacts WHERE order_id=current_setting('nazar.rls_order_id')::uuid;
+            IF v_count <> 0 THEN RAISE EXCEPTION 'FAIL: unrelated courier can read private order contacts'; END IF;
+            SELECT count(*) INTO v_count FROM public.notifications
+             WHERE order_id=current_setting('nazar.rls_order_id')::uuid AND recipient_id='10000000-0000-4000-8000-000000000001';
+            IF v_count <> 0 THEN RAISE EXCEPTION 'FAIL: courier can read another user notification'; END IF;
+          END;
+          $other$;
+          ROLLBACK;
+
+          -- Anonymous users must not read application profile/order/contact rows.
+          BEGIN;
+          SET LOCAL ROLE anon;
+          SELECT set_config('request.jwt.claim.sub','',true);
+          DO $anonymous$
+          DECLARE v_count integer;
+          BEGIN
+            SELECT count(*) INTO v_count FROM public.profiles;
+            IF v_count <> 0 THEN RAISE EXCEPTION 'FAIL: anon can read profiles'; END IF;
+            SELECT count(*) INTO v_count FROM public.orders;
+            IF v_count <> 0 THEN RAISE EXCEPTION 'FAIL: anon can read orders'; END IF;
+            SELECT count(*) INTO v_count FROM public.order_contacts;
+            IF v_count <> 0 THEN RAISE EXCEPTION 'FAIL: anon can read order contacts'; END IF;
+          END;
+          $anonymous$;
+          ROLLBACK;
+
+          SELECT 'PASS: RLS isolation checks completed' AS result;
+          SQL
+          psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" \
+            --set ON_ERROR_STOP=1 \
+            --file /tmp/nazar-transport-staging/rls-tests.sql
+
+      - name: Verify concurrent courier acceptance is single-winner
+        run: |
+          set -euo pipefail
+          DB_URL="postgresql://postgres:postgres@127.0.0.1:54322/postgres"
+          RACE_ORDER_ID="$(psql "$DB_URL" --set ON_ERROR_STOP=1 --quiet --tuples-only --no-align --command "
+            SELECT set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000001',false);
+            SELECT (public.create_order_with_transport(
+              'Qarshi markaziy manzil','Yakkabog‘ markaziy manzil','Parallel qabul sinovi',
+              'Test Sender','998901234567','Test Recipient','998909876543',
+              1000,NULL,false
+            )->>'order_id');
+          " | tail -n 1)"
+          test -n "$RACE_ORDER_ID"
+
+          accept_as() {
+            local courier_id="$1"
+            psql "$DB_URL" --set ON_ERROR_STOP=1 --quiet --tuples-only --no-align --command "
+              SELECT set_config('request.jwt.claim.sub','$courier_id',false);
+              SELECT pg_sleep(0.25);
+              SELECT public.accept_order('$RACE_ORDER_ID');
+            " | tail -n 1
+          }
+
+          accept_as "10000000-0000-4000-8000-000000000002" > /tmp/nazar-race-courier-a.out &
+          pid_a=$!
+          accept_as "10000000-0000-4000-8000-000000000003" > /tmp/nazar-race-courier-b.out &
+          pid_b=$!
+          wait "$pid_a"
+          wait "$pid_b"
+
+          cat /tmp/nazar-race-courier-a.out /tmp/nazar-race-courier-b.out
+          winners="$(cat /tmp/nazar-race-courier-a.out /tmp/nazar-race-courier-b.out | grep -o '"success": true' | wc -l | tr -d ' ')"
+          test "$winners" = "1"
+
+          psql "$DB_URL" --set ON_ERROR_STOP=1 --command "
+            DO \$\$
+            DECLARE
+              v_order_id uuid := '$RACE_ORDER_ID';
+            BEGIN
+              IF (SELECT count(*) FROM public.orders
+                  WHERE id=v_order_id
+                    AND status='assigned'
+                    AND courier_id IN (
+                      '10000000-0000-4000-8000-000000000002',
+                      '10000000-0000-4000-8000-000000000003'
+                    )) <> 1 THEN
+                RAISE EXCEPTION 'FAIL: concurrent acceptance did not assign exactly one courier';
+              END IF;
+              IF (SELECT count(*) FROM public.order_events
+                  WHERE order_id=v_order_id AND status='assigned') <> 1 THEN
+                RAISE EXCEPTION 'FAIL: concurrent acceptance created unexpected assignment events';
+              END IF;
+            END
+            \$\$;
+          "
+          echo "PASS: concurrent acceptance had exactly one winner"
+
+      - name: Stop disposable Supabase
+        if: always()
+        run: |
+          if [ -d /tmp/nazar-transport-staging ]; then
+            cd /tmp/nazar-transport-staging
+            supabase stop --no-backup || true
+          fi
