@@ -33,4 +33,4 @@ jobs:
           name: nazar-express-production-schema-only
           path: production-schema.sql
           if-no-files-found: error
-          retention-days: 3
+          retention-days: 30
