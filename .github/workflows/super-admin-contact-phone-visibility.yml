@@ -128,6 +128,12 @@ jobs:
             \$\$;
           "
 
+      - name: Execute contact phone role matrix
+        run: |
+          psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" \
+            --set ON_ERROR_STOP=1 \
+            --file staging/contact_phone_role_matrix.sql
+
       - name: Stop disposable Supabase
         if: always()
         run: |
