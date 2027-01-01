@@ -23,14 +23,14 @@ void main() {
     test('requires 5 to 300 non-whitespace characters', () {
       expect(isValidCancellationReason('Sabab'), isTrue);
       expect(isValidCancellationReason('   Sabab   '), isTrue);
-      expect(isValidCancellationReason('A' * 300), isTrue);
+      expect(isValidCancellationReason(List.filled(300, 'A').join()), isTrue);
     });
 
     test('rejects missing, short, and overlong reasons', () {
       expect(isValidCancellationReason(null), isFalse);
       expect(isValidCancellationReason('   '), isFalse);
       expect(isValidCancellationReason('Yo‘q'), isFalse);
-      expect(isValidCancellationReason('A' * 301), isFalse);
+      expect(isValidCancellationReason(List.filled(301, 'A').join()), isFalse);
     });
   });
 
