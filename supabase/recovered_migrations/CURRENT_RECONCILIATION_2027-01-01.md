@@ -52,3 +52,29 @@ The original 2026-12-31 archive README and reconciliation report recorded 58 Pro
 - Do not copy recovered SQL into `supabase/migrations/` or run it as a batch.
 - Do not mark migrations as applied or alter migration history.
 - Do not merge PR #33 or apply any Production migration without explicit user approval after isolated validation.
+
+
+## Read-only Production runtime inventory
+
+A separate SELECT-only inspection checked whether the objects described by the four newest recovered migrations exist in the current Production schema:
+
+| Object | Runtime result |
+|---|---|
+| `public.is_active_courier()` | Exists |
+| `public.create_priced_order(...)` | Exists |
+| `public.telegram_bot_order_action(bigint,uuid,text)` | Exists |
+| `public.board_users` and `public.board_loads` | Both exist |
+| `public.tariffs` | Exists; current row count is 0 |
+| `public.ai_agents`, `ai_tasks`, `ai_messages`, `ai_task_results` | All exist |
+| AI agent rows | 7 configured agents, all marked active |
+| AI task/message/result rows | 0 in each table |
+| Public functions named `ai_%` | No matching functions returned |
+
+### Product implications
+
+- The seven AI agent records are present in Production, but this alone does not mean the agents are executing or coordinating. The inspected AI migration creates the four tables, RLS/grants, indexes, and seven agent records; it does not create AI orchestration RPCs. The current public schema query returned no `ai_%` functions, and task/message/result tables are empty.
+- All seven agent records currently store the model string `gpt-6.3-astra`. This is a database configuration value only; it does not prove that the runtime's OpenAI API integration supports or successfully invokes that model identifier.
+- The priced-order RPC exists, but the `tariffs` table currently has zero rows. The priced-order flow therefore needs a valid active tariff before it can create a priced order.
+- Telegram load-board tables exist and currently contain zero rows. This is consistent with an unused/empty board state, not proof that the Telegram bot workflow is fully operating.
+
+These were read-only object-existence and row-count checks. No table data was inserted, updated, or deleted.
