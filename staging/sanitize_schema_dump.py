@@ -1,60 +1,77 @@
 #!/usr/bin/env python3
-"""Create a staging-only schema dump without broad default grants or unused extensions.
+"""Build a staging-only application schema restore from a schema-only dump.
 
 Usage: python staging/sanitize_schema_dump.py input.sql output.sql
 
-This tool does not execute SQL. It fails closed unless it finds exactly nine
-broad default grants and exactly one CREATE EXTENSION statement for each of
-pg_cron and pg_net. Those two extensions are unused by the exported schema's
-functions and are intentionally not installed as part of this staging restore.
+This tool only transforms SQL text; it never executes SQL. It fails closed
+when the reviewed Production dump's expected platform-specific statements
+change, so a new dump must be reviewed before this script can be reused.
 """
 from pathlib import Path
 import re
 import sys
 
-GRANT = re.compile(
-    r'^ALTER DEFAULT PRIVILEGES FOR ROLE "postgres" IN SCHEMA "public" '
-    r'GRANT ALL ON (?:SEQUENCES|FUNCTIONS|TABLES) TO '
-    r'"(?:anon|authenticated|service_role)";$'
+EXTENSION = re.compile(r'^CREATE EXTENSION IF NOT EXISTS "[^"]+" WITH SCHEMA "[^"]+";$')
+OWNER = re.compile(
+    r'^ALTER (?:TYPE|FUNCTION|TABLE|SEQUENCE) .+ OWNER TO "postgres";$'
 )
-UNUSED_EXTENSION = re.compile(
-    r'^CREATE EXTENSION IF NOT EXISTS "(pg_cron|pg_net)" WITH SCHEMA '
-    r'"(?:pg_catalog|extensions)";$'
-)
+DEFAULT_ACL = re.compile(r'^ALTER DEFAULT PRIVILEGES FOR ROLE "postgres" IN SCHEMA "public" .+;$')
+ANON_SEQUENCE = re.compile(r'^GRANT ALL ON SEQUENCE .+ TO "anon";$')
+PUBLICATION_OWNER = 'ALTER PUBLICATION "supabase_realtime" OWNER TO "postgres";'
 
 
-def sanitize(source: str) -> tuple[str, int, int]:
-    kept = []
-    grants_removed = 0
-    extensions_removed = 0
+def sanitize(source: str) -> tuple[str, dict[str, int]]:
+    kept: list[str] = []
+    removed = {
+        "extension_statements": 0,
+        "postgres_owner_statements": 0,
+        "default_privilege_statements": 0,
+        "anon_sequence_grants": 0,
+        "publication_owner_statements": 0,
+    }
     for line in source.splitlines():
-        stripped = line.strip()
-        if GRANT.fullmatch(stripped):
-            grants_removed += 1
-        elif UNUSED_EXTENSION.fullmatch(stripped):
-            extensions_removed += 1
+        value = line.strip()
+        if EXTENSION.fullmatch(value):
+            removed["extension_statements"] += 1
+        elif OWNER.fullmatch(value):
+            removed["postgres_owner_statements"] += 1
+        elif DEFAULT_ACL.fullmatch(value):
+            removed["default_privilege_statements"] += 1
+        elif ANON_SEQUENCE.fullmatch(value):
+            removed["anon_sequence_grants"] += 1
+        elif value == PUBLICATION_OWNER:
+            removed["publication_owner_statements"] += 1
         else:
             kept.append(line)
-    if grants_removed != 9:
-        raise ValueError(f"Expected 9 broad default grants; found {grants_removed}.")
-    if extensions_removed != 2:
-        raise ValueError(f"Expected 2 unused extension statements; found {extensions_removed}.")
+
+    expected = {
+        "extension_statements": 6,
+        "postgres_owner_statements": 65,
+        "default_privilege_statements": 12,
+        "anon_sequence_grants": 3,
+        "publication_owner_statements": 1,
+    }
+    if removed != expected:
+        raise ValueError(f"Schema dump drift; expected removals {expected}, found {removed}.")
+
     output = "\n".join(kept) + ("\n" if source.endswith("\n") else "")
-    if any(GRANT.fullmatch(x.strip()) or UNUSED_EXTENSION.fullmatch(x.strip())
-           for x in output.splitlines()):
-        raise ValueError("A forbidden statement remains after sanitization.")
-    return output, grants_removed, extensions_removed
+    forbidden = (EXTENSION, OWNER, DEFAULT_ACL, ANON_SEQUENCE)
+    if any(pattern.fullmatch(line.strip()) for pattern in forbidden for line in output.splitlines()):
+        raise ValueError("A platform-specific statement remains after sanitization.")
+    if PUBLICATION_OWNER in output:
+        raise ValueError("Publication owner statement remains after sanitization.")
+    return output, removed
 
 
 def main() -> int:
     if len(sys.argv) != 3:
-        print("usage: sanitize_schema_dump.py input.sql output.sql", file=sys.stderr)
+        print("usage: python staging/sanitize_schema_dump.py input.sql output.sql", file=sys.stderr)
         return 2
-    src, dst = map(Path, sys.argv[1:])
-    output, grants, extensions = sanitize(src.read_text(encoding="utf-8"))
-    dst.write_text(output, encoding="utf-8")
-    print(f"Removed {grants} broad default grants and {extensions} unused extensions.")
-    print(f"Wrote {dst}")
+    source_path, output_path = map(Path, sys.argv[1:])
+    output, removed = sanitize(source_path.read_text(encoding="utf-8"))
+    output_path.write_text(output, encoding="utf-8")
+    print(f"Removed platform-specific statements: {removed}")
+    print(f"Wrote {output_path} ({output_path.stat().st_size} bytes)")
     return 0
 
 
