@@ -430,6 +430,7 @@ jobs:
           ) AS rls_order_result
           \gset
           SELECT (:'rls_order_result'::jsonb->>'order_id') AS rls_order_id \gset
+          SELECT set_config('nazar.rls_order_id', :'rls_order_id', false);
 
           INSERT INTO public.notifications(recipient_id,order_id,notification_type,title,body)
           VALUES
@@ -491,7 +492,7 @@ jobs:
           SELECT 'PASS: RLS isolation checks completed' AS result;
           SQL
           psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" \\
-            --set ON_ERROR_STOP=1 --single-transaction \\
+            --set ON_ERROR_STOP=1 \\
             --file /tmp/nazar-transport-staging/rls-tests.sql
 
       - name: Verify concurrent courier acceptance is single-winner
