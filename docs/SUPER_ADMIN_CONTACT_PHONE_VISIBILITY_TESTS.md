@@ -53,3 +53,25 @@ This is local CI evidence only. The managed staging project still has zero
 public tables and zero public functions. No migrations have been applied to
 managed staging or Production. The managed staging role-matrix and service-role
 integration checks remain outstanding.
+
+
+## Expanded local CI verification — Run #43
+
+Workflow: https://github.com/Nazar0713/Nazar-express/actions/runs/53096112528
+
+All three jobs completed successfully:
+- Disposable local Supabase schema restore and cleanup.
+- SQL parser.
+- Flutter dependency resolution, Analyze and Tests.
+
+The disposable local restore verified 20 public tables, 42 public functions,
+21 policies and RLS on all 20 tables. Both contact privacy migrations applied
+successfully. The expanded role matrix also passed the service_role check:
+service_role retains SELECT access to `order_contacts` for trusted backend
+integrations, while authenticated direct SELECT remains revoked. Customer,
+assigned courier, unrelated user, allowed/unallowed staff, Super Admin,
+non-Super-Admin denial, deactivation revocation and audit assertions passed.
+
+This remains local CI evidence only. Managed staging still has no application
+schema baseline; no application migration was applied to managed staging or
+Production. Real Telegram / service backend end-to-end checks remain outstanding.
