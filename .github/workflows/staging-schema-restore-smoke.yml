@@ -148,11 +148,18 @@ jobs:
             \$\$;
           "
 
+      - name: Generate staging baseline checksum
+        run: |
+          cd /tmp/nazar-schema-smoke/dump
+          sha256sum schema.sql > schema.sha256
+
       - name: Upload reviewed staging baseline candidate
         uses: actions/upload-artifact@v6
         with:
           name: nazar-express-staging-baseline-candidate
-          path: /tmp/nazar-schema-smoke/dump/schema.sql
+          path: |
+            /tmp/nazar-schema-smoke/dump/schema.sql
+            /tmp/nazar-schema-smoke/dump/schema.sha256
           if-no-files-found: error
           retention-days: 30
 
