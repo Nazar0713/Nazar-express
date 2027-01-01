@@ -73,6 +73,15 @@ jobs:
             --single-transaction \
             --file /tmp/nazar-schema-smoke/dump/schema.sql
 
+      - name: Apply staging-versioned contact privacy migrations
+        run: |
+          psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" --set ON_ERROR_STOP=1 --single-transaction --file staging/migrations/20270101091000_get_order_contacts_rpc.sql
+          psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" --set ON_ERROR_STOP=1 --single-transaction --file staging/migrations/20270101092000_super_admin_contact_phone_visibility.sql
+
+      - name: Run real role matrix against staging-versioned migrations
+        run: |
+          psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" --set ON_ERROR_STOP=1 --file staging/contact_phone_role_matrix.sql
+
       - name: Verify restored public schema
         run: |
           psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" \
