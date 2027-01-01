@@ -4,6 +4,7 @@ import 'map_page.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'validation/order_input_validators.dart';
 
 const _supabaseUrl = String.fromEnvironment('SUPABASE_URL');
 const _supabaseKey = String.fromEnvironment('SUPABASE_PUBLISHABLE_KEY');
@@ -1420,7 +1421,7 @@ class _OrdersPageState extends State<OrdersPage> {
     );
     codeController.dispose();
     if (code == null || !mounted) return;
-    if (!RegExp(r'^[0-9]{4}$').hasMatch(code.trim())) {
+    if (!isValidDeliveryCode(code)) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Tasdiqlash kodi aynan 4 ta raqam bo‘lishi kerak.')),
       );
@@ -2972,7 +2973,7 @@ class _AdminPageState extends State<AdminPage> with WidgetsBindingObserver {
               ),
               OutlinedButton(
                 onPressed: () {
-                  if (note.text.trim().isEmpty) {
+                  if (!isValidCancellationReason(note.text)) {
                     setDialogState(() => actionError = 'Bekor qilish sababini yozish majburiy.');
                     return;
                   }
