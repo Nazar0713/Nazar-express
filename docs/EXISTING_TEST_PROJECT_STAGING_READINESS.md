@@ -47,3 +47,28 @@ Do not install optional extensions speculatively.
 
 No schema migration has been applied to the managed test project. Production
 is unchanged.
+
+
+## Application schema dependency review
+
+The Production schema-only SQL was scanned for cross-schema references.
+The application functions rely on:
+- Supabase Auth helpers `auth.uid()` and `auth.role()`.
+- Supabase Vault view `vault.decrypted_secrets`.
+- `extensions.digest`, `extensions.gen_random_bytes` from pgcrypto.
+
+The existing test project already has Supabase Vault and pgcrypto installed,
+so those specific dependencies are present. The schema dump has no references
+to `net.*` or `cron.*`; therefore pg_net and pg_cron were excluded from the
+staging restore candidate. This is based on the current exported schema only;
+Telegram Edge Function / external worker deployment dependencies must still
+be tested separately.
+
+## Latest CI
+
+The commit that recorded the exact extension state triggered:
+https://github.com/Nazar0713/Nazar-express/actions/runs/53097284791
+
+At the time of this note, the run was queued. The preceding equivalent local
+restore and role-matrix runs were successful. This docs-only change does not
+change database behavior.
