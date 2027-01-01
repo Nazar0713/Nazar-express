@@ -1,6 +1,12 @@
 name: Staging schema restore smoke test
 
 on:
+  push:
+    branches:
+      - feature/super-admin-contact-phone-visibility
+    paths:
+      - 'staging/**'
+      - '.github/workflows/staging-schema-restore-smoke.yml'
   workflow_dispatch:
   pull_request:
     paths:
