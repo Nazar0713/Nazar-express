@@ -36,7 +36,7 @@ BEGIN
   INSERT INTO public.orders(
     id, customer_id, courier_id, pickup_address, destination_address, parcel_description, status
   ) VALUES (
-    v_order, v_customer, v_courier, 'Test pickup', 'Test destination', 'Test parcel', 'accepted'
+    v_order, v_customer, v_courier, 'Test pickup', 'Test destination', 'Test parcel', 'assigned'
   );
   INSERT INTO public.order_contacts(order_id, sender_name, sender_phone, recipient_name, recipient_phone)
   VALUES (v_order, 'Sender Test', '+998901111111', 'Recipient Test', '+998902222222');
