@@ -1,0 +1,58 @@
+name: Super Admin contact phone visibility checks
+
+on:
+  pull_request:
+    paths:
+      - "supabase/migrations/20270101070000_super_admin_contact_phone_visibility.sql"
+      - "mobile/**"
+      - "docs/SUPER_ADMIN_CONTACT_PHONE_VISIBILITY_TESTS.md"
+      - ".github/workflows/super-admin-contact-phone-visibility.yml"
+  push:
+    branches:
+      - "feature/super-admin-contact-phone-visibility"
+    paths:
+      - "supabase/migrations/20270101070000_super_admin_contact_phone_visibility.sql"
+      - "mobile/**"
+      - "docs/SUPER_ADMIN_CONTACT_PHONE_VISIBILITY_TESTS.md"
+      - ".github/workflows/super-admin-contact-phone-visibility.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  sql-parse:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install PostgreSQL parser
+        run: python -m pip install --disable-pip-version-check pglast
+      - name: Parse migration
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          from pglast import parse_sql
+          path = Path("supabase/migrations/20270101070000_super_admin_contact_phone_visibility.sql")
+          parse_sql(path.read_text(encoding="utf-8"))
+          print(f"SQL syntax OK: {path}")
+          PY
+
+  flutter:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - name: Resolve dependencies
+        run: flutter pub get
+      - name: Analyze
+        run: flutter analyze
+      - name: Tests
+        run: flutter test
