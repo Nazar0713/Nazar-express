@@ -50,3 +50,17 @@ This is a provenance archive, not a runnable migration directory. Some archived 
 - Do not mark migrations as applied manually.
 - Do not run the entire archive as a batch.
 - The current test branch also contains newer migration files that do not correspond to a Production migration-history record; those require separate review.
+
+
+## Current registry update — 2027-01-01
+
+The counts above describe the original 2026-12-31 recovery snapshot. A subsequent read-only check of the current Production registry returned 62 records. Four additional SQL statements were recovered from `supabase_migrations.schema_migrations.statements[1]` and archived:
+
+- `20270101103252_only_approved_couriers_see_open_orders.sql`
+- `20270101103302_priced_orders.sql`
+- `20270101103939_telegram_bot_order_actions.sql`
+- `20270101112549_telegram_load_board.sql`
+
+The archive now contains 31 SQL files corresponding to the 31 current Production history rows that do not have an exact version-prefix file in `test/security-pr18-phone-privacy/supabase/migrations/`. The current active branch contains 31 exact version-prefix matches. See `CURRENT_RECONCILIATION_2027-01-01.md` for the current 62-record count and the four new recovery details.
+
+This update is archival only. It does not change the active migration directory or either database.
