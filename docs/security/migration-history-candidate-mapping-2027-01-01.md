@@ -139,3 +139,34 @@ The branch also contains exact-prefix files for the two four-digit code entries 
 
 - `feature/phase5-pricing-service-areas` contains 42 migration files, including `20261225151000_route_based_tariffs_and_service_area_seed.sql`. It does not contain a migration named `priced_orders`. The tariff migration is not assumed equivalent to the database's `20270101103302 priced_orders` entry.
 - `ai/agent-team-architecture` contains 43 migration files, but no migration named `create_nazar_express_ai_team`. The database entry remains unresolved.
+
+
+## Follow-up: commit-level provenance for selected candidate files
+
+The branch-specific Git commit history was inspected for the exact migration paths. This provides stronger provenance than filename matching, but it still does not expose a checksum of the SQL body stored by Supabase's migration runner.
+
+### Four-digit delivery-code migrations
+
+| DB history row | Candidate file | Relevant Git commit | Commit message/date (UTC) | Assessment |
+|---|---|---|---|---|
+| `20261225143650 restore_four_digit_delivery_code` | `20261225143650_restore_four_digit_delivery_code.sql` | `c7ad984b2362` | “fix: align four-digit delivery code migration with applied database version” — 2026-12-25 14:37:00 | Strong corroborating evidence: commit explicitly says aligned with applied DB version. |
+| `20261225143838 align_four_digit_confirmation_validation` | `20261225143838_align_four_digit_confirmation_validation.sql` | `461320cfce2a` | “fix: align confirmation validation migration with applied database version” — 2026-12-25 14:38:49 | Strong corroborating evidence: commit explicitly says aligned with applied DB version. |
+| `20261225144202 temporarily_disable_courier_confirmation_codes` | `20261225144202_temporarily_disable_courier_confirmation_codes.sql` | `df84261d07aa` | “chore: align migration filename with applied Supabase version” — 2026-12-25 14:42:57 | Strong filename/version provenance; deployed body still needs confirmation. |
+| `20261225144233 support_legacy_app_no_code_delivery_completion` | `20261225144233_support_legacy_app_no_code_delivery_completion.sql` | `5e7dec1fac95` | “chore: align migration filename with applied Supabase version” — 2026-12-25 14:43:01 | Strong filename/version provenance; deployed body still needs confirmation. |
+
+### Telegram migration commit sequence
+
+The exact candidate files have the following commit history on `feature/telegram-only-logistics-v1`:
+
+| DB history row | Candidate file | Initial / relevant commits |
+|---|---|---|
+| `20261225172152 20261225180000_telegram_account_linking` | `20261225180000_telegram_account_linking.sql` | `902e0a81fd2d` (2026-12-25 16:15:09Z), then `ca6237495f56` (2026-12-25 16:26:15Z), which hardens group-chat and concurrent-claim behavior |
+| `20261225172157 20261225210000_telegram_webhook_idempotency` | `20261225210000_telegram_webhook_idempotency.sql` | `3b668f1b26d9` (2026-12-25 16:56:46Z), message: add webhook update idempotency |
+| `20261225172203 20261226090000_telegram_logistics_bot` | `20261226090000_telegram_logistics_bot.sql` | `beb64e598dda` (17:05:03Z), then role validation `5aea02dd7bfc` (17:05:12Z) and transport-mode validation `7279d06d18e6` (17:06:35Z) |
+| `20261225172208 20261226100000_telegram_message_outbox` | `20261226100000_telegram_message_outbox.sql` | `4ebc04a58bc7` (17:10:57Z), then schema-qualification fix `1484f28be1c7` (17:11:05Z) |
+
+The DB version values for these four rows are later than the corresponding candidate commits, and the recorded migration names contain the exact candidate filenames. This chronology is consistent with the candidates having been applied after the relevant commits, but it does not conclusively establish which blob was deployed. The exact deployed SQL or an authoritative deployment log is still required before marking these mappings approved.
+
+## Revised reconciliation position
+
+The previous “unresolved” classification for the four delivery-code migrations and four Telegram migrations is now revised to **strong candidate / corroborated by Git commit history**, not “confirmed deployed SQL”. The original 62-entry Supabase history remains unchanged. No migration or database operation was performed during this follow-up.
