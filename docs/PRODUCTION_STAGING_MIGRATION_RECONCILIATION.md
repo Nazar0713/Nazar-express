@@ -56,3 +56,18 @@ Before any restore, prepare a reviewed staging-specific copy that:
 The Production dump also includes `pg_cron`, `pg_net`, `pg_stat_statements`, `pgcrypto`, `supabase_vault`, and `uuid-ossp`. The test project already has pgcrypto, supabase_vault, pg_net, pg_stat_statements, and uuid-ossp installed; pg_cron was not shown as installed. Do not blindly create platform-managed extensions or schemas; verify the supported extension setup and required jobs first.
 
 This is a security-sensitive baseline change. No staging restore or default-privilege change has been run.
+
+## Sanitized schema artifact validation
+
+A schema-only SQL artifact was generated from the verified Production dump after removing exactly the nine broad default grants to `anon`, `authenticated`, and `service_role` for `postgres)-owned public tables, sequences, and functions.
+
+- Output artifact: `nazar-express-staging-schema-sanitized.sql`
+- SHA-256: `1bbf7f690eb552785d85476195df24f6e15a929f6fc0c4334e07da3f405f50d6`
+- 20 public table definitions detected.
+- 42 public function definitions detected.
+- 21 RLS policy definitions detected.
+- 20 public tables have RLS enabled in the dump.
+- No top-level `COPY` or `INSERT INTO` data-loading statements detected.
+- Exactly 9 broad default-grant statements removed; none remain.
+
+This is a reviewed intermediate artifact, not an approved restore script. It has not been executed against staging. Before restore, extension statements and platform-managed schemas/objects must be reconciled with the target project's installed extensions. Explicit per-object grants and RLS definitions must be reviewed after import. The default-privilege preflight SQL is retained separately and has not been executed.
