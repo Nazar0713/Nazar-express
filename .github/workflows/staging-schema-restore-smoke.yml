@@ -35,23 +35,43 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh run download 53071088064             --repo "${GITHUB_REPOSITORY}"             --name nazar-express-production-schema-only             --dir /tmp/nazar-schema-smoke/dump
+          gh run download 53071088064 \
+            --repo "${GITHUB_REPOSITORY}" \
+            --name nazar-express-production-schema-only \
+            --dir /tmp/nazar-schema-smoke/dump
           test -s /tmp/nazar-schema-smoke/dump/production-schema.sql
 
-      - name: Sanitize schema dump
+      - name: Build sanitized staging baseline candidate
         run: |
-          python staging/sanitize_schema_dump.py             /tmp/nazar-schema-smoke/dump/production-schema.sql             /tmp/nazar-schema-smoke/dump/schema.sql
+          python staging/sanitize_schema_dump.py \
+            /tmp/nazar-schema-smoke/dump/production-schema.sql \
+            /tmp/nazar-schema-smoke/dump/schema.sql
 
       - name: Verify staging baseline is stripped of platform grants
         run: |
           ! grep -Eq '^CREATE EXTENSION IF NOT EXISTS ' /tmp/nazar-schema-smoke/dump/schema.sql
           ! grep -Eq '^ALTER DEFAULT PRIVILEGES ' /tmp/nazar-schema-smoke/dump/schema.sql
-          ! grep -Eq '^ALTER (TYPE|FUNCTION|TABLE|SEQUENCE) .* OWNER TO "postgres";        run: |
-          psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres"             --set ON_ERROR_STOP=1             --single-transaction             --file /tmp/nazar-schema-smoke/dump/schema.sql
+          ! grep -Eq '^ALTER (TYPE|FUNCTION|TABLE|SEQUENCE) .* OWNER TO "postgres";$' /tmp/nazar-schema-smoke/dump/schema.sql
+          ! grep -Eq '^GRANT ALL ON SEQUENCE .* TO "anon";$' /tmp/nazar-schema-smoke/dump/schema.sql
+          ! grep -Fxq 'ALTER PUBLICATION "supabase_realtime" OWNER TO "postgres";' /tmp/nazar-schema-smoke/dump/schema.sql
+          test "$(grep -c '^CREATE TABLE' /tmp/nazar-schema-smoke/dump/schema.sql)" -eq 20
+          test "$(grep -c '^CREATE OR REPLACE FUNCTION' /tmp/nazar-schema-smoke/dump/schema.sql)" -eq 42
+          test "$(grep -c '^CREATE POLICY' /tmp/nazar-schema-smoke/dump/schema.sql)" -eq 21
+          test "$(grep -c '^CREATE OR REPLACE TRIGGER' /tmp/nazar-schema-smoke/dump/schema.sql)" -eq 8
+          test "$(grep -c ' ENABLE ROW LEVEL SECURITY;' /tmp/nazar-schema-smoke/dump/schema.sql)" -eq 20
+
+      - name: Restore into disposable local Supabase only
+        run: |
+          psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" \
+            --set ON_ERROR_STOP=1 \
+            --single-transaction \
+            --file /tmp/nazar-schema-smoke/dump/schema.sql
 
       - name: Verify restored public schema
         run: |
-          psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres"             --set ON_ERROR_STOP=1 --tuples-only --no-align             --command "
+          psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" \
+            --set ON_ERROR_STOP=1 --tuples-only --no-align \
+            --command "
               DO \$\$
               DECLARE
                 v_tables integer;
@@ -84,88 +104,6 @@ jobs:
           path: /tmp/nazar-schema-smoke/dump/schema.sql
           if-no-files-found: error
           retention-days: 7
-
-      - name: Stop disposable Supabase
-        if: always()
-        run: |
-          cd /tmp/nazar-schema-smoke
-          supabase stop --no-backup
- /tmp/nazar-schema-smoke/dump/schema.sql
-          ! grep -Eq '^GRANT ALL ON SEQUENCE .* TO "anon";        run: |
-          psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres"             --set ON_ERROR_STOP=1             --single-transaction             --file /tmp/nazar-schema-smoke/dump/schema.sql
-
-      - name: Verify restored public schema
-        run: |
-          psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres"             --set ON_ERROR_STOP=1 --tuples-only --no-align             --command "
-              DO \$\$
-              DECLARE
-                v_tables integer;
-                v_functions integer;
-                v_policies integer;
-                v_rls integer;
-              BEGIN
-                SELECT count(*) INTO v_tables
-                FROM pg_tables WHERE schemaname = 'public';
-                SELECT count(*) INTO v_functions
-                FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
-                WHERE n.nspname = 'public';
-                SELECT count(*) INTO v_policies
-                FROM pg_policies WHERE schemaname = 'public';
-                SELECT count(*) INTO v_rls
-                FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
-                WHERE n.nspname = 'public' AND c.relkind = 'r' AND c.relrowsecurity;
-                IF v_tables <> 20 OR v_functions <> 42 OR v_policies <> 21 OR v_rls <> 20 THEN
-                  RAISE EXCEPTION 'Unexpected restore counts: tables %, functions %, policies %, RLS tables %',
-                    v_tables, v_functions, v_policies, v_rls;
-                END IF;
-              END
-              \$\$;
-            "
-
-      - name: Stop disposable Supabase
-        if: always()
-        run: |
-          cd /tmp/nazar-schema-smoke
-          supabase stop --no-backup
- /tmp/nazar-schema-smoke/dump/schema.sql
-          ! grep -Fxq 'ALTER PUBLICATION "supabase_realtime" OWNER TO "postgres";' /tmp/nazar-schema-smoke/dump/schema.sql
-          test "$(grep -c '^CREATE TABLE' /tmp/nazar-schema-smoke/dump/schema.sql)" -eq 20
-          test "$(grep -c '^CREATE OR REPLACE FUNCTION' /tmp/nazar-schema-smoke/dump/schema.sql)" -eq 42
-          test "$(grep -c '^CREATE POLICY' /tmp/nazar-schema-smoke/dump/schema.sql)" -eq 21
-          test "$(grep -c '^CREATE OR REPLACE TRIGGER' /tmp/nazar-schema-smoke/dump/schema.sql)" -eq 8
-          test "$(grep -c ' ENABLE ROW LEVEL SECURITY;' /tmp/nazar-schema-smoke/dump/schema.sql)" -eq 20
-
-      - name: Restore into disposable local Supabase only
-        run: |
-          psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres"             --set ON_ERROR_STOP=1             --single-transaction             --file /tmp/nazar-schema-smoke/dump/schema.sql
-
-      - name: Verify restored public schema
-        run: |
-          psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres"             --set ON_ERROR_STOP=1 --tuples-only --no-align             --command "
-              DO \$\$
-              DECLARE
-                v_tables integer;
-                v_functions integer;
-                v_policies integer;
-                v_rls integer;
-              BEGIN
-                SELECT count(*) INTO v_tables
-                FROM pg_tables WHERE schemaname = 'public';
-                SELECT count(*) INTO v_functions
-                FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
-                WHERE n.nspname = 'public';
-                SELECT count(*) INTO v_policies
-                FROM pg_policies WHERE schemaname = 'public';
-                SELECT count(*) INTO v_rls
-                FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
-                WHERE n.nspname = 'public' AND c.relkind = 'r' AND c.relrowsecurity;
-                IF v_tables <> 20 OR v_functions <> 42 OR v_policies <> 21 OR v_rls <> 20 THEN
-                  RAISE EXCEPTION 'Unexpected restore counts: tables %, functions %, policies %, RLS tables %',
-                    v_tables, v_functions, v_policies, v_rls;
-                END IF;
-              END
-              \$\$;
-            "
 
       - name: Stop disposable Supabase
         if: always()
