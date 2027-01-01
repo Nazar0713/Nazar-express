@@ -1,0 +1,65 @@
+# Migration-history candidate mapping (read-only review)
+
+Date: 2027-01-01  
+Repository: `Nazar0713/Nazar-express`  
+Branch reviewed: `test/security-pr18-phone-privacy`  
+Database snapshot: Supabase migration-history snapshot recorded in `migration-history-reconciliation-2027-01-01.md`.
+
+## Scope and evidence standard
+
+This is a candidate index, **not an approved equivalence map**. The GitHub branch contains 45 migration files while the Supabase history snapshot contains 62 entries. The database history provides version and name metadata, but the original SQL bodies for the unmatched database versions have not yet been recovered. Therefore matching a similar filename or function name is not proof that two migrations have identical effects.
+
+No database was changed. No migration was applied, reverted, renamed, or marked as applied. Production remains untouched.
+
+## Candidate mappings found by repository inspection
+
+| Database history version and name | Current branch candidate | Evidence currently available | Status |
+|---|---|---|---|
+| `20261220055115 temporarily_disable_delivery_confirmation_codes` | `20261220100000_temporarily_disable_delivery_confirmation_codes.sql` | Exact name match; candidate file replaces `create_order` and `advance_delivery_status`. Original DB SQL body unavailable. | Name-only candidate |
+| `20261220065402 restrict_notification_updates_to_read_flag` | `20261220120000_restrict_notification_updates_to_read_flag.sql` | Exact name match; candidate is a small policy/permission migration. Original DB SQL body unavailable. | Name-only candidate |
+| `20261220170510 require_delivery_code_for_completion` | `20261226120000_require_delivery_code_for_completion.sql` | Exact name match; candidate defines delivery-confirmation RPCs and status progression. Original DB SQL body unavailable. | Name-only candidate |
+| `20261221101420 harden_customer_order_creation` | `20261221140000_harden_customer_order_creation.sql` | Exact name match; candidate replaces `public.create_order`. | Name-only candidate |
+| `20261221102346 restrict_direct_order_inserts` | `20261221150000_restrict_direct_order_inserts.sql` | Exact name match; candidate is a small SQL policy/permission migration. | Name-only candidate |
+| `20261221110043 align_profile_phone_validation` | `20261221160000_align_profile_phone_validation.sql` | Exact name match; candidate filename exists. | Name-only candidate |
+| `20261221112222 super_admin_order_history_soft_delete` | `20261221150000_super_admin_order_history_soft_delete.sql` | Exact name match; candidate defines `super_admin_delete_order` and related policies. There are two DB history rows with this name. | Ambiguous; do not map both |
+| `20261221112306 super_admin_order_history_soft_delete` | No second exact-name candidate in current directory | Same name as the prior DB row; only one current candidate file found. | Unresolved duplicate |
+| `20261221114824 super_admin_restore_deleted_orders` | `20261221160000_super_admin_restore_deleted_orders.sql` | Exact name match; candidate defines list/restore RPCs. | Name-only candidate |
+| `20261220143530 require_approved_courier_for_order_actions` | `20261230190000_require_approved_courier_assignment.sql` | Similar topic; candidate replaces `admin_manage_order`. Name and timestamp differ. | Weak semantic candidate |
+| `20261220143724 require_approved_courier_for_admin_activation` | No verified candidate | The current branch contains admin/courier permission migrations, but none has been proven equivalent to this entry. | Unresolved |
+| `20261220144008 require_approved_courier_for_delivery_progress` | No verified candidate | The current branch contains delivery progression logic in other files, but no original SQL comparison is available. | Unresolved |
+| `20261220170401 notify_only_approved_available_couriers` | `20261221130000_align_courier_visibility_and_notifications.sql` | Candidate includes active-courier notification and availability logic. This may overlap more than one historical migration. | Weak semantic candidate |
+| `20261220171344 add_delivery_confirmation_code_request` | `20261221120000_restore_secure_delivery_confirmation.sql` or `20261226120000_require_delivery_code_for_completion.sql` | Both current files relate to delivery confirmation; exact original SQL is unavailable. | Unresolved; multiple candidates |
+| `20261220173053 grant_customer_delivery_confirmation_rpc` | No verified candidate | Grant statements exist in later confirmation migrations, but no direct mapping evidence. | Unresolved |
+| `20261220173353 change_delivery_code_to_four_digits` | `20261226120000_require_delivery_code_for_completion.sql` or `20261226130000_customer_delivery_code_preference.sql` | Current files enforce four-digit confirmation behavior, but the original migration body is unavailable. | Unresolved; possible consolidation |
+| `20261222193741 create_nazar_express_ai_team` | No candidate in the current 45-file migration directory | No matching current migration filename was found. | Unresolved |
+| `20261225143650 restore_four_digit_delivery_code` | `20261226120000_require_delivery_code_for_completion.sql` | Current candidate contains delivery-code request/confirmation RPCs; historical body unavailable. | Weak semantic candidate |
+| `20261225143838 align_four_digit_confirmation_validation` | `20261226120000_require_delivery_code_for_completion.sql` | Current candidate contains confirmation validation; historical body unavailable. | Weak semantic candidate |
+| `20261225144202 temporarily_disable_courier_confirmation_codes` | No verified candidate | A prior disable migration exists, but it is not evidence for this later entry. | Unresolved |
+| `20261225144233 support_legacy_app_no_code_delivery_completion` | `20261226130000_customer_delivery_code_preference.sql` | Candidate defines `complete_delivery_without_code`; semantic overlap is plausible, not proven. | Weak semantic candidate |
+| Telegram entries (`20261225172152`, `20261225172157`, `20261225172203`, `20261225172208`, `20261225190231`, `20261225190311`, `20270101103939`, `20270101112549`) | No current Telegram migration files in the 45-file directory | Existing audit noted timestamp/name differences. The current directory listing does not contain Telegram migration files. | Unresolved; recover original SQL/source commits |
+| `20270101103252 only_approved_couriers_see_open_orders` | `20261221130000_align_courier_visibility_and_notifications.sql` | Candidate includes `is_active_courier` and `accept_order`; not proven equivalent. | Weak semantic candidate |
+| `20270101103302 priced_orders` | No verified candidate | No matching current migration file was found. | Unresolved |
+
+## What is established
+
+1. The current branch directory contains exactly 45 SQL migration files.
+2. Several unmatched database entries have exact *name* matches at different timestamps in the repository. This supports candidate investigation only.
+3. Two database history rows share the name `super_admin_order_history_soft_delete`, but only one current same-name SQL file exists. Do not assign the same file to both without recovering their original SQL or deployment evidence.
+4. Delivery-confirmation behavior appears across multiple current migrations. Treating these as one-to-one mappings without original SQL would be unsafe.
+5. The current migration folder does not contain the Telegram migration files named in the database snapshot.
+
+## Required evidence to approve a mapping
+
+For each unmatched database history row, obtain at least one of:
+- the exact original SQL body from a trusted deployment artifact or backup;
+- a Git blob/commit containing the original SQL body, with provenance;
+- an authoritative deployment record that links the DB version to a specific repository blob and confirms the deployed content hash.
+
+Then compare normalized SQL and dependencies, including function signatures, policies, grants, triggers, constraints, and ordering. A matching filename, function name, or approximate timestamp is insufficient.
+
+## Safety gate
+
+- Keep PR #33 Draft and unmerged.
+- Do not apply any migration to the Production Supabase project.
+- Do not edit historical migration files or migration-history rows to make the counts match.
+- Do not restore an application schema into the isolated security-test project until the migration sequence and source SQL are reviewed.
