@@ -40,7 +40,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          run_id="$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/476391632/runs" -X GET -f branch=feature/super-admin-contact-phone-visibility -f status=success -F per_page=1 --jq '.workflow_runs[0].id // empty')"
+          run_id="$(curl -fsSL -H "Authorization: Bearer ${GH_TOKEN}" -H "Accept: application/vnd.github+json" "https://api.github.com/repos/${GITHUB_REPOSITORY}/actions/workflows/476391632/runs?branch=feature/super-admin-contact-phone-visibility&status=success&per_page=1" | jq -r '.workflow_runs[0].id // empty')"
           if [ -z "$run_id" ] || [ "$run_id" = "null" ]; then
             echo "::error::No successful staging baseline candidate run found."
             exit 1
