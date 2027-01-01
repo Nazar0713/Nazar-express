@@ -6,7 +6,43 @@ CREATE TABLE IF NOT EXISTS public.admin_contact_phone_access (
 );
 
 ALTER TABLE public.admin_contact_phone_access ENABLE ROW LEVEL SECURITY;
-REVOKE ALL ON TABLE public.admin_contact_phone_access FROM PUBLIC, anon, authenticated, service_role;
+REVOKE ALL ON TABLE public.admin_contact_phone_access FROM PUBLIC, anon, authenticated;
+
+CREATE OR REPLACE FUNCTION public.revoke_contact_phone_access_on_staff_change()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $function$
+DECLARE
+  v_user_id uuid;
+BEGIN
+  IF TG_OP = 'DELETE' THEN
+    v_user_id := OLD.user_id;
+  ELSE
+    v_user_id := NEW.user_id;
+  END IF;
+
+  IF TG_OP = 'DELETE'
+     OR NEW.is_active IS DISTINCT FROM true
+     OR NEW.staff_role NOT IN ('admin', 'operator', 'supervisor') THEN
+    DELETE FROM public.admin_contact_phone_access WHERE user_id = v_user_id;
+  END IF;
+
+  IF TG_OP = 'DELETE' THEN
+    RETURN OLD;
+  END IF;
+  RETURN NEW;
+END;
+$function$;
+
+DROP TRIGGER IF EXISTS revoke_contact_phone_access_after_staff_change
+  ON public.admin_memberships;
+CREATE TRIGGER revoke_contact_phone_access_after_staff_change
+AFTER UPDATE OF is_active, staff_role OR DELETE
+ON public.admin_memberships
+FOR EACH ROW
+EXECUTE FUNCTION public.revoke_contact_phone_access_on_staff_change();
 
 CREATE OR REPLACE FUNCTION public.super_admin_list_contact_phone_access()
 RETURNS TABLE (user_id uuid, granted_at timestamptz, granted_by uuid)
