@@ -105,14 +105,15 @@ BEGIN
     DELETE FROM public.admin_contact_phone_access WHERE user_id = p_user_id;
   END IF;
 
-  INSERT INTO public.admin_audit_logs(action, target_user_id, details)
+  INSERT INTO public.admin_audit_logs(actor_id, action, target_user_id, details)
   VALUES (
+    v_actor,
     CASE WHEN p_can_view_phones
       THEN 'contact_phone_access_granted'
       ELSE 'contact_phone_access_revoked'
     END,
     p_user_id,
-    pg_catalog.jsonb_build_object('changed_by', v_actor, 'can_view_phones', p_can_view_phones)
+    pg_catalog.jsonb_build_object('can_view_phones', p_can_view_phones)
   );
 END;
 $function$;
