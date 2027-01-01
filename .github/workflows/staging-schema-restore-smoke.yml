@@ -1,0 +1,172 @@
+name: Staging schema restore smoke test
+
+on:
+  push:
+    branches:
+      - feature/super-admin-contact-phone-visibility
+    paths:
+      - 'staging/**'
+      - '.github/workflows/staging-schema-restore-smoke.yml'
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - "staging/**"
+      - "docs/STAGING_SCHEMA_RESTORE_VALIDATION.md"
+      - ".github/workflows/staging-schema-restore-smoke.yml"
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  local-schema-restore:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Install Supabase CLI
+        uses: supabase/setup-cli@v3
+        with:
+          version: 2.67.1
+
+      - name: Create isolated local Supabase project
+        run: |
+          mkdir -p /tmp/nazar-schema-smoke
+          cd /tmp/nazar-schema-smoke
+          supabase init --force
+          supabase start
+
+      - name: Download schema-only artifact from Production export workflow
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          api="https://api.github.com/repos/${GITHUB_REPOSITORY}"
+          headers=(-H "Authorization: Bearer ${GH_TOKEN}" -H "Accept: application/vnd.github+json")
+          run_id="$(curl -fsSL "${headers[@]}" "${api}/actions/workflows/476195538/runs?branch=main&status=success&per_page=1" | jq -r '.workflow_runs[0].id // empty')"
+          if [ -z "$run_id" ] || [ "$run_id" = "null" ]; then
+            echo "::error::No successful Production schema export found. Run the manual Export Production schema-only dump workflow first."
+            exit 1
+          fi
+          artifact_id="$(curl -fsSL "${headers[@]}" "${api}/actions/runs/${run_id}/artifacts?per_page=100" | jq -r '.artifacts[] | select(.name == "nazar-express-production-schema-only" and .expired == false) | .id' | head -n 1)"
+          if [ -z "$artifact_id" ] || [ "$artifact_id" = "null" ]; then
+            echo "::error::The latest successful Production export has no unexpired schema artifact."
+            exit 1
+          fi
+          mkdir -p /tmp/nazar-schema-smoke/download
+          curl -fsSL "${headers[@]}" -H "Accept: application/vnd.github+json" "${api}/actions/artifacts/${artifact_id}/zip" -o /tmp/nazar-schema-smoke/artifact.zip
+          unzip -q /tmp/nazar-schema-smoke/artifact.zip -d /tmp/nazar-schema-smoke/download
+          schema_file="$(find /tmp/nazar-schema-smoke/download -type f -name production-schema.sql -print -quit)"
+          if [ -z "$schema_file" ] || [ ! -s "$schema_file" ]; then
+            echo "::error::Downloaded artifact does not contain a non-empty production-schema.sql."
+            exit 1
+          fi
+          mkdir -p /tmp/nazar-schema-smoke/dump
+          cp "$schema_file" /tmp/nazar-schema-smoke/dump/production-schema.sql
+          test -s /tmp/nazar-schema-smoke/dump/production-schema.sql
+
+      - name: Build sanitized staging baseline candidate
+        run: |
+          python staging/sanitize_schema_dump.py \
+            /tmp/nazar-schema-smoke/dump/production-schema.sql \
+            /tmp/nazar-schema-smoke/dump/schema.sql
+
+      - name: Verify staging baseline is stripped of platform grants
+        run: |
+          ! grep -Eq '^CREATE EXTENSION IF NOT EXISTS ' /tmp/nazar-schema-smoke/dump/schema.sql
+          ! grep -Eq '^ALTER DEFAULT PRIVILEGES ' /tmp/nazar-schema-smoke/dump/schema.sql
+          ! grep -Eq '^ALTER (TYPE|FUNCTION|TABLE|SEQUENCE) .* OWNER TO "postgres";$' /tmp/nazar-schema-smoke/dump/schema.sql
+          ! grep -Eq '^GRANT ALL ON SEQUENCE .* TO "anon";$' /tmp/nazar-schema-smoke/dump/schema.sql
+          ! grep -Fxq 'ALTER PUBLICATION "supabase_realtime" OWNER TO "postgres";' /tmp/nazar-schema-smoke/dump/schema.sql
+          test "$(grep -c '^CREATE TABLE' /tmp/nazar-schema-smoke/dump/schema.sql)" -eq 20
+          test "$(grep -c '^CREATE OR REPLACE FUNCTION' /tmp/nazar-schema-smoke/dump/schema.sql)" -eq 42
+          test "$(grep -c '^CREATE POLICY' /tmp/nazar-schema-smoke/dump/schema.sql)" -eq 21
+          test "$(grep -c '^CREATE OR REPLACE TRIGGER' /tmp/nazar-schema-smoke/dump/schema.sql)" -eq 8
+          test "$(grep -c ' ENABLE ROW LEVEL SECURITY;' /tmp/nazar-schema-smoke/dump/schema.sql)" -eq 20
+
+      - name: Restore into disposable local Supabase only
+        run: |
+          psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" \
+            --set ON_ERROR_STOP=1 \
+            --single-transaction \
+            --file /tmp/nazar-schema-smoke/dump/schema.sql
+
+      - name: Apply staging-versioned contact privacy migrations
+        run: |
+          psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" --set ON_ERROR_STOP=1 --single-transaction --file staging/migrations/20270101091000_get_order_contacts_rpc.sql
+          psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" --set ON_ERROR_STOP=1 --single-transaction --file staging/migrations/20270101092000_super_admin_contact_phone_visibility.sql
+
+      - name: Run real role matrix against staging-versioned migrations
+        run: |
+          psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" --set ON_ERROR_STOP=1 --file staging/contact_phone_role_matrix.sql
+
+      - name: Verify restored public schema
+        run: |
+          psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" \
+            --set ON_ERROR_STOP=1 --tuples-only --no-align \
+            --command "
+              DO \$\$
+              DECLARE
+                v_tables integer;
+                v_functions integer;
+                v_policies integer;
+                v_rls integer;
+              BEGIN
+                SELECT count(*) INTO v_tables
+                FROM pg_tables WHERE schemaname = 'public';
+                SELECT count(*) INTO v_functions
+                FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+                WHERE n.nspname = 'public';
+                SELECT count(*) INTO v_policies
+                FROM pg_policies WHERE schemaname = 'public';
+                SELECT count(*) INTO v_rls
+                FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+                WHERE n.nspname = 'public' AND c.relkind = 'r' AND c.relrowsecurity;
+                IF v_tables <> 21 OR v_functions <> 46 OR v_policies <> 20 OR v_rls <> 21 THEN
+                  RAISE EXCEPTION 'Unexpected restore counts: tables %, functions %, policies %, RLS tables %',
+                    v_tables, v_functions, v_policies, v_rls;
+                END IF;
+              END
+              \$\$;
+            "
+
+      - name: Verify staging after contact privacy migrations
+        run: |
+          psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" --set ON_ERROR_STOP=1 --command "
+            DO \$\$
+            DECLARE t integer; f integer; p integer; r integer; tr integer;
+            BEGIN
+              SELECT count(*) INTO t FROM pg_tables WHERE schemaname='public';
+              SELECT count(*) INTO f FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname='public';
+              SELECT count(*) INTO p FROM pg_policies WHERE schemaname='public';
+              SELECT count(*) INTO r FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='public' AND c.relkind='r' AND c.relrowsecurity;
+              SELECT count(*) INTO tr FROM pg_trigger x JOIN pg_class c ON c.oid=x.tgrelid JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='public' AND NOT x.tgisinternal;
+              IF t <> 21 OR f <> 46 OR p <> 20 OR r <> 21 OR tr <> 9 THEN
+                RAISE EXCEPTION 'Post-migration mismatch: tables %, functions %, policies %, RLS %, triggers %',t,f,p,r,tr;
+              END IF;
+            END
+            \$\$;
+          "
+
+      - name: Generate staging baseline checksum
+        run: |
+          cd /tmp/nazar-schema-smoke/dump
+          sha256sum schema.sql > schema.sha256
+
+      - name: Upload reviewed staging baseline candidate
+        uses: actions/upload-artifact@v6
+        with:
+          name: nazar-express-staging-baseline-candidate
+          path: |
+            /tmp/nazar-schema-smoke/dump/schema.sql
+            /tmp/nazar-schema-smoke/dump/schema.sha256
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Stop disposable Supabase
+        if: always()
+        run: |
+          if [ -d /tmp/nazar-schema-smoke ]; then
+            cd /tmp/nazar-schema-smoke
+            supabase stop --no-backup || true
+          fi

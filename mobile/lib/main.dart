@@ -2319,6 +2319,7 @@ class _AdminPageState extends State<AdminPage> with WidgetsBindingObserver {
   bool _hasMoreOrders = true;
   String _staffRole = '';
   List<Map<String, dynamic>> _staff = [];
+  Set<String> _phoneVisibleStaffIds = <String>{};
   List<Map<String, dynamic>> _allProfiles = [];
   List<Map<String, dynamic>> _auditLogs = [];
   List<Map<String, dynamic>> _deletedOrders = [];
@@ -2405,7 +2406,15 @@ class _AdminPageState extends State<AdminPage> with WidgetsBindingObserver {
       ]);
       List<Map<String, dynamic>> auditRows = [];
       List<Map<String, dynamic>> deletedRows = [];
+      final phoneAccessIds = <String>{};
       if (_staffRole == 'super_admin') {
+        final phoneAccess = await _db.rpc('super_admin_list_contact_phone_access');
+        if (phoneAccess is List) {
+          for (final row in phoneAccess) {
+            final id = (row as Map)['user_id']?.toString();
+            if (id != null) phoneAccessIds.add(id);
+          }
+        }
         final deleted = await _db.rpc('super_admin_list_deleted_orders');
         if (deleted is List) deletedRows = List<Map<String, dynamic>>.from(deleted);
         final rows = await _db.from('admin_audit_logs')
@@ -2422,6 +2431,7 @@ class _AdminPageState extends State<AdminPage> with WidgetsBindingObserver {
         _regions = List<Map<String, dynamic>>.from(results[2] as List);
         _tariffs = List<Map<String, dynamic>>.from(results[3] as List);
         _staff = List<Map<String, dynamic>>.from(results[4] as List);
+        _phoneVisibleStaffIds = phoneAccessIds;
         _allProfiles = List<Map<String, dynamic>>.from(results[5] as List);
         _summary = Map<String, dynamic>.from(results[6] as Map);
         _cities = List<Map<String, dynamic>>.from(results[7] as List);
@@ -2457,6 +2467,33 @@ class _AdminPageState extends State<AdminPage> with WidgetsBindingObserver {
       await _load();
     } catch (e) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Tiklash amalga oshmadi: $e')));
+    }
+  }
+
+  Future<void> _setContactPhoneAccess(String userId, bool allowed) async {
+    if (_staffRole != 'super_admin') return;
+    try {
+      await _db.rpc('super_admin_set_contact_phone_access', params: {
+        'p_user_id': userId,
+        'p_can_view_phones': allowed,
+      });
+      if (!mounted) return;
+      setState(() {
+        if (allowed) {
+          _phoneVisibleStaffIds.add(userId);
+        } else {
+          _phoneVisibleStaffIds.remove(userId);
+        }
+      });
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(allowed
+            ? 'Telefon raqamlarini ko‘rish huquqi berildi.'
+            : 'Telefon raqamlarini ko‘rish huquqi olib tashlandi.'),
+      ));
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Ruxsatni o‘zgartirib bo‘lmadi: $e')),
+      );
     }
   }
 
@@ -3309,7 +3346,21 @@ class _AdminPageState extends State<AdminPage> with WidgetsBindingObserver {
               Map<String, dynamic>? profile;
               for (final candidate in _allProfiles) { if (candidate['id']?.toString() == member['user_id']?.toString()) { profile = candidate; break; } }
               final label = {'admin': 'Administrator', 'operator': 'Operator', 'supervisor': 'Nazoratchi', 'super_admin': 'Super Admin'}[member['staff_role']] ?? member['staff_role'].toString();
-              return Card(child: ListTile(leading: Icon(member['is_active'] == true ? Icons.verified_user_outlined : Icons.block, color: member['is_active'] == true ? Colors.green : Colors.grey), title: Text((profile?['full_name'] ?? 'Foydalanuvchi').toString()), subtitle: Text('$label • ${profile?['phone'] ?? ''} • ${member['is_active'] == true ? 'Faol' : 'Bloklangan'}'), trailing: member['staff_role'] == 'super_admin' ? const Icon(Icons.shield) : IconButton(tooltip: 'Tahrirlash', onPressed: () => _manageStaff({...member, 'full_name': profile?['full_name'], 'phone': profile?['phone']}), icon: const Icon(Icons.edit_outlined))));
+              return Card(child: ListTile(
+                leading: Icon(member['is_active'] == true ? Icons.verified_user_outlined : Icons.block, color: member['is_active'] == true ? Colors.green : Colors.grey),
+                title: Text((profile?['full_name'] ?? 'Foydalanuvchi').toString()),
+                subtitle: Text('$label • ${profile?['phone'] ?? ''} • ${member['is_active'] == true ? 'Faol' : 'Bloklangan'}'),
+                trailing: member['staff_role'] == 'super_admin'
+                    ? const Icon(Icons.shield)
+                    : Row(mainAxisSize: MainAxisSize.min, children: [
+                        if (member['is_active'] == true)
+                          Switch(
+                            value: _phoneVisibleStaffIds.contains(member['user_id']?.toString()),
+                            onChanged: (value) => _setContactPhoneAccess(member['user_id'].toString(), value),
+                          ),
+                        IconButton(tooltip: 'Tahrirlash', onPressed: () => _manageStaff({...member, 'full_name': profile?['full_name'], 'phone': profile?['phone']}), icon: const Icon(Icons.edit_outlined)),
+                      ]),
+              ));
             }),
           ],
           const SizedBox(height: 12),

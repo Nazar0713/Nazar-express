@@ -1,0 +1,150 @@
+name: Super Admin contact phone visibility checks
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - "supabase/migrations/20270101070000_super_admin_contact_phone_visibility.sql"
+      - "staging/**"
+      - "mobile/**"
+      - "docs/SUPER_ADMIN_CONTACT_PHONE_VISIBILITY_TESTS.md"
+      - "docs/PRODUCTION_STAGING_MIGRATION_RECONCILIATION.md"
+      - ".github/workflows/super-admin-contact-phone-visibility.yml"
+      - ".github/workflows/staging-schema-restore-smoke.yml"
+      - "docs/STAGING_SCHEMA_RESTORE_VALIDATION.md"
+  push:
+    branches:
+      - "feature/super-admin-contact-phone-visibility"
+    paths:
+      - "supabase/migrations/20270101070000_super_admin_contact_phone_visibility.sql"
+      - "staging/**"
+      - "mobile/**"
+      - "docs/SUPER_ADMIN_CONTACT_PHONE_VISIBILITY_TESTS.md"
+      - "docs/PRODUCTION_STAGING_MIGRATION_RECONCILIATION.md"
+      - ".github/workflows/super-admin-contact-phone-visibility.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  sql-parse:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install PostgreSQL parser
+        run: python -m pip install --disable-pip-version-check pglast
+      - name: Parse migration
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          from pglast import parse_sql
+          paths = [
+              Path("supabase/migrations/20261231180000_get_order_contacts_rpc.sql"),
+              Path("supabase/migrations/20270101070000_super_admin_contact_phone_visibility.sql"),
+              Path("staging/00_revoke_postgres_public_default_privileges.sql"),
+              Path("staging/migrations/20270101091000_get_order_contacts_rpc.sql"),
+              Path("staging/migrations/20270101092000_super_admin_contact_phone_visibility.sql"),
+          ]
+          for path in paths:
+              parse_sql(path.read_text(encoding="utf-8"))
+              print(f"SQL syntax OK: {path}")
+          PY
+          PYTHONPATH=staging python -m unittest discover -s staging -p "test_*.py" -v
+
+  flutter:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v6
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - name: Resolve dependencies
+        run: flutter pub get
+      - name: Analyze
+        run: flutter analyze --no-fatal-infos
+      - name: Tests
+        run: flutter test
+
+  local-schema-restore:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@v6
+      - name: Install Supabase CLI
+        uses: supabase/setup-cli@v3
+        with:
+          version: 2.67.1
+      - name: Start disposable local Supabase
+        run: |
+          mkdir -p /tmp/nazar-schema-smoke
+          cd /tmp/nazar-schema-smoke
+          supabase init --force
+          supabase start
+      - name: Download schema-only artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          run_id="$(curl -fsSL -H "Authorization: Bearer ${GH_TOKEN}" -H "Accept: application/vnd.github+json" "https://api.github.com/repos/${GITHUB_REPOSITORY}/actions/workflows/476195538/runs?branch=main&status=success&per_page=1" | jq -r '.workflow_runs[0].id // empty')"
+          if [ -z "$run_id" ] || [ "$run_id" = "null" ]; then
+            echo "::error::No successful Production schema export found. Run the manual Export Production schema-only dump workflow first."
+            exit 1
+          fi
+          gh run download "$run_id" --repo "${GITHUB_REPOSITORY}" --name nazar-express-production-schema-only --dir /tmp/nazar-schema-smoke/dump
+          test -s /tmp/nazar-schema-smoke/dump/production-schema.sql
+      - name: Sanitize schema dump
+        run: |
+          python staging/sanitize_schema_dump.py /tmp/nazar-schema-smoke/dump/production-schema.sql /tmp/nazar-schema-smoke/dump/schema.sql
+      - name: Restore into disposable local database
+        run: |
+          psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" --set ON_ERROR_STOP=1 --single-transaction --file /tmp/nazar-schema-smoke/dump/schema.sql
+      - name: Verify restored schema counts
+        run: |
+          psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" --set ON_ERROR_STOP=1 --command "DO \$\$ DECLARE t integer; f integer; p integer; r integer; BEGIN SELECT count(*) INTO t FROM pg_tables WHERE schemaname='public'; SELECT count(*) INTO f FROM pg_proc x JOIN pg_namespace n ON n.oid=x.pronamespace WHERE n.nspname='public'; SELECT count(*) INTO p FROM pg_policies WHERE schemaname='public'; SELECT count(*) INTO r FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='public' AND c.relkind='r' AND c.relrowsecurity; IF t<>20 OR f<>42 OR p<>21 OR r<>20 THEN RAISE EXCEPTION 'Restore mismatch: tables %, functions %, policies %, RLS %',t,f,p,r; END IF; END \$\$;"
+
+      - name: Apply contact privacy migrations to disposable local database
+        run: |
+          psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" --set ON_ERROR_STOP=1 --single-transaction --file supabase/migrations/20261231180000_get_order_contacts_rpc.sql
+          psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" --set ON_ERROR_STOP=1 --single-transaction --file supabase/migrations/20270101070000_super_admin_contact_phone_visibility.sql
+
+      - name: Verify contact privacy security properties
+        run: |
+          psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" --set ON_ERROR_STOP=1 --command "
+            DO \$\$
+            DECLARE v_count integer; v_rls boolean; v_exec boolean;
+            BEGIN
+              SELECT count(*) INTO v_count FROM pg_tables WHERE schemaname='public' AND tablename='admin_contact_phone_access';
+              SELECT c.relrowsecurity INTO v_rls FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='public' AND c.relname='admin_contact_phone_access';
+              SELECT has_function_privilege('anon','public.super_admin_set_contact_phone_access(uuid,boolean)','EXECUTE') INTO v_exec;
+              IF v_count<>1 OR v_rls IS DISTINCT FROM true OR v_exec IS DISTINCT FROM false THEN
+                RAISE EXCEPTION 'Contact privacy security check failed';
+              END IF;
+              IF has_table_privilege('authenticated','public.order_contacts','SELECT') THEN
+                RAISE EXCEPTION 'Authenticated direct order_contacts SELECT is still granted';
+              END IF;
+            END
+            \$\$;
+          "
+
+      - name: Execute contact phone role matrix
+        run: |
+          psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" \
+            --set ON_ERROR_STOP=1 \
+            --file staging/contact_phone_role_matrix.sql
+
+      - name: Stop disposable Supabase
+        if: always()
+        run: |
+          if [ -d /tmp/nazar-schema-smoke ]; then
+            cd /tmp/nazar-schema-smoke
+            supabase stop --no-backup || true
+          fi
