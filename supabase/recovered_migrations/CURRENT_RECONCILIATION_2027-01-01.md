@@ -78,3 +78,18 @@ A separate SELECT-only inspection checked whether the objects described by the f
 - Telegram load-board tables exist and currently contain zero rows. This is consistent with an unused/empty board state, not proof that the Telegram bot workflow is fully operating.
 
 These were read-only object-existence and row-count checks. No table data was inserted, updated, or deleted.
+
+
+### Function-definition and permission cross-check
+
+Read-only `pg_get_functiondef` output was compared with the four newest archived statements:
+- `public.is_active_courier()`: live definition matches the recovered statement's approval + availability checks.
+- `public.create_priced_order(...)`: live definition matches the recovered price calculation and calls `public.create_order`.
+- `public.telegram_bot_order_action(...)`: live definition matches the recovered Telegram action wrapper.
+
+Permission checks returned:
+- `authenticated` can execute `create_priced_order`.
+- `service_role` can execute `telegram_bot_order_action`; `authenticated` cannot.
+- `service_role` has SELECT/INSERT/UPDATE/DELETE on both load-board tables; `authenticated` has none.
+
+This is strong runtime corroboration for the three function migrations. The load-board tables were confirmed to exist and have zero rows; their current structure was not exhaustively compared column-by-column in this pass.
