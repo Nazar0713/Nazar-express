@@ -77,3 +77,49 @@ A read-only GitHub commit-history query was made for these exact expected paths:
 - `supabase/migrations/20270101112549_telegram_load_board.sql`
 
 GitHub returned zero commits for each exact path. This establishes only that these exact paths were not found in the repository path-history query; it does not rule out alternate filenames, generated deployment artifacts, another repository, or SQL stored outside GitHub. The Telegram and AI-team DB entries therefore remain unresolved.
+
+
+## Follow-up: alternate branch recovery evidence
+
+The earlier exact-path commit-history query returned zero commits for the Telegram file paths because those files are absent from the current branch and default-branch path history. A later branch search located the following alternate branches:
+- `feature/telegram-logistics-bot` (51 migration files)
+- `feature/telegram-only-logistics-v1` (55 migration files)
+- `feature/phase6-notifications-telegram` (45 migration files)
+- `test/telegram-webhook-retry-recovery` (42 migration files)
+- `recovery/production-migration-archive` (44 migration files)
+
+This corrects the earlier broad interpretation: zero commits on the queried path is **not** evidence that the files do not exist anywhere in the repository.
+
+### Newly recovered branch candidates
+
+The branch `feature/telegram-only-logistics-v1` contains these exact migration files:
+
+| Database history entry | Candidate file | Candidate blob SHA | Assessment |
+|---|---|---|---|
+| `20261225143650 restore_four_digit_delivery_code` | `20261225143650_restore_four_digit_delivery_code.sql` | `1d4be0d533d5723f89b36c06506bfe349fa49385` | Exact version/name candidate |
+| `20261225143838 align_four_digit_confirmation_validation` | `20261225143838_align_four_digit_confirmation_validation.sql` | `708d010d0277ecb4483710b8a98bfd91bb0aa472` | Exact version/name candidate |
+| `20261225144202 temporarily_disable_courier_confirmation_codes` | `20261225144202_temporarily_disable_courier_confirmation_codes.sql` | Not yet fetched | Exact version/name candidate |
+| `20261225144233 support_legacy_app_no_code_delivery_completion` | `20261225144233_support_legacy_app_no_code_delivery_completion.sql` | `d36c16b8a9d5aa3851af1af7013d414862996979` | Exact version/name candidate |
+| `20261225172152 20261225180000_telegram_account_linking` | `20261225180000_telegram_account_linking.sql` | `b395cc19e7417be38039b113705bacf5e78b801c` | Same embedded migration filename, but DB version differs |
+| `20261225172157 20261225210000_telegram_webhook_idempotency` | `20261225210000_telegram_webhook_idempotency.sql` | `b4fa87218333d66328f87810f9372f74170bf858` | Same embedded migration filename, but DB version differs |
+| `20261225172203 20261226090000_telegram_logistics_bot` | `20261226090000_telegram_logistics_bot.sql` | `97e8af4bfb61621013ad756969e613a961096fc3` | Same embedded migration filename, but DB version differs |
+| `20261225172208 20261226100000_telegram_message_outbox` | `20261226100000_telegram_message_outbox.sql` | `1345ba0ef3b1e3e8cedc0bd592028ea320b28aa0` | Same embedded migration filename, but DB version differs |
+
+The same branch also contains:
+- `20261226120000_telegram_webhook_retry_recovery.sql`
+- `20261226130000_preserve_customer_role_for_telegram_couriers.sql`
+- `20261226140000_require_approved_courier_for_availability.sql`
+- `20261225190000_require_approved_courier_for_availability.sql`
+
+These are plausible candidates for the later Telegram retry, Telegram courier-role, and approved-courier history entries, but the recorded DB versions differ. The exact deployed SQL bodies and provenance still need verification.
+
+### Still unresolved
+
+- `20261222193741 create_nazar_express_ai_team`: no matching migration filename was found in the `ai/agent-team-architecture` branch migration directory (43 files) or the Telegram feature branch directory.
+- `20270101103302 priced_orders`: no matching migration filename was found in the branches inspected.
+- Several approved-courier history rows do not have exact name matches; similar availability or order-action files are not treated as equivalent.
+- The duplicate `super_admin_order_history_soft_delete` history rows remain unresolved. The alternate branch has one same-name file; the migration replay branch has a differently versioned `20261221150002_super_admin_order_history_soft_delete.sql`. This is not enough to map both DB rows.
+
+### Provenance limitation
+
+The blob SHAs above identify exact GitHub file contents on the named feature branch. They do **not** prove those exact blobs were applied to the Supabase project. To approve a mapping, compare them against original deployed SQL, deployment logs, or a trusted backup. Do not edit migration history based only on these candidates.
