@@ -23,8 +23,9 @@ BEGIN
     v_user_id := NEW.user_id;
   END IF;
 
-  IF TG_OP = 'DELETE'
-     OR NEW.is_active IS DISTINCT FROM true
+  IF TG_OP = 'DELETE' THEN
+    DELETE FROM public.admin_contact_phone_access WHERE user_id = v_user_id;
+  ELSIF NEW.is_active IS DISTINCT FROM true
      OR NEW.staff_role NOT IN ('admin', 'operator', 'supervisor') THEN
     DELETE FROM public.admin_contact_phone_access WHERE user_id = v_user_id;
   END IF;
@@ -39,7 +40,7 @@ $function$;
 DROP TRIGGER IF EXISTS revoke_contact_phone_access_after_staff_change
   ON public.admin_memberships;
 CREATE TRIGGER revoke_contact_phone_access_after_staff_change
-AFTER UPDATE OF is_active, staff_role OR DELETE
+AFTER UPDATE OR DELETE
 ON public.admin_memberships
 FOR EACH ROW
 EXECUTE FUNCTION public.revoke_contact_phone_access_on_staff_change();
