@@ -40,7 +40,12 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh run download 53100252536 \
+          run_id="$(gh run list --workflow staging-schema-restore-smoke.yml --branch feature/super-admin-contact-phone-visibility --status success --limit 1 --json databaseId --jq '.[0].databaseId')"
+          if [ -z "$run_id" ] || [ "$run_id" = "null" ]; then
+            echo "::error::No successful staging baseline candidate run found."
+            exit 1
+          fi
+          gh run download "$run_id" \
             --repo "${GITHUB_REPOSITORY}" \
             --name nazar-express-staging-baseline-candidate \
             --dir /tmp/nazar-staging
