@@ -174,7 +174,7 @@ jobs:
             ('10000000-0000-4000-8000-000000000003','courier','Test Walker','approved',true,true),
             ('10000000-0000-4000-8000-000000000004','courier','Test Unknown','approved',true,true);
 
-          DO $
+          DO $test$
           DECLARE
             v_result jsonb;
             v_order uuid;
@@ -265,7 +265,7 @@ jobs:
             END;
             IF NOT v_failed THEN RAISE EXCEPTION 'FAIL: unknown-vehicle courier accepted disallowed order'; END IF;
           END;
-          $;
+          $test$;
 
           SELECT 'PASS: transport functional smoke tests completed' AS result;
           SQL
