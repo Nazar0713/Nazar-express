@@ -41,7 +41,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          run_id="$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/476195538/runs" -f branch=main -f status=success -F per_page=1 --jq '.workflow_runs[0].id // empty')"
+          run_id="$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/476195538/runs" -X GET -f branch=main -f status=success -F per_page=1 --jq '.workflow_runs[0].id // empty')"
           if [ -z "$run_id" ] || [ "$run_id" = "null" ]; then
             echo "::error::No successful Production schema export found. Run the manual Export Production schema-only dump workflow first."
             exit 1
