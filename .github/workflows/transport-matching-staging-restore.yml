@@ -1,0 +1,105 @@
+name: Transport matching isolated staging restore
+
+on:
+  push:
+    branches:
+      - design/green-brand-rollout
+    paths:
+      - 'supabase/migrations/20270101010000_add_structured_courier_transport_matching.sql'
+      - '.github/workflows/transport-matching-staging-restore.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  restore-and-apply:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Supabase CLI
+        uses: supabase/setup-cli@v1
+        with:
+          version: 2.67.1
+
+      - name: Start disposable local Supabase
+        run: |
+          mkdir -p /tmp/nazar-transport-staging
+          cd /tmp/nazar-transport-staging
+          supabase init --force
+          supabase start
+
+      - name: Download sanitized staging baseline artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh run download 53100640863 \
+            --repo "${GITHUB_REPOSITORY}" \
+            --name nazar-express-staging-baseline-candidate \
+            --dir /tmp/nazar-transport-staging/dump
+          test -s /tmp/nazar-transport-staging/dump/schema.sql
+
+      - name: Restore isolated baseline
+        run: |
+          psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" \
+            --set ON_ERROR_STOP=1 --single-transaction \
+            --file /tmp/nazar-transport-staging/dump/schema.sql
+
+      - name: Apply transport matching migration locally
+        run: |
+          psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" \
+            --set ON_ERROR_STOP=1 --single-transaction \
+            --file supabase/migrations/20270101010000_add_structured_courier_transport_matching.sql
+
+      - name: Verify columns, RPCs and execute grants
+        run: |
+          psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" \
+            --set ON_ERROR_STOP=1 --command "
+              DO \$\$
+              BEGIN
+                IF NOT EXISTS (
+                  SELECT 1 FROM information_schema.columns
+                  WHERE table_schema='public' AND table_name='profiles'
+                    AND column_name='courier_vehicle_type'
+                ) THEN RAISE EXCEPTION 'profiles.courier_vehicle_type missing'; END IF;
+
+                IF NOT EXISTS (
+                  SELECT 1 FROM information_schema.columns
+                  WHERE table_schema='public' AND table_name='orders'
+                    AND column_name='required_vehicle_type'
+                ) THEN RAISE EXCEPTION 'orders.required_vehicle_type missing'; END IF;
+
+                IF NOT EXISTS (
+                  SELECT 1 FROM information_schema.columns
+                  WHERE table_schema='public' AND table_name='orders'
+                    AND column_name='allow_unknown_vehicle'
+                ) THEN RAISE EXCEPTION 'orders.allow_unknown_vehicle missing'; END IF;
+
+                IF to_regprocedure('public.set_my_courier_vehicle(text)') IS NULL
+                   OR to_regprocedure('public.create_order_with_transport(text,text,text,text,text,text,text,integer,text,boolean)') IS NULL
+                   OR to_regprocedure('public.accept_order(uuid)') IS NULL
+                THEN RAISE EXCEPTION 'One or more transport RPCs are missing'; END IF;
+
+                IF has_function_privilege('anon','public.set_my_courier_vehicle(text)','EXECUTE')
+                   OR has_function_privilege('anon','public.create_order_with_transport(text,text,text,text,text,text,text,integer,text,boolean)','EXECUTE')
+                   OR has_function_privilege('anon','public.accept_order(uuid)','EXECUTE')
+                THEN RAISE EXCEPTION 'anon unexpectedly has transport RPC execute access'; END IF;
+
+                IF NOT has_function_privilege('authenticated','public.set_my_courier_vehicle(text)','EXECUTE')
+                   OR NOT has_function_privilege('authenticated','public.create_order_with_transport(text,text,text,text,text,text,text,integer,text,boolean)','EXECUTE')
+                   OR NOT has_function_privilege('authenticated','public.accept_order(uuid)','EXECUTE')
+                THEN RAISE EXCEPTION 'authenticated is missing transport RPC execute access'; END IF;
+              END
+              \$\$;
+            "
+
+      - name: Stop disposable Supabase
+        if: always()
+        run: |
+          if [ -d /tmp/nazar-transport-staging ]; then
+            cd /tmp/nazar-transport-staging
+            supabase stop --no-backup || true
+          fi
