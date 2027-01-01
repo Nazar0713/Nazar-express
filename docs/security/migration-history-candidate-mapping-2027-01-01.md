@@ -208,3 +208,17 @@ Read-only Production checks also found:
 - `public.telegram_bot_order_action(...)`, `public.board_users`, and `public.board_loads` exist; both load-board tables have 0 rows.
 
 No database objects or rows were changed during these checks.
+
+
+## CI results after recovery work
+
+- PR branch head `79332f43bbfb9e7433672b1f6e71ecd735c645a6`:
+  - Flutter checks: success.
+  - Supabase SQL checks: success.
+  - Staging safety gate (no database access): success.
+- Recovery archive branch commit `7bd2368411e3543bc26e46adffa63095dcd525b6`:
+  - Supabase SQL checks: success for the active and recovered SQL directories.
+
+The parser checks SQL syntax only. They do not execute SQL, validate schema dependencies, verify RLS behavior, or authorize deployment.
+
+PR #33 remains open, Draft, and unmerged.
