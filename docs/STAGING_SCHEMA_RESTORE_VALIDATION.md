@@ -5,31 +5,49 @@ Validated artifact: `nazar-express-staging-schema-sanitized-v2.sql`
 SHA-256:
 `90b2121d8861b01964a7027f4fec4243d95733dc38e87521e34cedbfc952de49`
 
-Observed checks against the generated file:
-- 20 `CREATE TABLE IF NOT EXISTS "public"` statements.
-- 42 `CREATE OR REPLACE FUNCTION "public"` statements.
-- 21 `CREATE POLICY` statements.
-- 20 `ALTER TABLE "public"... ENABLE ROW LEVEL SECURITY` statements.
-- No `pg_cron` or `pg_net` extension creation statements.
-- Four required extensions remain: `pg_stat_statements`, `pgcrypto`, `supabase_vault`, and `uuid-ossp`.
-- No broad default `GRANT ALL` statements remain for `anon`, `authenticated`, or `service_role`.
-- The three default `GRANT ALL` statements to the owner role `postgres` are intentionally preserved.
-- No top-level data-loading `COPY` or `INSERT INTO` statements were found; function-body SQL inserts are part of the schema definition.
+## Dump checks
 
-## Staging preflight actually applied
+- 20 public table definitions.
+- 42 public function definitions.
+- 21 RLS policies.
+- RLS enabled on all 20 public tables.
+- Nine broad postgres default-grant statements removed.
+- pg_cron and pg_net extension-creation statements removed from this candidate.
+- No top-level data-loading COPY / INSERT statements.
 
-On the isolated test project only (ehjrgbbswebiqfyuwbmm), migration
-staging_revoke_postgres_public_default_privileges was applied successfully.
-It revokes default grants to anon, authenticated, and service_role for
-future public tables, sequences, and functions created by postgres.
+## Applied staging-only preflight
 
-A follow-up read-only query confirmed that the postgres default ACL in
-public now contains only owner privileges. The existing supabase_admin
-default ACL was deliberately left untouched because it is platform-managed.
-The test project's public schema still has zero tables; no schema restore
-or application migration has been run.
+On isolated project `ehjrgbbswebiqfyuwbmm`, migration
+`staging_revoke_postgres_public_default_privileges` succeeded. A follow-up
+query confirmed that the postgres default ACL for public now contains only
+owner privileges. The test project's public schema still has zero tables.
 
-The schema-only file remains a candidate restore input, not proof of a
-successful restore. A controlled restore still requires a verified safe reset
-and recovery path and a final review of Supabase-managed schemas and roles.
-Production was not changed.
+## Important managed-platform limitation
+
+The test project still has broad default ACL entries for the platform-managed
+`supabase_admin` role. These were deliberately not modified. Do not attempt
+to revoke or rewrite them through an application migration without an
+explicitly supported Supabase procedure.
+
+The sanitized schema file is not an approved restore script for a managed
+Supabase project. Supabase's platform-to-self-hosted restore guide uses
+Supabase CLI's filtered dump, and explicitly warns that raw pg_dump includes
+internal schemas and reserved roles. That guide does not establish that a
+raw schema-only dump can be safely replayed into another managed Supabase
+project via SQL editor / apply_migration.
+
+## Next safe route
+
+1. Re-export a schema-only dump with the Supabase CLI's platform-aware
+   filtering, using the test project's supported connection method, without
+   exporting auth/storage data or secrets.
+2. Compare the filtered dump against the empty test project's managed schemas,
+   roles, and installed extensions.
+3. Build a disposable local Supabase restore and run the complete schema
+   import there first.
+4. Only after a clean local restore and a supported managed-project import
+   method are confirmed, restore the isolated test project.
+5. Apply PR #58 then PR #59 and run the role matrix.
+
+No full schema restore or application migration has been run. Production was
+not changed.
