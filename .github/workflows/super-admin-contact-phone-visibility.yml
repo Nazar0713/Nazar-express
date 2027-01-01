@@ -103,6 +103,31 @@ jobs:
       - name: Verify restored schema counts
         run: |
           psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" --set ON_ERROR_STOP=1 --command "DO \$\$ DECLARE t integer; f integer; p integer; r integer; BEGIN SELECT count(*) INTO t FROM pg_tables WHERE schemaname='public'; SELECT count(*) INTO f FROM pg_proc x JOIN pg_namespace n ON n.oid=x.pronamespace WHERE n.nspname='public'; SELECT count(*) INTO p FROM pg_policies WHERE schemaname='public'; SELECT count(*) INTO r FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='public' AND c.relkind='r' AND c.relrowsecurity; IF t<>20 OR f<>42 OR p<>21 OR r<>20 THEN RAISE EXCEPTION 'Restore mismatch: tables %, functions %, policies %, RLS %',t,f,p,r; END IF; END \$\$;"
+
+      - name: Apply contact privacy migrations to disposable local database
+        run: |
+          psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" --set ON_ERROR_STOP=1 --single-transaction --file supabase/migrations/20261231180000_get_order_contacts_rpc.sql
+          psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" --set ON_ERROR_STOP=1 --single-transaction --file supabase/migrations/20270101070000_super_admin_contact_phone_visibility.sql
+
+      - name: Verify contact privacy security properties
+        run: |
+          psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" --set ON_ERROR_STOP=1 --command "
+            DO \$\$
+            DECLARE v_count integer; v_rls boolean; v_exec boolean;
+            BEGIN
+              SELECT count(*) INTO v_count FROM pg_tables WHERE schemaname='public' AND tablename='admin_contact_phone_access';
+              SELECT c.relrowsecurity INTO v_rls FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='public' AND c.relname='admin_contact_phone_access';
+              SELECT has_function_privilege('anon','public.super_admin_set_contact_phone_access(uuid,boolean)','EXECUTE') INTO v_exec;
+              IF v_count<>1 OR v_rls IS DISTINCT FROM true OR v_exec IS DISTINCT FROM false THEN
+                RAISE EXCEPTION 'Contact privacy security check failed';
+              END IF;
+              IF has_table_privilege('authenticated','public.order_contacts','SELECT') THEN
+                RAISE EXCEPTION 'Authenticated direct order_contacts SELECT is still granted';
+              END IF;
+            END
+            \$\$;
+          "
+
       - name: Stop disposable Supabase
         if: always()
         run: |
