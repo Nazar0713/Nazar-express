@@ -130,6 +130,19 @@ jobs:
                      AND event_object_table IN ('profiles','orders','notifications','order_events'))
               ORDER BY event_object_schema, event_object_table, trigger_name;
 
+              SELECT 'CONSTRAINTS' AS section, c.conrelid::regclass AS table_name,
+                     c.conname, pg_get_constraintdef(c.oid) AS definition
+              FROM pg_constraint c
+              WHERE c.conrelid IN ('public.profiles'::regclass, 'public.orders'::regclass,
+                                   'public.order_contacts'::regclass, 'public.delivery_codes'::regclass,
+                                   'public.order_events'::regclass, 'public.notifications'::regclass)
+              ORDER BY c.conrelid::regclass::text, c.conname;
+
+              SELECT 'AUTH_USERS' AS section, column_name, data_type, is_nullable, column_default
+              FROM information_schema.columns
+              WHERE table_schema='auth' AND table_name='users'
+              ORDER BY ordinal_position;
+
               SELECT 'FUNCTIONS' AS section, p.oid::regprocedure AS signature,
                      pg_get_functiondef(p.oid) AS definition
               FROM pg_proc p
