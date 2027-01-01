@@ -341,6 +341,63 @@ jobs:
             --set ON_ERROR_STOP=1 --single-transaction \
             --file /tmp/nazar-transport-staging/functional-tests.sql
 
+      - name: Verify concurrent courier acceptance is single-winner
+        run: |
+          set -euo pipefail
+          DB_URL="postgresql://postgres:postgres@127.0.0.1:54322/postgres"
+          RACE_ORDER_ID="$(psql "$DB_URL" --set ON_ERROR_STOP=1 --quiet --tuples-only --no-align --command "
+            SELECT set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000001',false);
+            SELECT (public.create_order_with_transport(
+              'Qarshi markaziy manzil','Yakkabog‘ markaziy manzil','Parallel qabul sinovi',
+              'Test Sender','998901234567','Test Recipient','998909876543',
+              1000,NULL,false
+            )->>'order_id');
+          " | tail -n 1)"
+          test -n "$RACE_ORDER_ID"
+
+          accept_as() {
+            local courier_id="$1"
+            psql "$DB_URL" --set ON_ERROR_STOP=1 --quiet --tuples-only --no-align --command "
+              SELECT set_config('request.jwt.claim.sub','$courier_id',false);
+              SELECT pg_sleep(0.25);
+              SELECT public.accept_order('$RACE_ORDER_ID');
+            " | tail -n 1
+          }
+
+          accept_as "10000000-0000-4000-8000-000000000002" > /tmp/nazar-race-courier-a.out &
+          pid_a=$!
+          accept_as "10000000-0000-4000-8000-000000000003" > /tmp/nazar-race-courier-b.out &
+          pid_b=$!
+          wait "$pid_a"
+          wait "$pid_b"
+
+          cat /tmp/nazar-race-courier-a.out /tmp/nazar-race-courier-b.out
+          winners="$(cat /tmp/nazar-race-courier-a.out /tmp/nazar-race-courier-b.out | grep -o '"success": true' | wc -l | tr -d ' ')"
+          test "$winners" = "1"
+
+          psql "$DB_URL" --set ON_ERROR_STOP=1 --command "
+            DO \$\$
+            DECLARE
+              v_order_id uuid := '$RACE_ORDER_ID';
+            BEGIN
+              IF (SELECT count(*) FROM public.orders
+                  WHERE id=v_order_id
+                    AND status='assigned'
+                    AND courier_id IN (
+                      '10000000-0000-4000-8000-000000000002',
+                      '10000000-0000-4000-8000-000000000003'
+                    )) <> 1 THEN
+                RAISE EXCEPTION 'FAIL: concurrent acceptance did not assign exactly one courier';
+              END IF;
+              IF (SELECT count(*) FROM public.order_events
+                  WHERE order_id=v_order_id AND status='assigned') <> 1 THEN
+                RAISE EXCEPTION 'FAIL: concurrent acceptance created unexpected assignment events';
+              END IF;
+            END
+            \$\$;
+          "
+          echo "PASS: concurrent acceptance had exactly one winner"
+
       - name: Stop disposable Supabase
         if: always()
         run: |
