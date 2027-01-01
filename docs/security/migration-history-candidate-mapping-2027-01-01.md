@@ -170,3 +170,41 @@ The DB version values for these four rows are later than the corresponding candi
 ## Revised reconciliation position
 
 The previous “unresolved” classification for the four delivery-code migrations and four Telegram migrations is now revised to **strong candidate / corroborated by Git commit history**, not “confirmed deployed SQL”. The original 62-entry Supabase history remains unchanged. No migration or database operation was performed during this follow-up.
+
+
+## Major update: exact Production SQL archive recovered
+
+A read-only Supabase query retrieved the current Production migration registry and compared all 62 version IDs against the active branch and the recovery archive.
+
+Current counts:
+- Production migration registry: **62**
+- Active `test/security-pr18-phone-privacy/supabase/migrations/` files: **45**
+- Exact version-prefix matches in the active directory: **31**
+- Production entries without an exact active-file version prefix: **31**
+- Exact SQL archive files in `recovery/production-migration-archive/supabase/recovered_migrations/`: **31**
+- Unmatched Production entries remaining without a corresponding archived SQL file: **0**
+
+The recovery branch's original 2026-12-31 snapshot contained 27 exact SQL statements recovered from Production. Four additional Production statements were retrieved directly from `supabase_migrations.schema_migrations.statements[1]` using a read-only SELECT and archived:
+- `20270101103252_only_approved_couriers_see_open_orders.sql`
+- `20270101103302_priced_orders.sql`
+- `20270101103939_telegram_bot_order_actions.sql`
+- `20270101112549_telegram_load_board.sql`
+
+The archive's current reconciliation report is:
+`supabase/recovered_migrations/CURRENT_RECONCILIATION_2027-01-01.md` on branch `recovery/production-migration-archive`.
+
+This supersedes earlier statements in this document that the AI-team migration and later Telegram/priced-order migrations could not be found. Their exact Production SQL is now archived. The previous branch-path search did not inspect the separate `supabase/recovered_migrations/` directory, which explains the earlier false-negative.
+
+### Important distinction
+
+All 31 missing-version Production SQL bodies are now archived. This does **not** mean all 62 active-branch migrations have been proven byte-identical to Production, and it does not make the recovered archive a safe replay sequence. Active same-prefix files still require body comparison; dependencies and duplicate history must be reviewed. The archive is evidence, not a deployment script.
+
+### Runtime checks for recovered features
+
+Read-only Production checks also found:
+- 7 active rows in `public.ai_agents`; `ai_tasks`, `ai_messages`, and `ai_task_results` are empty.
+- No public functions with names beginning `ai_` were returned. The seven agent records are configuration, not proof of a functioning AI orchestrator.
+- `public.create_priced_order(...)` exists, but `public.tariffs` currently has 0 rows.
+- `public.telegram_bot_order_action(...)`, `public.board_users`, and `public.board_loads` exist; both load-board tables have 0 rows.
+
+No database objects or rows were changed during these checks.
