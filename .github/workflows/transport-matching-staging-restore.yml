@@ -405,7 +405,7 @@ jobs:
       - name: Verify RLS isolation for authenticated and anonymous roles
         run: |
           cat > /tmp/nazar-transport-staging/rls-tests.sql <<'SQL'
-          \\set ON_ERROR_STOP on
+          \set ON_ERROR_STOP on
           -- Verify row-level security is enabled on sensitive application tables.
           DO $rls$
           BEGIN
