@@ -73,6 +73,15 @@ jobs:
             --single-transaction \
             --file /tmp/nazar-schema-smoke/dump/schema.sql
 
+      - name: Apply staging-versioned contact privacy migrations
+        run: |
+          psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" --set ON_ERROR_STOP=1 --single-transaction --file staging/migrations/20270101091000_get_order_contacts_rpc.sql
+          psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" --set ON_ERROR_STOP=1 --single-transaction --file staging/migrations/20270101092000_super_admin_contact_phone_visibility.sql
+
+      - name: Run real role matrix against staging-versioned migrations
+        run: |
+          psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" --set ON_ERROR_STOP=1 --file staging/contact_phone_role_matrix.sql
+
       - name: Verify restored public schema
         run: |
           psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" \
@@ -103,27 +112,19 @@ jobs:
               \$\$;
             "
 
-      - name: Apply staging-versioned contact privacy migrations
-        run: |
-          psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" --set ON_ERROR_STOP=1 --single-transaction --file staging/migrations/20270101091000_get_order_contacts_rpc.sql
-          psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" --set ON_ERROR_STOP=1 --single-transaction --file staging/migrations/20270101092000_super_admin_contact_phone_visibility.sql
-
-      - name: Run real role matrix against staging-versioned migrations
-        run: |
-          psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" --set ON_ERROR_STOP=1 --file staging/contact_phone_role_matrix.sql
-
       - name: Verify staging after contact privacy migrations
         run: |
           psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" --set ON_ERROR_STOP=1 --command "
             DO \$\$
-            DECLARE t integer; f integer; r integer; tr integer;
+            DECLARE t integer; f integer; p integer; r integer; tr integer;
             BEGIN
               SELECT count(*) INTO t FROM pg_tables WHERE schemaname='public';
               SELECT count(*) INTO f FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname='public';
+              SELECT count(*) INTO p FROM pg_policies WHERE schemaname='public';
               SELECT count(*) INTO r FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='public' AND c.relkind='r' AND c.relrowsecurity;
               SELECT count(*) INTO tr FROM pg_trigger x JOIN pg_class c ON c.oid=x.tgrelid JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='public' AND NOT x.tgisinternal;
-              IF t <> 21 OR f <> 45 OR r <> 21 OR tr <> 9 THEN
-                RAISE EXCEPTION 'Post-migration mismatch: tables %, functions %, RLS %, triggers %',t,f,r,tr;
+              IF t <> 21 OR f <> 46 OR p <> 20 OR r <> 21 OR tr <> 9 THEN
+                RAISE EXCEPTION 'Post-migration mismatch: tables %, functions %, policies %, RLS %, triggers %',t,f,p,r,tr;
               END IF;
             END
             \$\$;
