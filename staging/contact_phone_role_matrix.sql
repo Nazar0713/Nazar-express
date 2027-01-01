@@ -26,6 +26,16 @@ BEGIN
     (v_courier, 'authenticated', 'authenticated', 'role-courier@nazar.test', '', now(), now(), now()),
     (v_unrelated, 'authenticated', 'authenticated', 'role-unrelated@nazar.test', '', now(), now(), now());
 
+  INSERT INTO public.profiles(id, role, full_name, phone)
+  VALUES
+    (v_super, 'admin', 'Test Super Admin', '+998900000001'),
+    (v_admin, 'admin', 'Test Admin', '+998900000002'),
+    (v_operator, 'admin', 'Test Operator', '+998900000003'),
+    (v_supervisor, 'admin', 'Test Supervisor', '+998900000004'),
+    (v_customer, 'customer', 'Test Customer', '+998900000005'),
+    (v_courier, 'courier', 'Test Courier', '+998900000006'),
+    (v_unrelated, 'customer', 'Test Unrelated', '+998900000007');
+
   INSERT INTO public.admin_memberships(user_id, staff_role, is_active, created_by)
   VALUES
     (v_super, 'super_admin', true, v_super),
