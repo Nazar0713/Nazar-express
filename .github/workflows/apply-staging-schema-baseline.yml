@@ -1,0 +1,149 @@
+name: Apply isolated staging schema baseline
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm_staging_project:
+        description: "Type the staging project ref ehjrgbbswebiqfyuwbmm to confirm the target"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  apply-staging-baseline:
+    if: ${{ inputs.confirm_staging_project == 'ehjrgbbswebiqfyuwbmm' }}
+    runs-on: ubuntu-latest
+    environment: staging
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Validate staging secret and target ref
+        env:
+          STAGING_DB_URL: ${{ secrets.STAGING_DB_URL }}
+        run: |
+          test -n "$STAGING_DB_URL" || { echo "::error::Missing environment secret STAGING_DB_URL"; exit 1; }
+          python - <<'PY'
+          import os
+          from urllib.parse import urlparse
+
+          parsed = urlparse(os.environ["STAGING_DB_URL"])
+          expected_host = "db.ehjrgbbswebiqfyuwbmm.supabase.co"
+          if parsed.scheme not in {"postgres", "postgresql"}:
+              raise SystemExit("Refusal: STAGING_DB_URL must use postgres:// or postgresql://.")
+          if parsed.hostname != expected_host:
+              raise SystemExit("Refusal: STAGING_DB_URL hostname does not exactly match the approved isolated staging project.")
+          if not parsed.path or parsed.path == "/":
+              raise SystemExit("Refusal: STAGING_DB_URL must specify a database name.")
+          print("Staging database hostname verified.")
+          PY
+
+      - name: Install Supabase CLI
+        uses: supabase/setup-cli@v3
+        with:
+          version: 2.67.1
+
+      - name: Download the validated baseline artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          api="https://api.github.com/repos/${GITHUB_REPOSITORY}"
+          auth=(-H "Authorization: Bearer ${GH_TOKEN}" -H "Accept: application/vnd.github+json")
+          # The candidate artifact was built and validated from this immutable source commit.
+          expected_sha="040979ca643242a39ca62311b8d656ec0f5d901c"
+          run_id="$(curl -fsSL "${auth[@]}" "${api}/actions/workflows/476391632/runs?branch=feature/super-admin-contact-phone-visibility&status=success&per_page=20" | jq -r --arg expected_sha "$expected_sha" '.workflow_runs[] | select(.head_sha == $expected_sha) | .id' | head -n 1)"
+          if [ -z "$run_id" ] || [ "$run_id" = "null" ]; then
+            echo "::error::No successful staging baseline candidate run found for the pinned source commit."
+            exit 1
+          fi
+          artifact_id="$(curl -fsSL "${auth[@]}" "${api}/actions/runs/${run_id}/artifacts?per_page=100" | jq -r '.artifacts[] | select(.name == "nazar-express-staging-baseline-candidate" and .expired == false) | .id' | head -n 1)"
+          if [ -z "$artifact_id" ] || [ "$artifact_id" = "null" ]; then
+            echo "::error::No unexpired staging baseline artifact found for the pinned source commit."
+            exit 1
+          fi
+          mkdir -p /tmp/nazar-staging
+          curl -fsSL "${auth[@]}" -H "Accept: application/vnd.github+json" "${api}/actions/artifacts/${artifact_id}/zip" -o /tmp/nazar-staging/artifact.zip
+          unzip -q /tmp/nazar-staging/artifact.zip -d /tmp/nazar-staging
+          test -s /tmp/nazar-staging/schema.sql
+          test -s /tmp/nazar-staging/schema.sha256
+
+      - name: Verify artifact checksum
+        run: |
+          cd /tmp/nazar-staging
+          expected_schema_sha="9e4a558a64c7d5f0b1f94e43c9ce014c628aa778381a8522ad07ae129ccac3a4"
+          actual_schema_sha="$(sha256sum schema.sql | cut -d ' ' -f 1)"
+          if [ "$actual_schema_sha" != "$expected_schema_sha" ]; then
+            echo "::error::Baseline schema checksum does not match the reviewed artifact."
+            exit 1
+          fi
+          sha256sum --check schema.sha256
+
+      - name: Install PostgreSQL client
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql-client
+
+      - name: Verify target is the empty isolated staging project
+        env:
+          STAGING_DB_URL: ${{ secrets.STAGING_DB_URL }}
+        run: |
+          psql "$STAGING_DB_URL" --set ON_ERROR_STOP=1 --tuples-only --no-align --command "
+            DO \$\$
+            DECLARE t integer; f integer; m integer;
+            BEGIN
+              SELECT count(*) INTO t FROM pg_tables WHERE schemaname='public';
+              SELECT count(*) INTO f FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname='public';
+              SELECT count(*) INTO m FROM supabase_migrations.schema_migrations;
+              IF t <> 0 OR f <> 0 OR m <> 1 THEN
+                RAISE EXCEPTION 'Refusing baseline: expected 0 public tables, 0 public functions and exactly 1 preflight migration; found %, %, %', t, f, m;
+              END IF;
+              IF NOT EXISTS (SELECT 1 FROM supabase_migrations.schema_migrations WHERE version='20270101045944' AND name='staging_revoke_postgres_public_default_privileges') THEN
+                RAISE EXCEPTION 'Expected staging preflight migration is missing';
+              END IF;
+            END
+            \$\$;
+          "
+
+      - name: Apply baseline atomically to staging
+        env:
+          STAGING_DB_URL: ${{ secrets.STAGING_DB_URL }}
+        run: |
+          psql "$STAGING_DB_URL" \
+            --set ON_ERROR_STOP=1 \
+            --single-transaction \
+            --file /tmp/nazar-staging/schema.sql
+
+      - name: Record baseline migration version
+        env:
+          STAGING_DB_URL: ${{ secrets.STAGING_DB_URL }}
+        run: |
+          supabase migration repair 20270101090000 \
+            --status applied \
+            --db-url "$STAGING_DB_URL" \
+            --yes
+
+      - name: Verify staging baseline
+        env:
+          STAGING_DB_URL: ${{ secrets.STAGING_DB_URL }}
+        run: |
+          psql "$STAGING_DB_URL" --set ON_ERROR_STOP=1 --command "
+            DO \$\$
+            DECLARE t integer; f integer; p integer; r integer; tr integer;
+            BEGIN
+              SELECT count(*) INTO t FROM pg_tables WHERE schemaname='public';
+              SELECT count(*) INTO f FROM pg_proc x JOIN pg_namespace n ON n.oid=x.pronamespace WHERE n.nspname='public';
+              SELECT count(*) INTO p FROM pg_policies WHERE schemaname='public';
+              SELECT count(*) INTO r FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='public' AND c.relkind='r' AND c.relrowsecurity;
+              SELECT count(*) INTO tr FROM pg_trigger x JOIN pg_class c ON c.oid=x.tgrelid JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='public' AND NOT x.tgisinternal;
+              IF t <> 20 OR f <> 42 OR p <> 21 OR r <> 20 OR tr <> 8 THEN
+                RAISE EXCEPTION 'Staging baseline mismatch: tables %, functions %, policies %, RLS %, triggers %',t,f,p,r,tr;
+              END IF;
+              IF NOT EXISTS (SELECT 1 FROM supabase_migrations.schema_migrations WHERE version='20270101090000') THEN
+                RAISE EXCEPTION 'Baseline migration version not recorded';
+              END IF;
+            END
+            \$\$;
+          "
