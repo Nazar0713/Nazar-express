@@ -41,15 +41,28 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          run_id="$(curl -fsSL -H "Authorization: Bearer ${GH_TOKEN}" -H "Accept: application/vnd.github+json" "https://api.github.com/repos/${GITHUB_REPOSITORY}/actions/workflows/476195538/runs?branch=main&status=success&per_page=1" | jq -r '.workflow_runs[0].id // empty')"
+          api="https://api.github.com/repos/${GITHUB_REPOSITORY}"
+          headers=(-H "Authorization: Bearer ${GH_TOKEN}" -H "Accept: application/vnd.github+json")
+          run_id="$(curl -fsSL "${headers[@]}" "${api}/actions/workflows/476195538/runs?branch=main&status=success&per_page=1" | jq -r '.workflow_runs[0].id // empty')"
           if [ -z "$run_id" ] || [ "$run_id" = "null" ]; then
             echo "::error::No successful Production schema export found. Run the manual Export Production schema-only dump workflow first."
             exit 1
           fi
-          gh run download "$run_id" \\
-            --repo "${GITHUB_REPOSITORY}" \\
-            --name nazar-express-production-schema-only \\
-            --dir /tmp/nazar-schema-smoke/dump
+          artifact_id="$(curl -fsSL "${headers[@]}" "${api}/actions/runs/${run_id}/artifacts?per_page=100" | jq -r '.artifacts[] | select(.name == "nazar-express-production-schema-only" and .expired == false) | .id' | head -n 1)"
+          if [ -z "$artifact_id" ] || [ "$artifact_id" = "null" ]; then
+            echo "::error::The latest successful Production export has no unexpired schema artifact."
+            exit 1
+          fi
+          mkdir -p /tmp/nazar-schema-smoke/download
+          curl -fsSL "${headers[@]}" -H "Accept: application/vnd.github+json" "${api}/actions/artifacts/${artifact_id}/zip" -o /tmp/nazar-schema-smoke/artifact.zip
+          unzip -q /tmp/nazar-schema-smoke/artifact.zip -d /tmp/nazar-schema-smoke/download
+          schema_file="$(find /tmp/nazar-schema-smoke/download -type f -name production-schema.sql -print -quit)"
+          if [ -z "$schema_file" ] || [ ! -s "$schema_file" ]; then
+            echo "::error::Downloaded artifact does not contain a non-empty production-schema.sql."
+            exit 1
+          fi
+          mkdir -p /tmp/nazar-schema-smoke/dump
+          cp "$schema_file" /tmp/nazar-schema-smoke/dump/production-schema.sql
           test -s /tmp/nazar-schema-smoke/dump/production-schema.sql
 
       - name: Build sanitized staging baseline candidate
