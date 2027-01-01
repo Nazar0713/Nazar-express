@@ -93,3 +93,38 @@ Permission checks returned:
 - `service_role` has SELECT/INSERT/UPDATE/DELETE on both load-board tables; `authenticated` has none.
 
 This is strong runtime corroboration for the three function migrations. The load-board tables were confirmed to exist and have zero rows; their current structure was not exhaustively compared column-by-column in this pass.
+
+
+## Active-file SQL body comparison
+
+A read-only comparison was then made for the 31 active-branch files whose 14-digit filename prefixes match Production migration versions. For each version, the Production `statements[1]` text was compared with the current branch file after removing SQL comments, collapsing whitespace, trimming trailing semicolons, and lowercasing.
+
+- **20 of 31** matched under that normalization.
+- **11 of 31** did not match under that normalization and require manual review.
+- This is a textual normalization check, not an AST/semantic-equivalence proof. Some mismatches may be formatting-only; others are demonstrably substantive.
+
+### Files flagged for manual review
+
+| Production version | Active branch file | Observed concern |
+|---|---|---|
+| `20261217115609` | `tighten_auth_helper_function_permissions.sql` | Production statement contains five REVOKE/GRANT statements. The active file is a comment-only historical marker. This is a definite content mismatch. |
+| `20261219075713` | `admin_manage_service_regions_and_tariffs.sql` | Production includes public read policy/grants for service regions and authenticated read policy/grant for tariffs. Active file omits these read policies/grants. Material behavior difference. |
+| `20261219115909` | `admin_manage_orders.sql` | Production version lacks the explicit null-action guard present in the active file; function body formatting also differs. |
+| `20261219120000` | `guard_null_admin_order_action.sql` | Production migration contains a full `admin_manage_order` function definition with null-action guard. Active file is a DO-block assertion that checks whether the guard exists. Historical implementation has been reorganized across files. |
+| `20261219192112` | `create_super_admin_staff_hierarchy.sql` | SQL text differs; manual review required for membership constraints, policies and helper functions. |
+| `20261219194751` | `enforce_admin_staff_permissions_and_audit.sql` | SQL text differs, including the staff-role helper and `admin_manage_order` implementation. Manual authorization review required. |
+| `20261219195209` | `optimize_admin_membership_and_audit_policies.sql` | Difference appears limited to line formatting in the compared policy expression; retain as a textual mismatch until AST comparison. |
+| `20261219195338` | `restrict_operator_order_actions.sql` | Active file contains additional operator-role restrictions for cancel/fail actions. This is a behavior difference requiring policy review against the later PR #33 operator-cancellation change. |
+| `20261219195418` | `add_admin_courier_availability_control.sql` | Function body differs; manually compare authorization and courier-review checks before any replay. |
+| `20261219195724` | `pin_approved_courier_helper_search_path.sql` | Compared difference appears to be punctuation spacing around a grant statement; likely formatting-only, but not marked exact. |
+| `20261219195839` | `enforce_active_service_city_parent_region.sql` | Active file contains additional region-deactivation cascade and city-read policy statements beyond the Production statement. Material scope difference. |
+
+### Deployment implications
+
+1. Do not treat all 31 same-prefix active files as exact copies of Production.
+2. The comment-only helper-permissions marker must not be used to reconstruct the Production grant state; use the archived Production SQL.
+3. The service-region/tariff read-policy difference can affect app catalog visibility and needs a deliberate final policy.
+4. The admin-order history shows a migration reorganization: Production stored the full null-guarded function in version `20261219120000`, while the active branch places the function in the preceding file and leaves an assertion in the later file.
+5. The operator action and service-city migrations contain behavior differences, not just file naming differences.
+
+The remaining 20 normalized matches are still not byte-identity proofs. This comparison does not authorize replay or deployment.
