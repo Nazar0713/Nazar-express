@@ -5,6 +5,7 @@ on:
   pull_request:
     paths:
       - "supabase/migrations/20270101070000_super_admin_contact_phone_visibility.sql"
+      - "staging/00_revoke_postgres_public_default_privileges.sql"
       - "mobile/**"
       - "docs/SUPER_ADMIN_CONTACT_PHONE_VISIBILITY_TESTS.md"
       - "docs/PRODUCTION_STAGING_MIGRATION_RECONCILIATION.md"
@@ -40,6 +41,7 @@ jobs:
           paths = [
               Path("supabase/migrations/20261231180000_get_order_contacts_rpc.sql"),
               Path("supabase/migrations/20270101070000_super_admin_contact_phone_visibility.sql"),
+              Path("staging/00_revoke_postgres_public_default_privileges.sql"),
           ]
           for path in paths:
               parse_sql(path.read_text(encoding="utf-8"))
