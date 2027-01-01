@@ -264,6 +264,74 @@ jobs:
             EXCEPTION WHEN OTHERS THEN v_failed := true;
             END;
             IF NOT v_failed THEN RAISE EXCEPTION 'FAIL: unknown-vehicle courier accepted disallowed order'; END IF;
+
+            -- Invalid and non-courier vehicle preference changes must be rejected.
+            PERFORM set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000002',true);
+            v_failed := false;
+            BEGIN
+              PERFORM public.set_my_courier_vehicle('airplane');
+            EXCEPTION WHEN OTHERS THEN v_failed := true;
+            END;
+            IF NOT v_failed THEN RAISE EXCEPTION 'FAIL: invalid vehicle category was accepted'; END IF;
+
+            PERFORM set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000001',true);
+            v_failed := false;
+            BEGIN
+              PERFORM public.set_my_courier_vehicle('small');
+            EXCEPTION WHEN OTHERS THEN v_failed := true;
+            END;
+            IF NOT v_failed THEN RAISE EXCEPTION 'FAIL: customer changed courier vehicle preference'; END IF;
+
+            -- Walking limit is enforced at 20 kg; a 21 kg parcel is rejected.
+            v_failed := false;
+            BEGIN
+              PERFORM public.create_order_with_transport(
+                'Qarshi markaziy manzil','Koson markaziy manzil','Og‘ir piyoda jo‘natma',
+                'Test Sender','998901234567','Test Recipient','998909876543',
+                21000,'walking',true
+              );
+            EXCEPTION WHEN OTHERS THEN v_failed := true;
+            END;
+            IF NOT v_failed THEN RAISE EXCEPTION 'FAIL: walking order above 20 kg was accepted'; END IF;
+
+            -- Exactly 20 kg walking order can be accepted by an approved, available walker.
+            PERFORM set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000003',true);
+            v_result := public.set_my_courier_vehicle('walking');
+            IF coalesce((v_result->>'success')::boolean,false) IS NOT TRUE THEN
+              RAISE EXCEPTION 'FAIL: walking courier preference was not saved';
+            END IF;
+            PERFORM set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000001',true);
+            v_result := public.create_order_with_transport(
+              'Qarshi markaziy manzil','Koson markaziy manzil','20 kg piyoda jo‘natma',
+              'Test Sender','998901234567','Test Recipient','998909876543',
+              20000,'walking',false
+            );
+            IF coalesce((v_result->>'success')::boolean,false) IS NOT TRUE THEN
+              RAISE EXCEPTION 'FAIL: walking order at 20 kg was rejected';
+            END IF;
+            v_order := (v_result->>'order_id')::uuid;
+            PERFORM set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000003',true);
+            v_result := public.accept_order(v_order);
+            IF coalesce((v_result->>'success')::boolean,false) IS NOT TRUE THEN
+              RAISE EXCEPTION 'FAIL: matching walking courier could not accept 20 kg order';
+            END IF;
+
+            -- Unknown vehicle is allowed only when the customer opts in.
+            PERFORM set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000001',true);
+            v_result := public.create_order_with_transport(
+              'Qarshi markaziy manzil','Nishon markaziy manzil','Noma’lum transport ruxsatli',
+              'Test Sender','998901234567','Test Recipient','998909876543',
+              5000,'small',true
+            );
+            IF coalesce((v_result->>'success')::boolean,false) IS NOT TRUE THEN
+              RAISE EXCEPTION 'FAIL: order allowing unknown vehicle could not be created';
+            END IF;
+            v_order := (v_result->>'order_id')::uuid;
+            PERFORM set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000004',true);
+            v_result := public.accept_order(v_order);
+            IF coalesce((v_result->>'success')::boolean,false) IS NOT TRUE THEN
+              RAISE EXCEPTION 'FAIL: unknown-vehicle courier could not accept opted-in order';
+            END IF;
           END;
           $test$;
 
