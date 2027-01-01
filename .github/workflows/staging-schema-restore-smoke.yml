@@ -141,7 +141,7 @@ jobs:
           name: nazar-express-staging-baseline-candidate
           path: /tmp/nazar-schema-smoke/dump/schema.sql
           if-no-files-found: error
-          retention-days: 7
+          retention-days: 30
 
       - name: Stop disposable Supabase
         if: always()
