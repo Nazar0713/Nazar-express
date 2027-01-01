@@ -1,4 +1,25 @@
 -- Operator cancellation requires a recorded reason.
+-- Required dependency: customer preference migration must run first.
+do $preflight$
+begin
+  if not exists (
+    select 1
+      from information_schema.columns
+     where table_schema = 'public'
+       and table_name = 'profiles'
+       and column_name = 'requires_delivery_code'
+  ) or not exists (
+    select 1
+      from information_schema.columns
+     where table_schema = 'public'
+       and table_name = 'orders'
+       and column_name = 'requires_delivery_code'
+  ) then
+    raise exception 'Missing delivery-code preference columns. Apply 20261226130000_customer_delivery_code_preference.sql first.';
+  end if;
+end;
+$preflight$;
+
 -- Existing open orders have their legacy delivery codes invalidated; the current
 -- request_delivery_confirmation RPC issues a fresh four-digit numeric code.
 -- Test branch only. Do not apply to production without staging and backup approval.
