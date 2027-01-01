@@ -10,6 +10,8 @@ on:
       - "docs/SUPER_ADMIN_CONTACT_PHONE_VISIBILITY_TESTS.md"
       - "docs/PRODUCTION_STAGING_MIGRATION_RECONCILIATION.md"
       - ".github/workflows/super-admin-contact-phone-visibility.yml"
+      - ".github/workflows/staging-schema-restore-smoke.yml"
+      - "docs/STAGING_SCHEMA_RESTORE_VALIDATION.md"
   push:
     branches:
       - "feature/super-admin-contact-phone-visibility"
@@ -67,3 +69,42 @@ jobs:
         run: flutter analyze --no-fatal-infos
       - name: Tests
         run: flutter test
+
+  local-schema-restore:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Supabase CLI
+        uses: supabase/setup-cli@v1
+        with:
+          version: latest
+      - name: Start disposable local Supabase
+        run: |
+          mkdir -p /tmp/nazar-schema-smoke
+          cd /tmp/nazar-schema-smoke
+          supabase init --force
+          supabase start
+      - name: Download schema-only artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh run download 53071088064 --repo "${GITHUB_REPOSITORY}" --name nazar-express-production-schema-only --dir /tmp/nazar-schema-smoke/dump
+          test -s /tmp/nazar-schema-smoke/dump/production-schema.sql
+      - name: Sanitize schema dump
+        run: |
+          python staging/sanitize_schema_dump.py /tmp/nazar-schema-smoke/dump/production-schema.sql /tmp/nazar-schema-smoke/dump/schema.sql
+      - name: Restore into disposable local database
+        run: |
+          psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" --set ON_ERROR_STOP=1 --single-transaction --file /tmp/nazar-schema-smoke/dump/schema.sql
+      - name: Verify restored schema counts
+        run: |
+          psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" --set ON_ERROR_STOP=1 --command "DO \$\$ DECLARE t integer; f integer; p integer; r integer; BEGIN SELECT count(*) INTO t FROM pg_tables WHERE schemaname='public'; SELECT count(*) INTO f FROM pg_proc x JOIN pg_namespace n ON n.oid=x.pronamespace WHERE n.nspname='public'; SELECT count(*) INTO p FROM pg_policies WHERE schemaname='public'; SELECT count(*) INTO r FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='public' AND c.relkind='r' AND c.relrowsecurity; IF t<>20 OR f<>42 OR p<>21 OR r<>20 THEN RAISE EXCEPTION 'Restore mismatch: tables %, functions %, policies %, RLS %',t,f,p,r; END IF; END \$\$;"
+      - name: Stop disposable Supabase
+        if: always()
+        run: |
+          cd /tmp/nazar-schema-smoke
+          supabase stop --no-backup
