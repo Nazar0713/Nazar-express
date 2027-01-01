@@ -153,6 +153,126 @@ jobs:
               ORDER BY p.proname;
             "
 
+      - name: Run transport matching functional smoke tests
+        run: |
+          cat > /tmp/nazar-transport-staging/functional-tests.sql <<'SQL'
+          \set ON_ERROR_STOP on
+          INSERT INTO auth.users (
+            id, aud, role, email, encrypted_password, email_confirmed_at,
+            raw_app_meta_data, raw_user_meta_data, created_at, updated_at,
+            is_sso_user, is_anonymous
+          ) VALUES
+            ('10000000-0000-4000-8000-000000000001','authenticated','authenticated','customer-test@nazar.invalid','','now()','{}','{}',now(),now(),false,false),
+            ('10000000-0000-4000-8000-000000000002','authenticated','authenticated','scooter-test@nazar.invalid','','now()','{}','{}',now(),now(),false,false),
+            ('10000000-0000-4000-8000-000000000003','authenticated','authenticated','walking-test@nazar.invalid','','now()','{}','{}',now(),now(),false,false),
+            ('10000000-0000-4000-8000-000000000004','authenticated','authenticated','unknown-test@nazar.invalid','','now()','{}','{}',now(),now(),false,false);
+
+          INSERT INTO public.profiles (id, role, full_name, courier_review, is_available, courier_enabled)
+          VALUES
+            ('10000000-0000-4000-8000-000000000001','customer','Test Customer','pending',false,false),
+            ('10000000-0000-4000-8000-000000000002','courier','Test Scooter','approved',true,true),
+            ('10000000-0000-4000-8000-000000000003','courier','Test Walker','approved',true,true),
+            ('10000000-0000-4000-8000-000000000004','courier','Test Unknown','approved',true,true);
+
+          DO $
+          DECLARE
+            v_result jsonb;
+            v_order uuid;
+            v_failed boolean;
+          BEGIN
+            -- Unauthenticated vehicle update must fail.
+            PERFORM set_config('request.jwt.claim.sub','',true);
+            v_failed := false;
+            BEGIN
+              PERFORM public.set_my_courier_vehicle('scooter');
+            EXCEPTION WHEN OTHERS THEN v_failed := true;
+            END;
+            IF NOT v_failed THEN RAISE EXCEPTION 'FAIL: unauthenticated vehicle update was accepted'; END IF;
+
+            -- Courier vehicle preference is saved.
+            PERFORM set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000002',true);
+            v_result := public.set_my_courier_vehicle('scooter');
+            IF coalesce((v_result->>'success')::boolean,false) IS NOT TRUE THEN
+              RAISE EXCEPTION 'FAIL: courier vehicle preference was not saved';
+            END IF;
+
+            -- Customer creates a scooter order within the weight limit.
+            PERFORM set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000001',true);
+            v_result := public.create_order_with_transport(
+              'Qarshi markaziy manzil','Shahrisabz markaziy manzil','Test jo‘natma',
+              'Test Sender','998901234567','Test Recipient','998909876543',
+              15000,'scooter',false
+            );
+            IF coalesce((v_result->>'success')::boolean,false) IS NOT TRUE THEN
+              RAISE EXCEPTION 'FAIL: valid transport order creation failed: %',v_result;
+            END IF;
+            v_order := (v_result->>'order_id')::uuid;
+
+            -- Wrong transport category must be rejected.
+            PERFORM set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000003',true);
+            v_failed := false;
+            BEGIN
+              PERFORM public.accept_order(v_order);
+            EXCEPTION WHEN OTHERS THEN v_failed := true;
+            END;
+            IF NOT v_failed THEN RAISE EXCEPTION 'FAIL: mismatched vehicle accepted order'; END IF;
+
+            -- Matching scooter courier can accept; assignment/event/notification are checked.
+            PERFORM set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000002',true);
+            v_result := public.accept_order(v_order);
+            IF coalesce((v_result->>'success')::boolean,false) IS NOT TRUE THEN
+              RAISE EXCEPTION 'FAIL: matching courier could not accept order: %',v_result;
+            END IF;
+            IF NOT EXISTS (SELECT 1 FROM public.orders WHERE id=v_order
+                           AND courier_id='10000000-0000-4000-8000-000000000002'
+                           AND status='assigned') THEN
+              RAISE EXCEPTION 'FAIL: order assignment state is incorrect';
+            END IF;
+            IF NOT EXISTS (SELECT 1 FROM public.order_events WHERE order_id=v_order AND status='assigned') THEN
+              RAISE EXCEPTION 'FAIL: assignment event was not created';
+            END IF;
+            IF NOT EXISTS (SELECT 1 FROM public.notifications WHERE order_id=v_order
+                           AND recipient_id='10000000-0000-4000-8000-000000000001'
+                           AND notification_type='order_status') THEN
+              RAISE EXCEPTION 'FAIL: customer assignment notification was not created';
+            END IF;
+
+            -- Scooter weight above 50 kg must be rejected.
+            PERFORM set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000001',true);
+            v_failed := false;
+            BEGIN
+              PERFORM public.create_order_with_transport(
+                'Qarshi markaziy manzil','Kitob markaziy manzil','Og‘ir test jo‘natma',
+                'Test Sender','998901234567','Test Recipient','998909876543',
+                51000,'scooter',true
+              );
+            EXCEPTION WHEN OTHERS THEN v_failed := true;
+            END;
+            IF NOT v_failed THEN RAISE EXCEPTION 'FAIL: scooter order above 50 kg was accepted'; END IF;
+
+            -- Unknown-vehicle courier cannot accept when customer disallows it.
+            v_result := public.create_order_with_transport(
+              'Qarshi markaziy manzil','G‘uzor markaziy manzil','Noma’lum transport testi',
+              'Test Sender','998901234567','Test Recipient','998909876543',
+              5000,'small',false
+            );
+            v_order := (v_result->>'order_id')::uuid;
+            PERFORM set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000004',true);
+            v_failed := false;
+            BEGIN
+              PERFORM public.accept_order(v_order);
+            EXCEPTION WHEN OTHERS THEN v_failed := true;
+            END;
+            IF NOT v_failed THEN RAISE EXCEPTION 'FAIL: unknown-vehicle courier accepted disallowed order'; END IF;
+          END;
+          $;
+
+          SELECT 'PASS: transport functional smoke tests completed' AS result;
+          SQL
+          psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" \
+            --set ON_ERROR_STOP=1 --single-transaction \
+            --file /tmp/nazar-transport-staging/functional-tests.sql
+
       - name: Stop disposable Supabase
         if: always()
         run: |
