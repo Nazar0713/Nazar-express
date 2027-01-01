@@ -433,8 +433,7 @@ jobs:
 
           INSERT INTO public.notifications(recipient_id,order_id,notification_type,title,body)
           VALUES
-            ('10000000-0000-4000-8000-000000000001', current_setting('nazar.rls_order_id')::uuid,'order_status','Private customer notice','private'),
-            ('10000000-0000-4000-8000-000000000002', current_setting('nazar.rls_order_id')::uuid,'new_order','Courier notice','private');
+            ('10000000-0000-4000-8000-000000000001', current_setting('nazar.rls_order_id')::uuid,'order_status','Private customer notice','private');
 
           BEGIN;
           SET LOCAL ROLE authenticated;
