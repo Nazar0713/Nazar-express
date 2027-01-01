@@ -433,8 +433,8 @@ jobs:
 
           INSERT INTO public.notifications(recipient_id,order_id,notification_type,title,body)
           VALUES
-            ('10000000-0000-4000-8000-000000000001', :'rls_order_id'::uuid,'order_status','Private customer notice','private'),
-            ('10000000-0000-4000-8000-000000000002', :'rls_order_id'::uuid,'new_order','Courier notice','private');
+            ('10000000-0000-4000-8000-000000000001', current_setting('nazar.rls_order_id')::uuid,'order_status','Private customer notice','private'),
+            ('10000000-0000-4000-8000-000000000002', current_setting('nazar.rls_order_id')::uuid,'new_order','Courier notice','private');
 
           BEGIN;
           SET LOCAL ROLE authenticated;
@@ -444,12 +444,12 @@ jobs:
           BEGIN
             SELECT count(*) INTO v_count FROM public.profiles;
             IF v_count <> 1 THEN RAISE EXCEPTION 'FAIL: customer can read another profile (visible=%)',v_count; END IF;
-            SELECT count(*) INTO v_count FROM public.orders WHERE id=:'rls_order_id'::uuid;
+            SELECT count(*) INTO v_count FROM public.orders WHERE id=current_setting('nazar.rls_order_id')::uuid;
             IF v_count <> 1 THEN RAISE EXCEPTION 'FAIL: customer cannot read own order'; END IF;
-            SELECT count(*) INTO v_count FROM public.order_contacts WHERE order_id=:'rls_order_id'::uuid;
+            SELECT count(*) INTO v_count FROM public.order_contacts WHERE order_id=current_setting('nazar.rls_order_id')::uuid;
             IF v_count <> 1 THEN RAISE EXCEPTION 'FAIL: customer cannot read own order contacts'; END IF;
             SELECT count(*) INTO v_count FROM public.notifications
-             WHERE order_id=:'rls_order_id'::uuid AND recipient_id='10000000-0000-4000-8000-000000000001';
+             WHERE order_id=current_setting('nazar.rls_order_id')::uuid AND recipient_id='10000000-0000-4000-8000-000000000001';
             IF v_count <> 1 THEN RAISE EXCEPTION 'FAIL: customer cannot read own notification'; END IF;
           END;
           $customer$;
@@ -463,10 +463,10 @@ jobs:
           BEGIN
             SELECT count(*) INTO v_count FROM public.profiles;
             IF v_count <> 1 THEN RAISE EXCEPTION 'FAIL: courier can read another user profile'; END IF;
-            SELECT count(*) INTO v_count FROM public.order_contacts WHERE order_id=:'rls_order_id'::uuid;
+            SELECT count(*) INTO v_count FROM public.order_contacts WHERE order_id=current_setting('nazar.rls_order_id')::uuid;
             IF v_count <> 0 THEN RAISE EXCEPTION 'FAIL: unrelated courier can read private order contacts'; END IF;
             SELECT count(*) INTO v_count FROM public.notifications
-             WHERE order_id=:'rls_order_id'::uuid AND recipient_id='10000000-0000-4000-8000-000000000001';
+             WHERE order_id=current_setting('nazar.rls_order_id')::uuid AND recipient_id='10000000-0000-4000-8000-000000000001';
             IF v_count <> 0 THEN RAISE EXCEPTION 'FAIL: courier can read another user's notification'; END IF;
           END;
           $other$;
