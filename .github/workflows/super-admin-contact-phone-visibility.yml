@@ -1,11 +1,13 @@
 name: Super Admin contact phone visibility checks
 
 on:
+  workflow_dispatch:
   pull_request:
     paths:
       - "supabase/migrations/20270101070000_super_admin_contact_phone_visibility.sql"
       - "mobile/**"
       - "docs/SUPER_ADMIN_CONTACT_PHONE_VISIBILITY_TESTS.md"
+      - "docs/PRODUCTION_STAGING_MIGRATION_RECONCILIATION.md"
       - ".github/workflows/super-admin-contact-phone-visibility.yml"
   push:
     branches:
