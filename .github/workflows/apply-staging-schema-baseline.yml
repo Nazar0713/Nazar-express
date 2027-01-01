@@ -25,11 +25,24 @@ jobs:
         env:
           STAGING_DB_URL: ${{ secrets.STAGING_DB_URL }}
         run: |
-          test -n "$STAGING_DB_URL" || { echo "Missing environment secret STAGING_DB_URL"; exit 1; }
-          case "$STAGING_DB_URL" in
-            *"ehjrgbbswebiqfyuwbmm"*) echo "Target ref appears to match staging." ;;
-            *) echo "Refusal: STAGING_DB_URL does not identify the approved staging project."; exit 1 ;;
-          esac
+          test -n "$STAGING_DB_URL" || { echo "::error::Missing environment secret STAGING_DB_URL"; exit 1; }
+          python - <<'PY'
+          import os
+          from urllib.parse import urlparse
+
+          raw = os.environ["STAGING_DB_URL"]
+          parsed = urlparse(raw)
+          expected_host = "db.ehjrgbbswebiqfyuwbmm.supabase.co"
+          if parsed.scheme not in {"postgres", "postgresql"}:
+              raise SystemExit("Refusal: STAGING_DB_URL must use postgres:// or postgresql://.")
+          if parsed.hostname != expected_host:
+              raise SystemExit(
+                  "Refusal: STAGING_DB_URL hostname does not exactly match the approved isolated staging project."
+              )
+          if not parsed.path or parsed.path == "/":
+              raise SystemExit("Refusal: STAGING_DB_URL must specify a database name.")
+          print("Staging database hostname verified.")
+          PY
 
       - name: Install Supabase CLI
         uses: supabase/setup-cli@v1
