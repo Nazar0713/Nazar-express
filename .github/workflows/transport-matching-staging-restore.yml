@@ -491,8 +491,8 @@ jobs:
 
           SELECT 'PASS: RLS isolation checks completed' AS result;
           SQL
-          psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" \\
-            --set ON_ERROR_STOP=1 \\
+          psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" \
+            --set ON_ERROR_STOP=1 \
             --file /tmp/nazar-transport-staging/rls-tests.sql
 
       - name: Verify concurrent courier acceptance is single-winner
