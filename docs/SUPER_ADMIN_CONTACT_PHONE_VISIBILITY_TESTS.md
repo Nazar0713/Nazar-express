@@ -28,3 +28,28 @@
 ## Safety
 
 This migration has not been applied to Production. Do not apply it until the staging baseline is restored and all runtime checks pass. The SQL parser and Flutter CI checks are necessary but do not replace runtime role-matrix testing.
+
+
+## Local disposable Supabase CI result — 2027-01-01
+
+The role matrix is now executed automatically against a disposable local Supabase
+database in GitHub Actions. The run completed successfully:
+
+- Workflow run: https://github.com/Nazar0713/Nazar-express/actions/runs/53095673599
+- Schema restore: passed (20 public tables, 42 public functions, 21 policies,
+  RLS enabled on all 20 public tables).
+- PR #58 and PR #59 contact-privacy migrations applied successfully to the
+  disposable database.
+- Security assertions passed: private allowlist has RLS enabled, anon cannot
+  execute the Super Admin grant RPC, and authenticated cannot directly SELECT
+  `order_contacts`.
+- Role matrix passed: Super Admin, allowed/unallowed staff, customer, assigned
+  courier and unrelated user; non-Super-Admin grant denial; deactivation
+  revocation; audit records.
+- Flutter dependency resolution, Analyze and Tests passed.
+- Disposable local Supabase was stopped successfully.
+
+This is local CI evidence only. The managed staging project still has zero
+public tables and zero public functions. No migrations have been applied to
+managed staging or Production. The managed staging role-matrix and service-role
+integration checks remain outstanding.
