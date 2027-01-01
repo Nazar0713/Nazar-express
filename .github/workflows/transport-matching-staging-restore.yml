@@ -402,6 +402,99 @@ jobs:
             --set ON_ERROR_STOP=1 --single-transaction \
             --file /tmp/nazar-transport-staging/functional-tests.sql
 
+      - name: Verify RLS isolation for authenticated and anonymous roles
+        run: |
+          cat > /tmp/nazar-transport-staging/rls-tests.sql <<'SQL'
+          \\set ON_ERROR_STOP on
+          -- Verify row-level security is enabled on sensitive application tables.
+          DO $rls$
+          BEGIN
+            IF EXISTS (
+              SELECT 1 FROM pg_class c
+              JOIN pg_namespace n ON n.oid=c.relnamespace
+              WHERE n.nspname='public'
+                AND c.relname IN ('profiles','orders','order_contacts','order_events','notifications')
+                AND c.relrowsecurity IS NOT TRUE
+            ) THEN
+              RAISE EXCEPTION 'FAIL: RLS is disabled on a sensitive application table';
+            END IF;
+          END;
+          $rls$;
+
+          -- Create a private order and contact/notification fixtures using the isolated DB owner.
+          SELECT set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000001',false);
+          SELECT public.create_order_with_transport(
+            'Qarshi RLS test pickup','Qarshi RLS test destination','RLS privacy test',
+            'Private Sender','998901234567','Private Recipient','998909876543',
+            1000,'small',false
+          ) AS rls_order_result
+          \gset
+          SELECT (:'rls_order_result'::jsonb->>'order_id') AS rls_order_id \gset
+
+          INSERT INTO public.notifications(recipient_id,order_id,notification_type,title,body)
+          VALUES
+            ('10000000-0000-4000-8000-000000000001', :'rls_order_id'::uuid,'order_status','Private customer notice','private'),
+            ('10000000-0000-4000-8000-000000000002', :'rls_order_id'::uuid,'new_order','Courier notice','private');
+
+          BEGIN;
+          SET LOCAL ROLE authenticated;
+          SELECT set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000001',true);
+          DO $customer$
+          DECLARE v_count integer;
+          BEGIN
+            SELECT count(*) INTO v_count FROM public.profiles;
+            IF v_count <> 1 THEN RAISE EXCEPTION 'FAIL: customer can read another profile (visible=%)',v_count; END IF;
+            SELECT count(*) INTO v_count FROM public.orders WHERE id=:'rls_order_id'::uuid;
+            IF v_count <> 1 THEN RAISE EXCEPTION 'FAIL: customer cannot read own order'; END IF;
+            SELECT count(*) INTO v_count FROM public.order_contacts WHERE order_id=:'rls_order_id'::uuid;
+            IF v_count <> 1 THEN RAISE EXCEPTION 'FAIL: customer cannot read own order contacts'; END IF;
+            SELECT count(*) INTO v_count FROM public.notifications
+             WHERE order_id=:'rls_order_id'::uuid AND recipient_id='10000000-0000-4000-8000-000000000001';
+            IF v_count <> 1 THEN RAISE EXCEPTION 'FAIL: customer cannot read own notification'; END IF;
+          END;
+          $customer$;
+          ROLLBACK;
+
+          BEGIN;
+          SET LOCAL ROLE authenticated;
+          SELECT set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000004',true);
+          DO $other$
+          DECLARE v_count integer;
+          BEGIN
+            SELECT count(*) INTO v_count FROM public.profiles;
+            IF v_count <> 1 THEN RAISE EXCEPTION 'FAIL: courier can read another user profile'; END IF;
+            SELECT count(*) INTO v_count FROM public.order_contacts WHERE order_id=:'rls_order_id'::uuid;
+            IF v_count <> 0 THEN RAISE EXCEPTION 'FAIL: unrelated courier can read private order contacts'; END IF;
+            SELECT count(*) INTO v_count FROM public.notifications
+             WHERE order_id=:'rls_order_id'::uuid AND recipient_id='10000000-0000-4000-8000-000000000001';
+            IF v_count <> 0 THEN RAISE EXCEPTION 'FAIL: courier can read another user's notification'; END IF;
+          END;
+          $other$;
+          ROLLBACK;
+
+          -- Anonymous users must not read application profile/order/contact rows.
+          BEGIN;
+          SET LOCAL ROLE anon;
+          SELECT set_config('request.jwt.claim.sub','',true);
+          DO $anonymous$
+          DECLARE v_count integer;
+          BEGIN
+            SELECT count(*) INTO v_count FROM public.profiles;
+            IF v_count <> 0 THEN RAISE EXCEPTION 'FAIL: anon can read profiles'; END IF;
+            SELECT count(*) INTO v_count FROM public.orders;
+            IF v_count <> 0 THEN RAISE EXCEPTION 'FAIL: anon can read orders'; END IF;
+            SELECT count(*) INTO v_count FROM public.order_contacts;
+            IF v_count <> 0 THEN RAISE EXCEPTION 'FAIL: anon can read order contacts'; END IF;
+          END;
+          $anonymous$;
+          ROLLBACK;
+
+          SELECT 'PASS: RLS isolation checks completed' AS result;
+          SQL
+          psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" \\
+            --set ON_ERROR_STOP=1 --single-transaction \\
+            --file /tmp/nazar-transport-staging/rls-tests.sql
+
       - name: Verify concurrent courier acceptance is single-winner
         run: |
           set -euo pipefail
