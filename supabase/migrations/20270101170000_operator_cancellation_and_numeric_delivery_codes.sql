@@ -376,7 +376,7 @@ begin
   end if;
 
   v_normalized := pg_catalog.btrim(coalesce(p_code, ''));
-  if v_normalized !~ '^[0-9]{4}
+  if v_normalized !~ '^[0-9]{4}$' then
     return pg_catalog.jsonb_build_object('success', false, 'message', '4 xonali kod noto‘g‘ri');
   end if;
 
