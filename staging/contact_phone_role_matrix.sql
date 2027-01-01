@@ -122,6 +122,18 @@ BEGIN
     RAISE EXCEPTION 'Missing contact phone access audit records';
   END IF;
 
+  -- Service role must retain backend access for trusted integrations.
+  IF NOT has_table_privilege('service_role', 'public.order_contacts', 'SELECT') THEN
+    RAISE EXCEPTION 'service_role lost direct order_contacts SELECT';
+  END IF;
+  PERFORM set_config('role', 'service_role', true);
+  SELECT count(*) INTO v_rows FROM public.order_contacts WHERE order_id = v_order;
+  IF v_rows <> 1 THEN
+    RAISE EXCEPTION 'service_role could not read order_contacts';
+  END IF;
+  PERFORM set_config('role', 'postgres', true);
+  PERFORM set_config('request.jwt.claim.sub', v_super::text, true);
+
   -- Public/anon cannot execute privileged control RPCs; authenticated can execute.
   IF has_function_privilege('anon', 'public.super_admin_set_contact_phone_access(uuid,boolean)', 'EXECUTE') THEN
     RAISE EXCEPTION 'anon unexpectedly has grant RPC execute';
