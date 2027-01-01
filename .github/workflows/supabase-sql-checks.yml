@@ -1,5 +1,6 @@
 name: Supabase SQL checks
-# Security migrations are parsed on every PR before review.
+# Syntax-check active migrations and the separate recovered Production SQL archive.
+# Parsing does not execute or approve any migration.
 
 on:
   pull_request:
@@ -7,12 +8,15 @@ on:
       - main
     paths:
       - 'supabase/migrations/**'
+      - 'supabase/recovered_migrations/**'
       - '.github/workflows/supabase-sql-checks.yml'
   push:
     branches:
       - main
+      - recovery/production-migration-archive
     paths:
       - 'supabase/migrations/**'
+      - 'supabase/recovered_migrations/**'
       - '.github/workflows/supabase-sql-checks.yml'
   workflow_dispatch:
 
@@ -38,15 +42,24 @@ jobs:
       - name: Install PostgreSQL SQL parser
         run: python -m pip install --disable-pip-version-check pglast
 
-      - name: Parse all Supabase migration SQL
+      - name: Parse active and recovered SQL
         run: |
           python - <<'PY'
           from pathlib import Path
           from pglast import parse_sql
 
-          files = sorted(Path("supabase/migrations").glob("*.sql"))
+          roots = [
+              Path("supabase/migrations"),
+              Path("supabase/recovered_migrations"),
+          ]
+          files = sorted(
+              path
+              for root in roots
+              if root.exists()
+              for path in root.glob("*.sql")
+          )
           if not files:
-              raise SystemExit("No Supabase migration files found.")
+              raise SystemExit("No Supabase SQL files found.")
 
           failed = []
           for path in files:
@@ -58,6 +71,6 @@ jobs:
                   print(f"FAIL {path}: {exc}")
 
           if failed:
-              raise SystemExit(f"{len(failed)} migration file(s) failed PostgreSQL parsing.")
-          print(f"Validated {len(files)} migration files.")
+              raise SystemExit(f"{len(failed)} SQL file(s) failed PostgreSQL parsing.")
+          print(f"Validated {len(files)} SQL files across active and recovered directories.")
           PY
