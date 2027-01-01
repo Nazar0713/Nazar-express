@@ -73,6 +73,12 @@ jobs:
       - name: Verify artifact checksum
         run: |
           cd /tmp/nazar-staging
+          expected_schema_sha="9e4a558a64c7d5f0b1f94e43c9ce014c628aa778381a8522ad07ae129ccac3a4"
+          actual_schema_sha="$(sha256sum schema.sql | cut -d ' ' -f 1)"
+          if [ "$actual_schema_sha" != "$expected_schema_sha" ]; then
+            echo "::error::Baseline schema checksum does not match the reviewed artifact."
+            exit 1
+          fi
           sha256sum --check schema.sha256
 
       - name: Install PostgreSQL client
