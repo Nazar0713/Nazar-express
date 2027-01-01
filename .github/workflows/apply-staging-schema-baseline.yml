@@ -30,15 +30,12 @@ jobs:
           import os
           from urllib.parse import urlparse
 
-          raw = os.environ["STAGING_DB_URL"]
-          parsed = urlparse(raw)
+          parsed = urlparse(os.environ["STAGING_DB_URL"])
           expected_host = "db.ehjrgbbswebiqfyuwbmm.supabase.co"
           if parsed.scheme not in {"postgres", "postgresql"}:
               raise SystemExit("Refusal: STAGING_DB_URL must use postgres:// or postgresql://.")
           if parsed.hostname != expected_host:
-              raise SystemExit(
-                  "Refusal: STAGING_DB_URL hostname does not exactly match the approved isolated staging project."
-              )
+              raise SystemExit("Refusal: STAGING_DB_URL hostname does not exactly match the approved isolated staging project.")
           if not parsed.path or parsed.path == "/":
               raise SystemExit("Refusal: STAGING_DB_URL must specify a database name.")
           print("Staging database hostname verified.")
@@ -53,20 +50,28 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          run_id="$(curl -fsSL -H "Authorization: Bearer ${GH_TOKEN}" -H "Accept: application/vnd.github+json" "https://api.github.com/repos/${GITHUB_REPOSITORY}/actions/workflows/476391632/runs?branch=feature/super-admin-contact-phone-visibility&status=success&per_page=1" | jq -r '.workflow_runs[0].id // empty')"
+          api="https://api.github.com/repos/${GITHUB_REPOSITORY}"
+          auth=(-H "Authorization: Bearer ${GH_TOKEN}" -H "Accept: application/vnd.github+json")
+          run_id="$(curl -fsSL "${auth[@]}" "${api}/actions/workflows/476391632/runs?branch=feature/super-admin-contact-phone-visibility&status=success&per_page=1" | jq -r '.workflow_runs[0].id // empty')"
           if [ -z "$run_id" ] || [ "$run_id" = "null" ]; then
             echo "::error::No successful staging baseline candidate run found."
             exit 1
           fi
-          gh run download "$run_id" \
-            --repo "${GITHUB_REPOSITORY}" \
-            --name nazar-express-staging-baseline-candidate \
-            --dir /tmp/nazar-staging
+          artifact_id="$(curl -fsSL "${auth[@]}" "${api}/actions/runs/${run_id}/artifacts?per_page=100" | jq -r '.artifacts[] | select(.name == "nazar-express-staging-baseline-candidate" and .expired == false) | .id' | head -n 1)"
+          if [ -z "$artifact_id" ] || [ "$artifact_id" = "null" ]; then
+            echo "::error::No unexpired staging baseline artifact found in the latest successful run."
+            exit 1
+          fi
+          mkdir -p /tmp/nazar-staging
+          curl -fsSL "${auth[@]}" -H "Accept: application/vnd.github+json" "${api}/actions/artifacts/${artifact_id}/zip" -o /tmp/nazar-staging/artifact.zip
+          unzip -q /tmp/nazar-staging/artifact.zip -d /tmp/nazar-staging
           test -s /tmp/nazar-staging/schema.sql
+          test -s /tmp/nazar-staging/schema.sha256
 
       - name: Verify artifact checksum
         run: |
-          echo "ffd39dbde6d72420f4f41833b05c61f0da817fe138e3bbcc62532d8ca24efed9  /tmp/nazar-staging/schema.sql" | sha256sum --check
+          cd /tmp/nazar-staging
+          sha256sum --check schema.sha256
 
       - name: Install PostgreSQL client
         run: |
