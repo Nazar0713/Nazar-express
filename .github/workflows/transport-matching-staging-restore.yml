@@ -165,14 +165,23 @@ jobs:
             ('10000000-0000-4000-8000-000000000001','authenticated','authenticated','customer-test@nazar.invalid','','now()','{}','{}',now(),now(),false,false),
             ('10000000-0000-4000-8000-000000000002','authenticated','authenticated','scooter-test@nazar.invalid','','now()','{}','{}',now(),now(),false,false),
             ('10000000-0000-4000-8000-000000000003','authenticated','authenticated','walking-test@nazar.invalid','','now()','{}','{}',now(),now(),false,false),
-            ('10000000-0000-4000-8000-000000000004','authenticated','authenticated','unknown-test@nazar.invalid','','now()','{}','{}',now(),now(),false,false);
+            ('10000000-0000-4000-8000-000000000004','authenticated','authenticated','unknown-test@nazar.invalid','','now()','{}','{}',now(),now(),false,false),
+            ('10000000-0000-4000-8000-000000000005','authenticated','authenticated','unapproved-test@nazar.invalid','','now()','{}','{}',now(),now(),false,false),
+            ('10000000-0000-4000-8000-000000000006','authenticated','authenticated','unavailable-test@nazar.invalid','','now()','{}','{}',now(),now(),false,false),
+            ('10000000-0000-4000-8000-000000000007','authenticated','authenticated','dual-role-test@nazar.invalid','','now()','{}','{}',now(),now(),false,false);
 
           INSERT INTO public.profiles (id, role, full_name, courier_review, is_available, courier_enabled)
           VALUES
             ('10000000-0000-4000-8000-000000000001','customer','Test Customer','pending',false,false),
             ('10000000-0000-4000-8000-000000000002','courier','Test Scooter','approved',true,true),
             ('10000000-0000-4000-8000-000000000003','courier','Test Walker','approved',true,true),
-            ('10000000-0000-4000-8000-000000000004','courier','Test Unknown','approved',true,true);
+            ('10000000-0000-4000-8000-000000000004','courier','Test Unknown','approved',true,true),
+            ('10000000-0000-4000-8000-000000000005','courier','Test Unapproved','pending',true,true),
+            ('10000000-0000-4000-8000-000000000006','courier','Test Unavailable','approved',false,true),
+            ('10000000-0000-4000-8000-000000000007','customer','Test Dual Role','approved',true,true);
+          UPDATE public.profiles
+             SET courier_vehicle_type='small'
+           WHERE id='10000000-0000-4000-8000-000000000007';
 
           DO $test$
           DECLARE
@@ -314,6 +323,52 @@ jobs:
             v_result := public.accept_order(v_order);
             IF coalesce((v_result->>'success')::boolean,false) IS NOT TRUE THEN
               RAISE EXCEPTION 'FAIL: matching walking courier could not accept 20 kg order';
+            END IF;
+
+            -- Unapproved courier must not accept an order.
+            PERFORM set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000001',true);
+            v_result := public.create_order_with_transport(
+              'Qarshi markaziy manzil','Muborak markaziy manzil','Unapproved courier test',
+              'Test Sender','998901234567','Test Recipient','998909876543',
+              3000,'small',false
+            );
+            v_order := (v_result->>'order_id')::uuid;
+            PERFORM set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000005',true);
+            v_failed := false;
+            BEGIN
+              PERFORM public.accept_order(v_order);
+            EXCEPTION WHEN OTHERS THEN v_failed := true;
+            END;
+            IF NOT v_failed THEN RAISE EXCEPTION 'FAIL: unapproved courier accepted an order'; END IF;
+
+            -- Approved but unavailable courier must not accept an order.
+            PERFORM set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000001',true);
+            v_result := public.create_order_with_transport(
+              'Qarshi markaziy manzil','Dehqonobod markaziy manzil','Unavailable courier test',
+              'Test Sender','998901234567','Test Recipient','998909876543',
+              3000,'small',false
+            );
+            v_order := (v_result->>'order_id')::uuid;
+            PERFORM set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000006',true);
+            v_failed := false;
+            BEGIN
+              PERFORM public.accept_order(v_order);
+            EXCEPTION WHEN OTHERS THEN v_failed := true;
+            END;
+            IF NOT v_failed THEN RAISE EXCEPTION 'FAIL: unavailable courier accepted an order'; END IF;
+
+            -- A customer account with courier_enabled=true is a supported dual-role courier.
+            PERFORM set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000001',true);
+            v_result := public.create_order_with_transport(
+              'Qarshi markaziy manzil','Chiroqchi markaziy manzil','Dual role courier test',
+              'Test Sender','998901234567','Test Recipient','998909876543',
+              3000,'small',false
+            );
+            v_order := (v_result->>'order_id')::uuid;
+            PERFORM set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000007',true);
+            v_result := public.accept_order(v_order);
+            IF coalesce((v_result->>'success')::boolean,false) IS NOT TRUE THEN
+              RAISE EXCEPTION 'FAIL: approved available dual-role courier could not accept order: %',v_result;
             END IF;
 
             -- Unknown vehicle is allowed only when the customer opts in.
