@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'map_page.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -1403,9 +1404,9 @@ class _OrdersPageState extends State<OrdersPage> {
         content: TextField(
           controller: codeController,
           autofocus: true,
-          textCapitalization: TextCapitalization.characters,
           maxLength: 4,
           keyboardType: TextInputType.number,
+          inputFormatters: [FilteringTextInputFormatter.digitsOnly],
           decoration: const InputDecoration(
             labelText: 'Qabul qiluvchining 4 xonali kodi',
             hintText: 'Masalan: 4821',
@@ -1418,12 +1419,18 @@ class _OrdersPageState extends State<OrdersPage> {
       ),
     );
     codeController.dispose();
-    if (code == null || code.trim().isEmpty || !mounted) return;
+    if (code == null || !mounted) return;
+    if (!RegExp(r'^[0-9]{4}$').hasMatch(code.trim())) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Tasdiqlash kodi aynan 4 ta raqam bo‘lishi kerak.')),
+      );
+      return;
+    }
     setState(() => busy = true);
     try {
       final result = await db.rpc('confirm_delivery_code', params: {
         'p_order_id': id,
-        'p_code': code.trim().toUpperCase(),
+        'p_code': code.trim(),
       });
       final data = Map<String, dynamic>.from(result as Map);
       if (data['success'] != true) {
@@ -2859,6 +2866,7 @@ class _AdminPageState extends State<AdminPage> with WidgetsBindingObserver {
 
     String? selectedCourier = order['courier_id']?.toString();
     final note = TextEditingController();
+    String? actionError;
     final currentStatus = (order['status'] ?? '').toString();
     final canManage = _canManageOrders && (currentStatus == 'pending' || currentStatus == 'assigned');
     final action = await showDialog<String>(
@@ -2938,9 +2946,11 @@ class _AdminPageState extends State<AdminPage> with WidgetsBindingObserver {
                     TextField(
                       controller: note,
                       maxLength: 300,
-                      decoration: const InputDecoration(
-                        labelText: 'Izoh (ixtiyoriy)',
-                        border: OutlineInputBorder(),
+                      onChanged: (_) => setDialogState(() => actionError = null),
+                      decoration: InputDecoration(
+                        labelText: 'Izoh (bekor qilishda sabab majburiy)',
+                        errorText: actionError,
+                        border: const OutlineInputBorder(),
                       ),
                     ),
                   ] else
@@ -2960,16 +2970,21 @@ class _AdminPageState extends State<AdminPage> with WidgetsBindingObserver {
                 onPressed: selectedCourier == null ? null : () => Navigator.pop(dialogContext, 'assign'),
                 child: const Text('Biriktirish'),
               ),
-              if (_canReviewCouriers) ...[
-                OutlinedButton(
-                  onPressed: () => Navigator.pop(dialogContext, 'cancel'),
-                  child: const Text('Bekor qilish'),
-                ),
+              OutlinedButton(
+                onPressed: () {
+                  if (note.text.trim().isEmpty) {
+                    setDialogState(() => actionError = 'Bekor qilish sababini yozish majburiy.');
+                    return;
+                  }
+                  Navigator.pop(dialogContext, 'cancel');
+                },
+                child: const Text('Sabab bilan bekor qilish'),
+              ),
+              if (_canReviewCouriers)
                 FilledButton(
                   onPressed: () => Navigator.pop(dialogContext, 'fail'),
                   child: const Text('Muvaffaqiyatsiz'),
                 ),
-              ],
             ],
             if (_staffRole == 'super_admin')
               TextButton.icon(
