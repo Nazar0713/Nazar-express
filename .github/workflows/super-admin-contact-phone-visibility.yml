@@ -16,6 +16,7 @@ on:
       - "supabase/migrations/20270101070000_super_admin_contact_phone_visibility.sql"
       - "mobile/**"
       - "docs/SUPER_ADMIN_CONTACT_PHONE_VISIBILITY_TESTS.md"
+      - "docs/PRODUCTION_STAGING_MIGRATION_RECONCILIATION.md"
       - ".github/workflows/super-admin-contact-phone-visibility.yml"
 
 permissions:
@@ -36,9 +37,13 @@ jobs:
           python - <<'PY'
           from pathlib import Path
           from pglast import parse_sql
-          path = Path("supabase/migrations/20270101070000_super_admin_contact_phone_visibility.sql")
-          parse_sql(path.read_text(encoding="utf-8"))
-          print(f"SQL syntax OK: {path}")
+          paths = [
+              Path("supabase/migrations/20261231180000_get_order_contacts_rpc.sql"),
+              Path("supabase/migrations/20270101070000_super_admin_contact_phone_visibility.sql"),
+          ]
+          for path in paths:
+              parse_sql(path.read_text(encoding="utf-8"))
+              print(f"SQL syntax OK: {path}")
           PY
 
   flutter:
