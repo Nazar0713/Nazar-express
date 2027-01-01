@@ -63,3 +63,17 @@ Then compare normalized SQL and dependencies, including function signatures, pol
 - Do not apply any migration to the Production Supabase project.
 - Do not edit historical migration files or migration-history rows to make the counts match.
 - Do not restore an application schema into the isolated security-test project until the migration sequence and source SQL are reviewed.
+
+
+## Additional Git-history check
+
+A read-only GitHub commit-history query was made for these exact expected paths:
+- `supabase/migrations/20261225180000_telegram_account_linking.sql`
+- `supabase/migrations/20261225210000_telegram_webhook_idempotency.sql`
+- `supabase/migrations/20261226090000_telegram_logistics_bot.sql`
+- `supabase/migrations/20261226100000_telegram_message_outbox.sql`
+- `supabase/migrations/20261222193741_create_nazar_express_ai_team.sql`
+- `supabase/migrations/20270101103939_telegram_bot_order_actions.sql`
+- `supabase/migrations/20270101112549_telegram_load_board.sql`
+
+GitHub returned zero commits for each exact path. This establishes only that these exact paths were not found in the repository path-history query; it does not rule out alternate filenames, generated deployment artifacts, another repository, or SQL stored outside GitHub. The Telegram and AI-team DB entries therefore remain unresolved.
