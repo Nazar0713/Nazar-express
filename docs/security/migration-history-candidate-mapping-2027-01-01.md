@@ -123,3 +123,19 @@ These are plausible candidates for the later Telegram retry, Telegram courier-ro
 ### Provenance limitation
 
 The blob SHAs above identify exact GitHub file contents on the named feature branch. They do **not** prove those exact blobs were applied to the Supabase project. To approve a mapping, compare them against original deployed SQL, deployment logs, or a trusted backup. Do not edit migration history based only on these candidates.
+
+
+### Additional exact-file verification
+
+The following additional file was fetched from `feature/telegram-only-logistics-v1` and its Git blob SHA recorded:
+
+| Database history entry | Candidate file | Candidate blob SHA | Notes |
+|---|---|---|---|
+| `20261225144202 temporarily_disable_courier_confirmation_codes` | `20261225144202_temporarily_disable_courier_confirmation_codes.sql` | `9f77cf904cf4c1bc17c44112562b514e5612fd27` | Candidate temporarily revokes execution on delivery-code RPCs and replaces courier completion flow. |
+
+The branch also contains exact-prefix files for the two four-digit code entries and the legacy no-code completion entry listed above. These filenames strongly improve the candidate mapping, but deployed SQL equivalence still requires source/deployment provenance.
+
+### Pricing and AI branch follow-up
+
+- `feature/phase5-pricing-service-areas` contains 42 migration files, including `20261225151000_route_based_tariffs_and_service_area_seed.sql`. It does not contain a migration named `priced_orders`. The tariff migration is not assumed equivalent to the database's `20270101103302 priced_orders` entry.
+- `ai/agent-team-architecture` contains 43 migration files, but no migration named `create_nazar_express_ai_team`. The database entry remains unresolved.
