@@ -1176,10 +1176,17 @@ class _OrdersPageState extends State<OrdersPage> {
       final cm = <String, Map<String, dynamic>>{};
       final em = <String, List<Map<String, dynamic>>>{};
       if (ids.isNotEmpty) {
-        final cr = await db.from('order_contacts')
-          .select('order_id, sender_name, sender_phone, recipient_name, recipient_phone')
-          .inFilter('order_id', ids);
-        for (final c in cr) { cm[c['order_id'] as String] = Map<String, dynamic>.from(c); }
+        final cr = await db.rpc(
+          'get_order_contacts',
+          params: {'p_order_ids': ids},
+        );
+        if (cr is List) {
+          for (final row in cr) {
+            final c = Map<String, dynamic>.from(row as Map);
+            final orderId = c['order_id']?.toString();
+            if (orderId != null) cm[orderId] = c;
+          }
+        }
         final er = await db.from('order_events')
           .select('order_id, status, note, created_at')
           .inFilter('order_id', ids)
@@ -1379,8 +1386,8 @@ class _OrdersPageState extends State<OrdersPage> {
             _OrderText(label: 'Jo‘natma', value: (o['parcel_description'] ?? '').toString()),
             if (c != null) ...[
               const Divider(),
-              _OrderText(label: 'Jo‘natuvchi', value: c['sender_name'].toString() + ' • ' + c['sender_phone'].toString()),
-              _OrderText(label: 'Qabul qiluvchi', value: c['recipient_name'].toString() + ' • ' + c['recipient_phone'].toString()),
+              _OrderText(label: 'Jo‘natuvchi', value: '${c['sender_name'] ?? '—'} • ${c['sender_phone'] ?? 'Telefon yashirilgan'}'),
+              _OrderText(label: 'Qabul qiluvchi', value: '${c['recipient_name'] ?? '—'} • ${c['recipient_phone'] ?? 'Telefon yashirilgan'}'),
             ],
             if ((events[id] ?? []).isNotEmpty)
               ExpansionTile(
@@ -2531,10 +2538,13 @@ class _AdminPageState extends State<AdminPage> with WidgetsBindingObserver {
     Map<String, dynamic>? contacts;
     List<Map<String, dynamic>> history = [];
     try {
-      contacts = await _db.from('order_contacts')
-          .select('sender_name, sender_phone, recipient_name, recipient_phone')
-          .eq('order_id', orderId)
-          .maybeSingle();
+      final rows = await _db.rpc(
+        'get_order_contacts',
+        params: {'p_order_ids': [orderId]},
+      );
+      if (rows is List && rows.isNotEmpty) {
+        contacts = Map<String, dynamic>.from(rows.first as Map);
+      }
     } catch (_) {
       contacts = null;
     }

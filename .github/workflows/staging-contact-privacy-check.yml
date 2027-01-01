@@ -44,7 +44,7 @@ jobs:
           import os
           from urllib.parse import unquote, urlparse
 
-          expected_ref = "lmzadwexvlpwvgdovhmc"
+          expected_ref = "ehjrgbbswebiqfyuwbmm"
           parsed = urlparse(os.environ["STAGING_DB_URL"])
           host = (parsed.hostname or "").lower()
           username = unquote(parsed.username or "")
