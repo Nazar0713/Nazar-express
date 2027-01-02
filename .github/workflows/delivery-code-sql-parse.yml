@@ -1,0 +1,58 @@
+name: Delivery code migration SQL parse
+
+on:
+  pull_request:
+    paths:
+      - "supabase/migrations/20261231120000_customer_delivery_code_preference.sql"
+      - "supabase/migrations/20261231130000_enforce_customer_delivery_code.sql"
+      - "supabase/migrations/20261231140000_invalidate_code_on_redelivery.sql"
+      - "supabase/migrations/20261231150000_delivery_code_hmac_vault.sql"
+      - "supabase/migrations/20261231170000_encrypt_customer_delivery_code.sql"
+      - "supabase/migrations/20270102160000_remove_delivery_code_attempt_cap.sql"
+      - ".github/workflows/delivery-code-sql-parse.yml"
+  push:
+    branches:
+      - "feature/customer-delivery-code-preference"
+    paths:
+      - "supabase/migrations/20261231120000_customer_delivery_code_preference.sql"
+      - "supabase/migrations/20261231130000_enforce_customer_delivery_code.sql"
+      - "supabase/migrations/20261231140000_invalidate_code_on_redelivery.sql"
+      - "supabase/migrations/20261231150000_delivery_code_hmac_vault.sql"
+      - "supabase/migrations/20261231170000_encrypt_customer_delivery_code.sql"
+      - "supabase/migrations/20270102160000_remove_delivery_code_attempt_cap.sql"
+      - ".github/workflows/delivery-code-sql-parse.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  parse-migrations:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install PostgreSQL parser
+        run: python -m pip install --disable-pip-version-check pglast
+      - name: Parse delivery-code migrations
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          from pglast import parse_sql
+
+          files = [
+              Path("supabase/migrations/20261231120000_customer_delivery_code_preference.sql"),
+              Path("supabase/migrations/20261231130000_enforce_customer_delivery_code.sql"),
+              Path("supabase/migrations/20261231140000_invalidate_code_on_redelivery.sql"),
+              Path("supabase/migrations/20261231150000_delivery_code_hmac_vault.sql"),
+              Path("supabase/migrations/20261231170000_encrypt_customer_delivery_code.sql"),
+              Path("supabase/migrations/20270102160000_remove_delivery_code_attempt_cap.sql"),
+          ]
+          for path in files:
+              sql = path.read_text(encoding="utf-8")
+              parse_sql(sql)
+              print(f"SQL syntax OK: {path}")
+          PY
