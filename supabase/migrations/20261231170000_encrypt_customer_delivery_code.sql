@@ -156,7 +156,6 @@ DECLARE
   v_ciphertext bytea;
   v_expires_at timestamptz;
   v_consumed_at timestamptz;
-  v_attempts integer;
   v_encryption_secret text;
   v_plaintext text;
 BEGIN
@@ -179,13 +178,13 @@ BEGIN
   END IF;
 
   SELECT dc.code_ciphertext, dc.expires_at, dc.consumed_at, dc.attempts
-    INTO v_ciphertext, v_expires_at, v_consumed_at, v_attempts
+    INTO v_ciphertext, v_expires_at, v_consumed_at
     FROM public.delivery_codes dc
    WHERE dc.order_id = p_order_id
    FOR SHARE;
 
   IF v_ciphertext IS NULL OR v_consumed_at IS NOT NULL
-     OR v_expires_at <= pg_catalog.now() OR v_attempts >= 5 THEN
+     OR v_expires_at <= pg_catalog.now() THEN
     RAISE EXCEPTION 'Tasdiqlash kodi mavjud emas yoki muddati tugagan.';
   END IF;
 
