@@ -5,6 +5,7 @@ on:
   pull_request:
     branches:
       - main
+      - test/security-pr18-phone-privacy
     paths:
       - 'supabase/migrations/**'
       - 'supabase/recovered_migrations/**'
