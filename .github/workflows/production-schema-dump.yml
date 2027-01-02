@@ -28,9 +28,9 @@ jobs:
           test -s production-schema.sql
 
       - name: Upload schema artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: nazar-express-production-schema-only
           path: production-schema.sql
           if-no-files-found: error
-          retention-days: 3
+          retention-days: 30
