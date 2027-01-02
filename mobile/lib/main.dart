@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'map_page.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'validation/order_input_validators.dart';
 
 const _supabaseUrl = String.fromEnvironment('SUPABASE_URL');
 const _supabaseKey = String.fromEnvironment('SUPABASE_PUBLISHABLE_KEY');
@@ -46,13 +48,13 @@ ThemeMode _themeModeFromString(String? value) {
     case 'dark':
       return ThemeMode.dark;
     default:
-      return ThemeMode.system;
+      return ThemeMode.dark;
   }
 }
 
 class ThemePreferences {
   static final ValueNotifier<ThemeMode> mode =
-      ValueNotifier<ThemeMode>(ThemeMode.system);
+      ValueNotifier<ThemeMode>(ThemeMode.dark);
 
   static Future<void> setMode(ThemeMode value) async {
     mode.value = value;
@@ -72,19 +74,19 @@ class NazarExpressApp extends StatelessWidget {
 
   ThemeData _lightTheme() {
     final scheme = ColorScheme.fromSeed(
-      seedColor: const Color(0xFF1A73E8),
+      seedColor: const Color(0xFF13B83A),
       brightness: Brightness.light,
     ).copyWith(
-      primary: const Color(0xFF1A73E8),
-      secondary: const Color(0xFFF36C21),
+      primary: const Color(0xFF13B83A),
+      secondary: const Color(0xFF7CFF3A),
       surface: Colors.white,
     );
     return ThemeData(
       colorScheme: scheme,
-      scaffoldBackgroundColor: const Color(0xFFF7F8FC),
+      scaffoldBackgroundColor: const Color(0xFFF5FBF5),
       appBarTheme: const AppBarTheme(
         backgroundColor: Colors.white,
-        foregroundColor: Color(0xFF0B2454),
+        foregroundColor: Color(0xFF092B12),
         elevation: 0,
         centerTitle: false,
       ),
@@ -94,7 +96,7 @@ class NazarExpressApp extends StatelessWidget {
         shadowColor: const Color(0x180B2454),
         shape: RoundedRectangleBorder(
           borderRadius: const BorderRadius.all(Radius.circular(20)),
-          side: const BorderSide(color: Color(0xFFE9EDF4)),
+          side: const BorderSide(color: Color(0xFFDCEBDD)),
         ),
       ),
       useMaterial3: true,
@@ -103,50 +105,50 @@ class NazarExpressApp extends StatelessWidget {
 
   ThemeData _darkTheme() {
     final scheme = ColorScheme.fromSeed(
-      seedColor: const Color(0xFF1A73E8),
+      seedColor: const Color(0xFF13B83A),
       brightness: Brightness.dark,
     ).copyWith(
-      primary: const Color(0xFF78AEFF),
-      secondary: const Color(0xFFFFA56E),
-      surface: const Color(0xFF171D2A),
+      primary: const Color(0xFF65F58A),
+      secondary: const Color(0xFF9BFF58),
+      surface: const Color(0xFF071B0C),
     );
     return ThemeData(
       brightness: Brightness.dark,
       colorScheme: scheme,
-      scaffoldBackgroundColor: const Color(0xFF101522),
+      scaffoldBackgroundColor: const Color(0xFF031006),
       appBarTheme: const AppBarTheme(
-        backgroundColor: Color(0xFF171D2A),
-        foregroundColor: Color(0xFFF4F7FC),
+        backgroundColor: Color(0xFF071B0C),
+        foregroundColor: Color(0xFFF1FFF2),
         elevation: 0,
         centerTitle: false,
       ),
       cardTheme: CardThemeData(
-        color: const Color(0xFF171D2A),
+        color: const Color(0xFF071B0C),
         elevation: 1.5,
         shadowColor: Colors.black26,
         shape: RoundedRectangleBorder(
           borderRadius: const BorderRadius.all(Radius.circular(20)),
-          side: const BorderSide(color: Color(0xFF303A4D)),
+          side: const BorderSide(color: Color(0xFF21452A)),
         ),
       ),
       dialogTheme: const DialogThemeData(
-        backgroundColor: Color(0xFF171D2A),
+        backgroundColor: Color(0xFF071B0C),
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
-        fillColor: const Color(0xFF202A3A),
-        labelStyle: const TextStyle(color: Color(0xFFB8C5D8)),
-        hintStyle: const TextStyle(color: Color(0xFF91A0B5)),
+        fillColor: const Color(0xFF102A16),
+        labelStyle: const TextStyle(color: Color(0xFFC5E8C9)),
+        hintStyle: const TextStyle(color: Color(0xFF8FB895)),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(14),
-          borderSide: const BorderSide(color: Color(0xFF3B4960)),
+          borderSide: const BorderSide(color: Color(0xFF315B38)),
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(14),
-          borderSide: const BorderSide(color: Color(0xFF3B4960)),
+          borderSide: const BorderSide(color: Color(0xFF315B38)),
         ),
       ),
-      dividerTheme: const DividerThemeData(color: Color(0xFF303A4D)),
+      dividerTheme: const DividerThemeData(color: Color(0xFF21452A)),
       useMaterial3: true,
     );
   }
@@ -221,10 +223,10 @@ class RoleSelectionPage extends StatelessWidget {
             Container(
               width: 64, height: 64,
               decoration: BoxDecoration(
-                color: const Color(0xFF1A73E8).withOpacity(.12),
+                color: const Color(0xFF13B83A).withOpacity(.12),
                 borderRadius: BorderRadius.circular(18),
               ),
-              child: Icon(icon, size: 34, color: const Color(0xFF1A73E8)),
+              child: Icon(icon, size: 34, color: const Color(0xFF13B83A)),
             ),
             const SizedBox(width: 18),
             Expanded(child: Column(
@@ -553,7 +555,6 @@ class _AuthPageState extends State<AuthPage> {
       _isError = isError;
     });
   }
-
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -938,27 +939,88 @@ class Dashboard extends StatelessWidget {
   final VoidCallback onOpenOrders;
   final VoidCallback onCreateOrder;
 
-  Widget _actionCard(BuildContext context, IconData icon, String title,
-      String subtitle, VoidCallback onTap) {
+  static const Color _lime = Color(0xFF75FF35);
+  static const Color _green = Color(0xFF13B83A);
+  static const Color _panel = Color(0xFF0A2110);
+
+  Widget _actionCard(
+    BuildContext context,
+    IconData icon,
+    String title,
+    String subtitle,
+    VoidCallback onTap,
+  ) {
     return Expanded(
       child: Card(
+        color: _panel,
+        elevation: 0,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(20),
+          side: const BorderSide(color: Color(0xFF245A2B)),
+        ),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: onTap,
           child: Padding(
-            padding: const EdgeInsets.all(14),
+            padding: const EdgeInsets.all(16),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Icon(icon, size: 30, color: const Color(0xFF1769D2)),
-                const SizedBox(height: 10),
-                Text(title, style: const TextStyle(fontWeight: FontWeight.w800)),
-                const SizedBox(height: 4),
-                Text(subtitle, style: Theme.of(context).textTheme.bodySmall),
+                Container(
+                  width: 48,
+                  height: 48,
+                  decoration: BoxDecoration(
+                    color: _green.withOpacity(.16),
+                    borderRadius: BorderRadius.circular(15),
+                  ),
+                  child: Icon(icon, size: 27, color: _lime),
+                ),
+                const SizedBox(height: 13),
+                Text(
+                  title,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                const SizedBox(height: 5),
+                Text(
+                  subtitle,
+                  style: const TextStyle(
+                    color: Color(0xFFB7D7BC),
+                    fontSize: 12,
+                  ),
+                ),
               ],
             ),
           ),
         ),
+      ),
+    );
+  }
+
+  Widget _benefitChip(IconData icon, String label) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+      decoration: BoxDecoration(
+        color: const Color(0xFF071A0B).withOpacity(.65),
+        borderRadius: BorderRadius.circular(30),
+        border: Border.all(color: const Color(0xFF4BCB39)),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 16, color: _lime),
+          const SizedBox(width: 6),
+          Text(
+            label,
+            style: const TextStyle(
+              color: Colors.white,
+              fontSize: 11,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -968,58 +1030,122 @@ class Dashboard extends StatelessWidget {
     return ValueListenableBuilder<bool>(
       valueListenable: courierMode,
       builder: (context, isCourier, _) => ListView(
-        padding: const EdgeInsets.all(18),
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
         children: [
           Container(
             padding: const EdgeInsets.all(20),
             decoration: BoxDecoration(
-              color: const Color(0xFF0B2454),
-              borderRadius: BorderRadius.circular(24),
+              borderRadius: BorderRadius.circular(26),
+              border: Border.all(color: const Color(0xFF37C936), width: 1.2),
               gradient: const LinearGradient(
-                colors: [Color(0xFF0B2454), Color(0xFF1769D2)],
+                colors: [Color(0xFF031006), Color(0xFF0A4217), Color(0xFF087D25)],
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
               ),
+              boxShadow: [
+                BoxShadow(
+                  color: _green.withOpacity(.18),
+                  blurRadius: 22,
+                  spreadRadius: 1,
+                ),
+              ],
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                SvgPicture.asset('assets/nazar_logo.svg', width: 92, height: 57),
-                const SizedBox(height: 12),
-                Text(
-                  isCourier ? 'Buyurtmalarni tez va ishonchli yetkazing!' :
-                    'Buyurtma bering — vaqtingizni tejang!',
-                  style: const TextStyle(color: Colors.white,
-                    fontSize: 22, fontWeight: FontWeight.w800),
+                Row(
+                  children: [
+                    SvgPicture.asset('assets/nazar_logo.svg', width: 112, height: 66),
+                    const Spacer(),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF071A0B).withOpacity(.7),
+                        borderRadius: BorderRadius.circular(20),
+                        border: Border.all(color: const Color(0xFF4BCB39)),
+                      ),
+                      child: Text(
+                        isCourier ? 'KURYER' : 'MIJOZ',
+                        style: const TextStyle(
+                          color: _lime,
+                          fontWeight: FontWeight.w900,
+                          fontSize: 11,
+                          letterSpacing: 1,
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
-                const SizedBox(height: 6),
+                const SizedBox(height: 15),
                 Text(
                   isCourier
-                    ? 'Yangi jo‘natmalarni ko‘ring, qabul qiling va mijozga yetkazing.'
-                    : 'Posilka va yuklaringizni O‘zbekiston bo‘ylab yuboring.',
-                  style: const TextStyle(color: Color(0xFFE6ECF7), fontSize: 14),
-                ),
-                const SizedBox(height: 14),
-                FilledButton(
-                  onPressed: isCourier ? onOpenOrders : onCreateOrder,
-                  style: FilledButton.styleFrom(
-                    backgroundColor: Colors.white,
-                    foregroundColor: const Color(0xFF0B2454),
+                      ? 'Tez. Ishonchli. Yetkazib bering.'
+                      : 'Tez. Ishonchli. Qulay.',
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 23,
+                    height: 1.15,
+                    fontWeight: FontWeight.w900,
                   ),
-                  child: Text(isCourier ? 'Buyurtmalarni ko‘rish' : 'Buyurtma berish'),
+                ),
+                const SizedBox(height: 7),
+                Text(
+                  isCourier
+                      ? 'Yangi buyurtmalarni qabul qiling va yetkazish jarayonini boshqaring.'
+                      : 'Posilka va yuklaringizni O‘zbekiston bo‘ylab yuboring.',
+                  style: const TextStyle(
+                    color: Color(0xFFDCEBDD),
+                    fontSize: 13,
+                    height: 1.4,
+                  ),
+                ),
+                const SizedBox(height: 16),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    _benefitChip(Icons.bolt, 'Tez'),
+                    _benefitChip(Icons.verified_user_outlined, 'Ishonchli'),
+                    _benefitChip(Icons.star_rounded, 'Qulay'),
+                  ],
+                ),
+                const SizedBox(height: 18),
+                SizedBox(
+                  width: double.infinity,
+                  child: FilledButton.icon(
+                    onPressed: isCourier ? onOpenOrders : onCreateOrder,
+                    style: FilledButton.styleFrom(
+                      backgroundColor: _lime,
+                      foregroundColor: const Color(0xFF06200B),
+                      minimumSize: const Size.fromHeight(50),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(15),
+                      ),
+                    ),
+                    icon: Icon(isCourier ? Icons.delivery_dining : Icons.add_box_outlined),
+                    label: Text(
+                      isCourier ? 'Buyurtmalarni ko‘rish' : 'Buyurtma berish',
+                      style: const TextStyle(fontWeight: FontWeight.w900),
+                    ),
+                  ),
                 ),
               ],
             ),
           ),
-          const SizedBox(height: 14),
+          const SizedBox(height: 20),
+          Text(
+            isCourier ? 'Kuryer xizmatlari' : 'Xizmatlar',
+            style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w900),
+          ),
+          const SizedBox(height: 10),
           Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               _actionCard(
                 context,
                 isCourier ? Icons.delivery_dining : Icons.inventory_2_outlined,
                 isCourier ? 'Ochiq buyurtmalar' : 'Posilka yuborish',
-                isCourier ? 'Yangi topshiriqlarni ko‘ring' : 'Jo‘natma yaratish',
+                isCourier ? 'Yangi topshiriqlar' : 'Jo‘natma yaratish',
                 isCourier ? onOpenOrders : onCreateOrder,
               ),
               const SizedBox(width: 10),
@@ -1027,30 +1153,65 @@ class Dashboard extends StatelessWidget {
                 context,
                 isCourier ? Icons.route_outlined : Icons.local_shipping_outlined,
                 isCourier ? 'Yetkazmalarim' : 'Yuk tashish',
-                isCourier ? 'Qabul qilingan buyurtmalar' : 'Yuk uchun buyurtma',
+                isCourier ? 'Qabul qilinganlar' : 'Yuk uchun buyurtma',
                 onOpenOrders,
               ),
             ],
           ),
-          const SizedBox(height: 14),
+          const SizedBox(height: 16),
           Card(
+            color: _panel,
+            elevation: 0,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(20),
+              side: const BorderSide(color: Color(0xFF245A2B)),
+            ),
             child: Padding(
               padding: const EdgeInsets.all(16),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Row(children: [
-                    Icon(connected ? Icons.cloud_done_outlined : Icons.cloud_off,
-                      color: connected ? Colors.green : Colors.orange),
-                    const SizedBox(width: 8),
-                    const Text('Tizim holati',
-                      style: TextStyle(fontWeight: FontWeight.w800)),
-                    const Spacer(),
-                    Chip(label: Text(connected ? 'ONLINE' : 'TEKSHIRISH')),
-                  ]),
-                  const SizedBox(height: 8),
-                  Text(message),
-                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      Icon(
+                        connected ? Icons.cloud_done_outlined : Icons.cloud_off,
+                        color: connected ? _lime : Colors.orangeAccent,
+                      ),
+                      const SizedBox(width: 9),
+                      const Expanded(
+                        child: Text(
+                          'Tizim holati',
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                        decoration: BoxDecoration(
+                          color: connected
+                              ? _green.withOpacity(.2)
+                              : Colors.orange.withOpacity(.15),
+                          borderRadius: BorderRadius.circular(20),
+                        ),
+                        child: Text(
+                          connected ? 'ULANGAN' : 'TEKSHIRISH',
+                          style: TextStyle(
+                            color: connected ? _lime : Colors.orangeAccent,
+                            fontSize: 10,
+                            fontWeight: FontWeight.w900,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 9),
+                  Text(
+                    message,
+                    style: const TextStyle(color: Color(0xFFB7D7BC), fontSize: 13),
+                  ),
+                  const SizedBox(height: 10),
                   Align(
                     alignment: Alignment.centerLeft,
                     child: OutlinedButton.icon(
@@ -1063,16 +1224,27 @@ class Dashboard extends StatelessWidget {
               ),
             ),
           ),
-          const SizedBox(height: 14),
+          const SizedBox(height: 12),
           Card(
+            color: _panel,
+            elevation: 0,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(18),
+              side: const BorderSide(color: Color(0xFF245A2B)),
+            ),
             child: ListTile(
-              leading: const Icon(Icons.shield_outlined,
-                color: Color(0xFF1769D2)),
-              title: const Text('Tez. Ishonchli. Har doim siz bilan.',
-                style: TextStyle(fontWeight: FontWeight.w700)),
-              subtitle: Text(isCourier
-                ? 'Mijoz va kuryer rejimlari bitta akkauntda ishlaydi.'
-                : 'Buyurtmangiz holatini ilova orqali kuzatib boring.'),
+              contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 7),
+              leading: const Icon(Icons.shield_outlined, color: _lime, size: 30),
+              title: const Text(
+                'Tez. Ishonchli. Har doim siz bilan.',
+                style: TextStyle(color: Colors.white, fontWeight: FontWeight.w800),
+              ),
+              subtitle: Text(
+                isCourier
+                    ? 'Mijoz va kuryer rejimlari bitta akkauntda ishlaydi.'
+                    : 'Buyurtmangiz holatini ilova orqali kuzatib boring.',
+                style: const TextStyle(color: Color(0xFFB7D7BC)),
+              ),
             ),
           ),
         ],
@@ -1163,7 +1335,7 @@ class _OrdersPageState extends State<OrdersPage> {
       // Filtrlashni serverda bajaramiz: aks holda so‘nggi 100 ta
       // global buyurtma ichida foydalanuvchining buyurtmalari qolib ketishi mumkin.
       final select = db.from('orders').select(
-        'id, tracking_code, customer_id, courier_id, pickup_address, destination_address, parcel_description, status, created_at');
+        'id, tracking_code, customer_id, courier_id, pickup_address, destination_address, parcel_description, requires_delivery_code, status, created_at');
       final dynamic filteredQuery = isCourier
           ? select.or('courier_id.eq.$uid,and(status.eq.pending,courier_id.is.null)')
           : select.eq('customer_id', uid);
@@ -1176,9 +1348,9 @@ class _OrdersPageState extends State<OrdersPage> {
       final cm = <String, Map<String, dynamic>>{};
       final em = <String, List<Map<String, dynamic>>>{};
       if (ids.isNotEmpty) {
-        final cr = await db.from('order_contacts')
-          .select('order_id, sender_name, sender_phone, recipient_name, recipient_phone')
-          .inFilter('order_id', ids);
+        final cr = await db.rpc('get_order_contacts', params: {
+          'p_order_ids': ids,
+        });
         for (final c in cr) { cm[c['order_id'] as String] = Map<String, dynamic>.from(c); }
         final er = await db.from('order_events')
           .select('order_id, status, note, created_at')
@@ -1234,6 +1406,50 @@ class _OrdersPageState extends State<OrdersPage> {
     }
   }
 
+  Future<void> completeDeliveryWithoutCode(String id) async {
+    if (busy) return;
+    setState(() => busy = true);
+    try {
+      final result = await db.rpc('complete_delivery_without_code', params: {
+        'p_order_id': id,
+      });
+      final data = Map<String, dynamic>.from(result as Map);
+      if (data['success'] != true) {
+        throw Exception((data['message'] ?? 'Buyurtma yakunlanmadi').toString());
+      }
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Buyurtma yetkazilgan deb belgilandi.')));
+      await load();
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Buyurtmani yakunlash xatosi: $e')));
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
+  }
+
+  Future<void> requestDeliveryConfirmation(String id) async {
+    if (busy) return;
+    setState(() => busy = true);
+    try {
+      final result = await db.rpc('request_delivery_confirmation', params: {
+        'p_order_id': id,
+      });
+      final data = Map<String, dynamic>.from(result as Map);
+      if (data['success'] != true) {
+        throw Exception((data['message'] ?? 'Tasdiqlash kodi yuborilmadi').toString());
+      }
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('4 xonali tasdiqlash kodi mijozga yuborildi.')));
+      await load();
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Tasdiqlash kodini yuborish xatosi: $e')));
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
+  }
+
   Future<void> confirmDelivery(String id) async {
     if (busy) return;
     final codeController = TextEditingController();
@@ -1244,11 +1460,12 @@ class _OrdersPageState extends State<OrdersPage> {
         content: TextField(
           controller: codeController,
           autofocus: true,
-          textCapitalization: TextCapitalization.characters,
-          maxLength: 8,
+          maxLength: 4,
+          keyboardType: TextInputType.number,
+          inputFormatters: [FilteringTextInputFormatter.digitsOnly],
           decoration: const InputDecoration(
-            labelText: 'Qabul qiluvchining 8 belgili kodi',
-            hintText: 'Masalan: 1A2B3C4D',
+            labelText: 'Qabul qiluvchining 4 xonali kodi',
+            hintText: 'Masalan: 4821',
           ),
         ),
         actions: [
@@ -1258,12 +1475,18 @@ class _OrdersPageState extends State<OrdersPage> {
       ),
     );
     codeController.dispose();
-    if (code == null || code.trim().isEmpty || !mounted) return;
+    if (code == null || !mounted) return;
+    if (!isValidDeliveryCode(code)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Tasdiqlash kodi aynan 4 ta raqam bo‘lishi kerak.')),
+      );
+      return;
+    }
     setState(() => busy = true);
     try {
       final result = await db.rpc('confirm_delivery_code', params: {
         'p_order_id': id,
-        'p_code': code.trim().toUpperCase(),
+        'p_code': code.trim(),
       });
       final data = Map<String, dynamic>.from(result as Map);
       if (data['success'] != true) {
@@ -1340,11 +1563,44 @@ class _OrdersPageState extends State<OrdersPage> {
     'completed':'Yakunlangan','cancelled':'Bekor qilingan','failed':'Yetkazilmadi'
   }[s] ?? s;
 
+  Color statusColor(String status) => const {
+    'pending': Color(0xFFFFC857),
+    'assigned': Color(0xFF69B7FF),
+    'picked_up': Color(0xFFB69CFF),
+    'in_transit': Color(0xFF62D8E8),
+    'awaiting_confirmation': Color(0xFFFFB36B),
+    'completed': Color(0xFF75FF35),
+    'cancelled': Color(0xFFFF7777),
+    'failed': Color(0xFFFF7777),
+  }[status] ?? const Color(0xFFB7D7BC);
+
+  Widget statusBadge(String status) {
+    final color = statusColor(status);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+      decoration: BoxDecoration(
+        color: color.withOpacity(.13),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: color.withOpacity(.55)),
+      ),
+      child: Text(
+        statusText(status),
+        style: TextStyle(color: color, fontSize: 11, fontWeight: FontWeight.w800),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) => Column(children: [
-    Padding(padding: const EdgeInsets.fromLTRB(14, 14, 14, 8), child: Row(children: [
-      Expanded(child: Text(isCourier ? 'Buyurtmalar' : 'Mening buyurtmalarim', style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800))),
-      IconButton(onPressed: loading ? null : load, tooltip: 'Yangilash', icon: const Icon(Icons.refresh)),
+    Padding(padding: const EdgeInsets.fromLTRB(16, 16, 12, 10), child: Row(children: [
+      Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(isCourier ? 'Kuryer buyurtmalari' : 'Mening buyurtmalarim',
+          style: const TextStyle(fontSize: 21, fontWeight: FontWeight.w900)),
+        const SizedBox(height: 3),
+        Text(isCourier ? 'Yangi va faol yetkazmalar' : 'Barcha jo‘natmalaringiz bir joyda',
+          style: const TextStyle(fontSize: 12, color: Color(0xFF9FC7A5))),
+      ])),
+      IconButton(onPressed: loading ? null : load, tooltip: 'Yangilash', icon: const Icon(Icons.refresh, color: Color(0xFF75FF35))),
     ])),
     if (!isCourier && role != 'admin')
       Padding(
@@ -1372,15 +1628,26 @@ class _OrdersPageState extends State<OrdersPage> {
           final o = orders[i]; final id = o['id'] as String;
           final c = contacts[id]; final s = (o['status'] ?? '').toString();
           final open = s == 'pending' && o['courier_id'] == null;
-          return Card(child: Padding(padding: const EdgeInsets.all(14), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Row(children: [Expanded(child: Text('Buyurtma ' + (o['tracking_code'] ?? '').toString(), style: const TextStyle(fontWeight: FontWeight.bold))), Chip(label: Text(statusText(s)))]),
+          return Card(
+            color: const Color(0xFF0A2110),
+            elevation: 0,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(20),
+              side: const BorderSide(color: Color(0xFF245A2B)),
+            ),
+            child: Padding(padding: const EdgeInsets.all(16), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Row(children: [
+              Expanded(child: Text('BUYURTMA ' + (o['tracking_code'] ?? '').toString(),
+                style: const TextStyle(color: Color(0xFF75FF35), fontWeight: FontWeight.w900, letterSpacing: .4))),
+              statusBadge(s),
+            ]),
             _OrderText(label: 'Olib ketish', value: (o['pickup_address'] ?? '').toString()),
             _OrderText(label: 'Yetkazish', value: (o['destination_address'] ?? '').toString()),
             _OrderText(label: 'Jo‘natma', value: (o['parcel_description'] ?? '').toString()),
             if (c != null) ...[
               const Divider(),
-              _OrderText(label: 'Jo‘natuvchi', value: c['sender_name'].toString() + ' • ' + c['sender_phone'].toString()),
-              _OrderText(label: 'Qabul qiluvchi', value: c['recipient_name'].toString() + ' • ' + c['recipient_phone'].toString()),
+              _OrderText(label: 'Jo‘natuvchi', value: c['sender_name'].toString() + ' • ' + (c['sender_phone'] ?? 'Raqam maxfiy').toString()),
+              _OrderText(label: 'Qabul qiluvchi', value: c['recipient_name'].toString() + ' • ' + (c['recipient_phone'] ?? 'Raqam maxfiy').toString()),
             ],
             if ((events[id] ?? []).isNotEmpty)
               ExpansionTile(
@@ -1394,7 +1661,7 @@ class _OrdersPageState extends State<OrdersPage> {
                       dense: true,
                       contentPadding: EdgeInsets.zero,
                       leading: const Icon(Icons.check_circle_outline,
-                        color: Color(0xFF1769D2), size: 20),
+                        color: Color(0xFF0FAD35), size: 20),
                       title: Text(statusText((event['status'] ?? '').toString()),
                         style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
                       subtitle: Text([
@@ -1429,11 +1696,18 @@ class _OrdersPageState extends State<OrdersPage> {
                 onPressed: busy ? null : () => advanceStatus(id, 'in_transit'),
                 icon: const Icon(Icons.local_shipping_outlined),
                 label: const Text('Yo‘lga chiqdi'))),
-            if (isCourier && o['courier_id'] == db.auth.currentUser?.id && s == 'in_transit')
+            if (isCourier && o['courier_id'] == db.auth.currentUser?.id &&
+                s == 'in_transit' && o['requires_delivery_code'] == true)
               SizedBox(width: double.infinity, child: FilledButton.icon(
-                onPressed: busy ? null : () => advanceStatus(id, 'awaiting_confirmation'),
+                onPressed: busy ? null : () => requestDeliveryConfirmation(id),
+                icon: const Icon(Icons.password_outlined),
+                label: const Text('4 xonali kodni so‘rash'))),
+            if (isCourier && o['courier_id'] == db.auth.currentUser?.id &&
+                s == 'in_transit' && o['requires_delivery_code'] != true)
+              SizedBox(width: double.infinity, child: FilledButton.icon(
+                onPressed: busy ? null : () => completeDeliveryWithoutCode(id),
                 icon: const Icon(Icons.check_circle_outline),
-                label: const Text('Qabul qiluvchiga topshirildi'))),
+                label: const Text('Yetkazib berildi'))),
             if (isCourier && o['courier_id'] == db.auth.currentUser?.id && s == 'awaiting_confirmation')
               SizedBox(width: double.infinity, child: FilledButton.icon(
                 onPressed: busy ? null : () => confirmDelivery(id),
@@ -1529,8 +1803,7 @@ class _NotificationsPageState extends State<NotificationsPage> {
   }
 
   Future<void> _markRead(String id) async {
-    if (_busy) return;
-    final user = _db.auth.currentUser;
+    if (_busy) return;    final user = _db.auth.currentUser;
     if (user == null) return;
     setState(() => _busy = true);
     try {
@@ -1587,8 +1860,11 @@ class _NotificationsPageState extends State<NotificationsPage> {
     return Column(
       children: [
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 16, 12, 8),
+          padding: const EdgeInsets.fromLTRB(18, 18, 14, 12),
           child: Row(children: [
+            const Icon(Icons.notifications_active_outlined,
+              color: Color(0xFF39E75F), size: 27),
+            const SizedBox(width: 10),
             const Expanded(child: Text('Xabarlar',
               style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800))),
             if (unread > 0)
@@ -1597,19 +1873,29 @@ class _NotificationsPageState extends State<NotificationsPage> {
                 child: const Text('Barchasini o‘qish')),
             IconButton(
               onPressed: _loading ? null : _load,
-              icon: const Icon(Icons.refresh),
+              icon: const Icon(Icons.refresh, color: Color(0xFF39E75F)),
               tooltip: 'Yangilash',
             ),
           ]),
         ),
         if (unread > 0)
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+            padding: const EdgeInsets.fromLTRB(18, 0, 18, 12),
             child: Align(
               alignment: Alignment.centerLeft,
-              child: Text('O‘qilmagan xabarlar: $unread',
-                style: const TextStyle(color: Color(0xFF1769D2),
-                  fontWeight: FontWeight.w700)),
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: const Color(0xFF12351F),
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(color: const Color(0xFF237A3A)),
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                  child: Text('O‘qilmagan xabarlar: $unread',
+                    style: const TextStyle(color: Color(0xFF65F582),
+                      fontWeight: FontWeight.w700)),
+                ),
+              ),
             ),
           ),
         Expanded(
@@ -1626,14 +1912,14 @@ class _NotificationsPageState extends State<NotificationsPage> {
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Icon(Icons.notifications_none, size: 52,
-                          color: Colors.black38),
+                          color: Color(0xFF39E75F)),
                         SizedBox(height: 12),
                         Text('Hozircha xabarlar yo‘q',
                           style: TextStyle(fontWeight: FontWeight.w700)),
                         SizedBox(height: 4),
                         Text('Yangi buyurtmalar haqida xabarlar shu yerda ko‘rinadi.',
                           textAlign: TextAlign.center,
-                          style: TextStyle(color: Colors.black54)),
+                          style: TextStyle(color: Color(0xFF9BA99E))),
                       ],
                     ),
                   ))
@@ -1644,11 +1930,22 @@ class _NotificationsPageState extends State<NotificationsPage> {
                       final item = _items[index];
                       final read = item['is_read'] == true;
                       return Card(
-                        color: read ? null : const Color(0xFFEAF2FF),
+                        color: read
+                          ? const Color(0xFF17231B)
+                          : const Color(0xFF203B28),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(16),
+                          side: BorderSide(
+                            color: read ? const Color(0xFF2A3B2E)
+                              : const Color(0xFF39A852),
+                          ),
+                        ),
                         child: ListTile(
+                          contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 16, vertical: 8),
                           leading: Icon(
                             read ? Icons.notifications_none : Icons.notifications_active,
-                            color: read ? Colors.black54 : const Color(0xFF1769D2)),
+                            color: read ? const Color(0xFF9BA99E) : const Color(0xFF65F582)),
                           title: Text((item['title'] ?? 'Xabar').toString(),
                             style: TextStyle(fontWeight:
                               read ? FontWeight.w500 : FontWeight.w800)),
@@ -1660,11 +1957,11 @@ class _NotificationsPageState extends State<NotificationsPage> {
                               const SizedBox(height: 6),
                               Text(_dateLabel(item['created_at']),
                                 style: const TextStyle(fontSize: 11,
-                                  color: Colors.black54)),
+                                  color: Color(0xFF9BA99E))),
                             ],
                           ),
                           trailing: read ? null : const Icon(
-                            Icons.circle, size: 10, color: Color(0xFF1769D2)),
+                            Icons.circle, size: 10, color: Color(0xFF65F582)),
                           onTap: read ? null : () => _markRead(item['id'].toString()),
                         ),
                       );
@@ -1716,16 +2013,16 @@ class _CreateOrderPageState extends State<CreateOrderPage> {
       decoration: InputDecoration(
         labelText: label,
         hintText: hint,
-        prefixIcon: Icon(icon, color: const Color(0xFF1769D2)),
+        prefixIcon: Icon(icon, color: const Color(0xFF0FAD35)),
         filled: true,
-        fillColor: const Color(0xFFF8FAFE),
+        fillColor: const Color(0xFFF7FFF7),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(14),
-          borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+          borderSide: const BorderSide(color: Color(0xFFD8EAD9)),
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(14),
-          borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+          borderSide: const BorderSide(color: Color(0xFFD8EAD9)),
         ),
       ),
     ),
@@ -1744,10 +2041,10 @@ class _CreateOrderPageState extends State<CreateOrderPage> {
               width: 40,
               height: 40,
               decoration: BoxDecoration(
-                color: const Color(0xFFEAF2FF),
+                color: const Color(0xFFE8F8E9),
                 borderRadius: BorderRadius.circular(12),
               ),
-              child: Icon(icon, color: const Color(0xFF1769D2)),
+              child: Icon(icon, color: const Color(0xFF0FAD35)),
             ),
             const SizedBox(width: 12),
             Expanded(child: Column(
@@ -1799,9 +2096,9 @@ class _CreateOrderPageState extends State<CreateOrderPage> {
             SelectableText(data['tracking_code'].toString(),
               style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 18)),
             const SizedBox(height: 14),
-            const Text('Qabul qiluvchiga yetkazish tasdiqlash kodini bering:'),
-            SelectableText((data['delivery_code'] ?? '').toString(),
-              style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 20, letterSpacing: 2)),
+            Text(data['requires_delivery_code'] == true
+              ? '4 xonali tasdiqlash kodi kuryer buyurtmani yo‘lga chiqarganda mijozga yuboriladi.'
+              : 'Bu buyurtmada mijoz tasdiqlash kodini o‘chirgan. Kuryer yetkazishni kodsiz yakunlaydi.'),
           ],
         ),
         actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Yopish'))]));
@@ -1828,7 +2125,7 @@ class _CreateOrderPageState extends State<CreateOrderPage> {
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(22),
               gradient: const LinearGradient(
-                colors: [Color(0xFF0B2454), Color(0xFF1769D2)],
+                colors: [Color(0xFF092B12), Color(0xFF0FAD35)],
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
               ),
@@ -1845,7 +2142,7 @@ class _CreateOrderPageState extends State<CreateOrderPage> {
                       fontSize: 18, fontWeight: FontWeight.w800)),
                   SizedBox(height: 4),
                   Text('Ma’lumotlarni kiriting — kuryer topamiz.',
-                    style: TextStyle(color: Color(0xFFE6ECF7))),
+                    style: TextStyle(color: Color(0xFFDCEBDD))),
                 ],
               )),
             ]),
@@ -1914,17 +2211,17 @@ class _CreateOrderPageState extends State<CreateOrderPage> {
             padding: const EdgeInsets.all(14),
             margin: const EdgeInsets.only(bottom: 14),
             decoration: BoxDecoration(
-              color: const Color(0xFFEAF2FF),
+              color: const Color(0xFFE8F8E9),
               borderRadius: BorderRadius.circular(16),
             ),
             child: const Row(children: [
               Icon(Icons.verified_user_outlined,
-                color: Color(0xFF1769D2)),
+                color: Color(0xFF0FAD35)),
               SizedBox(width: 10),
               Expanded(child: Text(
                 'Buyurtma ma’lumotlari xavfsiz saqlanadi. '
                 'Kuzatuv raqami buyurtma yaratilgach beriladi.',
-                style: TextStyle(fontSize: 12, color: Color(0xFF263B5C)),
+                style: TextStyle(fontSize: 12, color: Color(0xFF153B1C)),
               )),
             ]),
           ),
@@ -1962,6 +2259,7 @@ class _ProfilePageState extends State<ProfilePage> {
   final _name = TextEditingController();
   final _phone = TextEditingController();
   final _city = TextEditingController();
+  bool _requiresDeliveryCode = false;
   bool _loading = true;
   bool _busy = false;
   bool _available = false;
@@ -1991,7 +2289,7 @@ class _ProfilePageState extends State<ProfilePage> {
     try {
       final uid = _db.auth.currentUser!.id;
       final p = await _db.from('profiles')
-          .select('role, courier_enabled, full_name, phone, city, courier_review, is_available')
+          .select('role, courier_enabled, full_name, phone, city, courier_review, is_available, requires_delivery_code')
           .eq('id', uid).single();
       if (!mounted) return;
       setState(() {
@@ -1999,6 +2297,7 @@ class _ProfilePageState extends State<ProfilePage> {
         _hasCourier = _role == 'courier' || p['courier_enabled'] == true;
         _review = (p['courier_review'] ?? 'pending').toString();
         _available = p['is_available'] == true;
+        _requiresDeliveryCode = p['requires_delivery_code'] == true;
         _name.text = (p['full_name'] ?? '').toString();
         _phone.text = (p['phone'] ?? '').toString();
         _city.text = (p['city'] ?? '').toString();
@@ -2055,6 +2354,33 @@ class _ProfilePageState extends State<ProfilePage> {
           SnackBar(content: Text('Profilni saqlash xatosi: $e')),
         );
       }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _setDeliveryCodePreference(bool enabled) async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    try {
+      final result = await _db.rpc('set_delivery_code_preference', params: {
+        'p_enabled': enabled,
+      });
+      final data = Map<String, dynamic>.from(result as Map);
+      if (data['success'] != true) {
+        throw Exception('Tasdiqlash kodi sozlamasi saqlanmadi');
+      }
+      if (mounted) {
+        setState(() => _requiresDeliveryCode = enabled);
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(enabled
+            ? '4 xonali tasdiqlash kodi yoqildi. Yangi buyurtmalarga qo‘llanadi.'
+            : '4 xonali tasdiqlash kodi o‘chirildi. Yangi buyurtmalarga qo‘llanadi.'),
+        ));
+      }
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Sozlamani saqlash xatosi: $e')));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -2119,18 +2445,41 @@ class _ProfilePageState extends State<ProfilePage> {
     return ListView(
       padding: const EdgeInsets.all(18),
       children: [
-        const Text('Profil',
+        const Row(children: [
+          Icon(Icons.account_circle_outlined,
+            color: Color(0xFF39E75F), size: 28),
+          SizedBox(width: 10),
+          Text('Profil',
             style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800)),
-        const SizedBox(height: 12),
-        Card(child: ListTile(
-          leading: const Icon(Icons.person_outline),
-          title: Text(user?.email ?? 'Foydalanuvchi'),
-          subtitle: Text('Hisob turi: ' + (_role == 'admin'
-              ? 'Administrator'
-              : (_hasCourier || _role == 'courier') ? 'Kuryer + Mijoz' : 'Mijoz')),
-        )),
+        ]),
+        const SizedBox(height: 14),
+        Card(
+          color: const Color(0xFF17231B),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(18),
+            side: const BorderSide(color: Color(0xFF2A5635)),
+          ),
+          child: ListTile(
+            contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+            leading: const CircleAvatar(
+              backgroundColor: Color(0xFF214A2C),
+              child: Icon(Icons.person_outline, color: Color(0xFF65F582)),
+            ),
+            title: Text(user?.email ?? 'Foydalanuvchi',
+              style: const TextStyle(fontWeight: FontWeight.w700)),
+            subtitle: Text('Hisob turi: ' + (_role == 'admin'
+                ? 'Administrator'
+                : (_hasCourier || _role == 'courier') ? 'Kuryer + Mijoz' : 'Mijoz'),
+              style: const TextStyle(color: Color(0xFF9BA99E))),
+          ),
+        ),
         const SizedBox(height: 12),
         Card(
+          color: const Color(0xFF17231B),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(18),
+            side: const BorderSide(color: Color(0xFF2A5635)),
+          ),
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
             child: ValueListenableBuilder<ThemeMode>(
@@ -2166,6 +2515,11 @@ class _ProfilePageState extends State<ProfilePage> {
         if (!_loading && _error == null) ...[
           const SizedBox(height: 14),
           Card(
+            color: const Color(0xFF17231B),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(18),
+              side: const BorderSide(color: Color(0xFF2A5635)),
+            ),
             child: Padding(
               padding: const EdgeInsets.all(14),
               child: Column(
@@ -2214,6 +2568,21 @@ class _ProfilePageState extends State<ProfilePage> {
                   ),
                 ],
               ),
+            ),
+          ),
+        ],
+        if (!_loading && _error == null && _role != 'admin') ...[
+          const SizedBox(height: 14),
+          Card(
+            child: SwitchListTile(
+              contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+              value: _requiresDeliveryCode,
+              onChanged: _busy ? null : _setDeliveryCodePreference,
+              title: const Text('4 xonali yetkazish tasdiqlash kodi'),
+              subtitle: Text(_requiresDeliveryCode
+                ? 'Yoqilgan: kuryer buyurtmani yakunlashdan oldin mijoz kodini kiritadi.'
+                : 'O‘chiq: kuryer buyurtmani kodsiz yakunlaydi. Istalgan vaqtda yoqishingiz mumkin.'),
+              secondary: const Icon(Icons.verified_user_outlined),
             ),
           ),
         ],
@@ -2270,7 +2639,7 @@ class _ProfilePageState extends State<ProfilePage> {
           const SizedBox(height: 14),
           const Card(
             child: ListTile(
-              leading: Icon(Icons.shopping_bag_outlined, color: Color(0xFF1A73E8)),
+              leading: Icon(Icons.shopping_bag_outlined, color: Color(0xFF13B83A)),
               title: Text('Mijoz rejimi'),
               subtitle: Text('Buyurtma berish va jo‘natmalaringizni kuzatish uchun Buyurtmalar bo‘limiga o‘ting.'),
             ),
@@ -2529,12 +2898,13 @@ class _AdminPageState extends State<AdminPage> with WidgetsBindingObserver {
     if (!_authorized) return;
     final orderId = order['id'].toString();
     Map<String, dynamic>? contacts;
-    List<Map<String, dynamic>> history = [];
-    try {
-      contacts = await _db.from('order_contacts')
-          .select('sender_name, sender_phone, recipient_name, recipient_phone')
-          .eq('order_id', orderId)
-          .maybeSingle();
+    List<Map<String, dynamic>> history = [];    try {
+      final contactRows = await _db.rpc('get_order_contacts', params: {
+        'p_order_ids': [orderId],
+      });
+      contacts = (contactRows as List).isEmpty
+          ? null
+          : Map<String, dynamic>.from(contactRows.first as Map);
     } catch (_) {
       contacts = null;
     }
@@ -2552,6 +2922,7 @@ class _AdminPageState extends State<AdminPage> with WidgetsBindingObserver {
 
     String? selectedCourier = order['courier_id']?.toString();
     final note = TextEditingController();
+    String? actionError;
     final currentStatus = (order['status'] ?? '').toString();
     final canManage = _canManageOrders && (currentStatus == 'pending' || currentStatus == 'assigned');
     final action = await showDialog<String>(
@@ -2593,7 +2964,7 @@ class _AdminPageState extends State<AdminPage> with WidgetsBindingObserver {
                       child: Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Icon(Icons.circle, size: 9, color: Color(0xFF1769D2)),
+                          const Icon(Icons.circle, size: 9, color: Color(0xFF0FAD35)),
                           const SizedBox(width: 8),
                           Expanded(
                             child: Column(
@@ -2631,9 +3002,11 @@ class _AdminPageState extends State<AdminPage> with WidgetsBindingObserver {
                     TextField(
                       controller: note,
                       maxLength: 300,
-                      decoration: const InputDecoration(
-                        labelText: 'Izoh (ixtiyoriy)',
-                        border: OutlineInputBorder(),
+                      onChanged: (_) => setDialogState(() => actionError = null),
+                      decoration: InputDecoration(
+                        labelText: 'Izoh (bekor qilishda sabab majburiy)',
+                        errorText: actionError,
+                        border: const OutlineInputBorder(),
                       ),
                     ),
                   ] else
@@ -2653,16 +3026,21 @@ class _AdminPageState extends State<AdminPage> with WidgetsBindingObserver {
                 onPressed: selectedCourier == null ? null : () => Navigator.pop(dialogContext, 'assign'),
                 child: const Text('Biriktirish'),
               ),
-              if (_canReviewCouriers) ...[
-                OutlinedButton(
-                  onPressed: () => Navigator.pop(dialogContext, 'cancel'),
-                  child: const Text('Bekor qilish'),
-                ),
+              OutlinedButton(
+                onPressed: () {
+                  if (!isValidCancellationReason(note.text)) {
+                    setDialogState(() => actionError = 'Bekor qilish sababini yozish majburiy.');
+                    return;
+                  }
+                  Navigator.pop(dialogContext, 'cancel');
+                },
+                child: const Text('Sabab bilan bekor qilish'),
+              ),
+              if (_canReviewCouriers)
                 FilledButton(
                   onPressed: () => Navigator.pop(dialogContext, 'fail'),
                   child: const Text('Muvaffaqiyatsiz'),
                 ),
-              ],
             ],
             if (_staffRole == 'super_admin')
               TextButton.icon(
@@ -3009,16 +3387,26 @@ class _AdminPageState extends State<AdminPage> with WidgetsBindingObserver {
 
   Widget _metric(String title, String value, IconData icon) {
     return Card(
+      color: const Color(0xFF102317),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: const BorderSide(color: Color(0xFF285A35)),
+      ),
       child: Padding(
         padding: const EdgeInsets.all(14),
         child: Row(children: [
-          Icon(icon, size: 28, color: const Color(0xFF1769D2)),
+          Icon(icon, size: 28, color: const Color(0xFF65F582)),
           const SizedBox(width: 12),
           Expanded(child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Text(value, style: const TextStyle(fontSize: 21, fontWeight: FontWeight.w900)),
-              Text(title, style: const TextStyle(fontSize: 12)),
+              Text(value, style: const TextStyle(
+                fontSize: 21, fontWeight: FontWeight.w900,
+                color: Color(0xFFF1FFF2))),
+              const SizedBox(height: 3),
+              Text(title, style: const TextStyle(
+                fontSize: 12, color: Color(0xFFB4C9B8))),
             ],
           )),
         ]),
@@ -3085,14 +3473,40 @@ class _AdminPageState extends State<AdminPage> with WidgetsBindingObserver {
       child: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          Row(children: [
-            const Expanded(child: Text('Administrator paneli',
-              style: TextStyle(fontSize: 23, fontWeight: FontWeight.w900))),
-            IconButton(onPressed: _loading ? null : _load,
-              icon: const Icon(Icons.refresh), tooltip: 'Yangilash'),
-          ]),
-          const Text('Nazar Express boshqaruv markazi'),
-          Padding(padding: const EdgeInsets.only(top: 6), child: Text('Vakolat: ${{'super_admin': 'Super Admin', 'admin': 'Administrator', 'operator': 'Operator', 'supervisor': 'Nazoratchi'}[_staffRole] ?? 'Noma’lum'}', style: const TextStyle(fontWeight: FontWeight.w700))),
+          Card(
+            color: const Color(0xFF102317),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(20),
+              side: const BorderSide(color: Color(0xFF285A35)),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 14, 8, 14),
+              child: Row(children: [
+                const Icon(Icons.admin_panel_settings_outlined,
+                  color: Color(0xFF65F582), size: 30),
+                const SizedBox(width: 12),
+                Expanded(child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text('Administrator paneli',
+                      style: TextStyle(fontSize: 21,
+                        fontWeight: FontWeight.w900,
+                        color: Color(0xFFF1FFF2))),
+                    const SizedBox(height: 3),
+                    const Text('Nazar Express boshqaruv markazi',
+                      style: TextStyle(color: Color(0xFFB4C9B8))),
+                    const SizedBox(height: 5),
+                    Text('Vakolat: ${{'super_admin': 'Super Admin', 'admin': 'Administrator', 'operator': 'Operator', 'supervisor': 'Nazoratchi'}[_staffRole] ?? 'Noma’lum'}',
+                      style: const TextStyle(fontWeight: FontWeight.w700,
+                        color: Color(0xFF65F582))),
+                  ],
+                )),
+                IconButton(onPressed: _loading ? null : _load,
+                  icon: const Icon(Icons.refresh, color: Color(0xFF65F582)),
+                  tooltip: 'Yangilash'),
+              ]),
+            ),
+          ),
           if (_error != null) Card(
             color: Theme.of(context).colorScheme.errorContainer,
             child: Padding(padding: const EdgeInsets.all(12),

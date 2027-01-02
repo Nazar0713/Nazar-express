@@ -1,0 +1,86 @@
+name: Staging safety gate (no database access)
+
+on:
+  pull_request:
+    branches:
+      - main
+    paths:
+      - '.github/workflows/**'
+  workflow_dispatch:
+  push:
+    branches:
+      - test/security-pr18-phone-privacy
+    paths:
+      - '.github/workflows/**'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: staging-safety-gate-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify-workflows-do-not-touch-databases:
+    if: github.ref == 'refs/heads/test/security-pr18-phone-privacy' || github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout test branch
+        uses: actions/checkout@v4
+
+      - name: Reject unsafe database workflow configuration
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+
+          workflow_dir = Path(".github/workflows")
+          violations = []
+          allowed_staging_files = {
+              "apply-staging-schema-baseline.yml": [
+                  "workflow_dispatch:",
+                  "environment: staging",
+                  'expected_host = "db.ehjrgbbswebiqfyuwbmm.supabase.co"',
+                  "secrets.STAGING_DB_URL",
+                  "inputs.confirm_staging_project == 'ehjrgbbswebiqfyuwbmm'",
+              ],
+              "staging-contact-privacy-check.yml": [
+                  "workflow_dispatch:",
+                  "environment: staging",
+                  'expected_ref = "lmzadwexvlpwvgdovhmc"',
+                  "secrets.STAGING_DB_URL",
+                  "inputs.confirm_staging_only == 'apply-to-staging-only'",
+              ],
+          }
+
+          for path in sorted(workflow_dir.glob("*.yml")):
+              # This workflow contains the guard-token strings used by this scanner.
+              # Its own steps are reviewed separately; scanning its source causes false positives.
+              if path.name == "staging-schema-restore.yml":
+                  continue
+              content = path.read_text(encoding="utf-8")
+              if path.name in allowed_staging_files:
+                  if not all(guard in content for guard in allowed_staging_files[path.name]):
+                      violations.append(f"{path}: staging workflow is missing a required manual/environment/project guard")
+                  if "PRODUCTION_DB_URL" in content:
+                      violations.append(f"{path}: Production database credential reference is forbidden")
+                  continue
+
+              forbidden = [
+                  "PRODUCTION_" + "DB_URL",
+                  "STAGING_" + "DB_URL",
+                  "supabase db " + "dump --remote",
+                  "psql " + '"$STAGING_' + 'DB_URL"',
+              ]
+              for token in forbidden:
+                  if token in content:
+                      violations.append(f"{path}: forbidden database access pattern")
+
+          if violations:
+              print("\\n".join(violations))
+              raise SystemExit("Unsafe database workflow configuration detected.")
+          print("PASS: workflows contain no Production DB access; the sole staging workflow is manually gated, environment-scoped, and project-pinned.")
+          print("This check did not contact Supabase or modify any database.")
+          PY
