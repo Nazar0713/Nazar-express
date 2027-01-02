@@ -19,6 +19,7 @@ on:
       - "supabase/migrations/20261231140000_invalidate_code_on_redelivery.sql"
       - "supabase/migrations/20261231150000_delivery_code_hmac_vault.sql"
       - "supabase/migrations/20261231170000_encrypt_customer_delivery_code.sql"
+      - "supabase/migrations/20270102160000_remove_delivery_code_attempt_cap.sql"
       - ".github/workflows/delivery-code-sql-parse.yml"
 
 permissions:
