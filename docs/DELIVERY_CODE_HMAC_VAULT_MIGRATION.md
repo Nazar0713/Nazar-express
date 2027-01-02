@@ -11,7 +11,7 @@ Migration: `supabase/migrations/20261231150000_delivery_code_hmac_vault.sql`
 - Creates a dedicated 256-bit random secret in Supabase Vault, named `nazar_delivery_code_hmac_v1`, if it does not already exist.
 - Stores newly generated four-digit codes as HMAC-SHA-256 using the Vault secret.
 - Verifies HMAC rows with the same keyed operation.
-- Retains SHA-256 verification only for legacy rows, still subject to expiry and the existing five-attempt cap.
+- Retains SHA-256 verification only for legacy rows until expiry; the final follow-up migration removes the fixed attempt ceiling.
 - Fails closed if the HMAC secret is missing or malformed.
 - Does not expose the Vault secret through the RPC response.
 
@@ -31,9 +31,9 @@ A separate follow-up migration, `20261231170000_encrypt_customer_delivery_code.s
 2. Both Vault secrets are created exactly once; verify lengths without printing values.
 3. New request creates an `hmac-sha256-v1` row and non-null ciphertext.
 4. Correct four-digit code completes the order.
-5. Wrong code increments attempts; the sixth attempt is rejected.
+5. Wrong code increments the audit counter; retries remain available without a fixed maximum and follow the configured cooldown.
 6. Expired and replayed codes are rejected.
-7. Existing `sha256` rows verify only before expiry and within the attempt limit.
+7. Existing `sha256` rows verify only before expiry and remain subject to the same retry cooldown.
 8. Missing HMAC or encryption secret fails closed.
 9. Customer opt-out completes without generating a code.
 10. Redelivery invalidation removes any earlier code row before a new code is generated.
