@@ -38,7 +38,7 @@ jobs:
 
           workflow_dir = Path(".github/workflows")
           violations = []
-          allowed_staging_file = "staging-contact-privacy-check.yml"
+          allowed_staging_file = "apply-staging-schema-baseline.yml"
 
           for path in sorted(workflow_dir.glob("*.yml")):
               # This workflow contains the guard-token strings used by this scanner.
@@ -50,9 +50,9 @@ jobs:
                   required_guards = [
                       "workflow_dispatch:",
                       "environment: staging",
-                      "expected_ref = \"lmzadwexvlpwvgdovhmc\"",
+                      "expected_host = \"db.ehjrgbbswebiqfyuwbmm.supabase.co\"",
                       "secrets.STAGING_DB_URL",
-                      "inputs.confirm_staging_only == 'apply-to-staging-only'",
+                      "inputs.confirm_staging_project == 'ehjrgbbswebiqfyuwbmm'",
                   ]
                   if not all(guard in content for guard in required_guards):
                       violations.append(f"{path}: staging workflow is missing a required manual/environment/project guard")
