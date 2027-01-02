@@ -2268,7 +2268,7 @@ class _ProfilePageState extends State<ProfilePage> {
             ),
           ),
         ),
-        if (!_loading && _error == null && _role != 'admin') ...[
+        if (!_loading && _error == null && _role == 'customer') ...[
           const SizedBox(height: 14),
           Card(
             child: SwitchListTile(
